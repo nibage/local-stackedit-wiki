@@ -1908,6 +1908,7 @@
     });
   });
   function setView(mode) {
+    if(!restoringWorkspace&&workspaceReady&&mode!==selectedMode)persistWorkspace();
     selectedMode = mode; ui.grid.dataset.layout = mode;
     for (const button of document.querySelectorAll('.view-switch button[data-view]')) {
       const active=button.dataset.view===mode;
@@ -2149,7 +2150,7 @@
   }
   function persistWorkspace(){
     if(!workspaceReady||restoringWorkspace||!bridge.getRootHandle())return;
-    if(operations.isBusy()&&operations.isBusy()!=='save')return;
+    if(operations.isBusy()&&operations.currentOperation()!=='save')return;
     const state=captureWorkspace(),serialized=JSON.stringify(state);
     if(serialized===workspaceSnapshot)return;
     recent.saveWorkspace(state);workspaceSnapshot=serialized;
@@ -2242,8 +2243,8 @@
     try {
       let folders=[];
       try{folders=await recent.recentFolders();}
-      catch(error){if(!bridge.getRootHandle())throw error;}
-      const current=bridge.getRootHandle();
+      catch(error){if(!bridge.getRootHandle()&&!pendingWikiRestore)throw error;}
+      const current=bridge.getRootHandle()||pendingWikiRestore?.handle;
       if(current){
         // A restored tab may predate the recent-folders list: surface the
         // current wiki immediately even if its history record is absent.
@@ -2336,6 +2337,7 @@
       const writable = state?.readOnly!==true && await recent.ensurePermission(handle, false);
       const readable = writable || await recent.ensurePermission(handle, false, true);
       if (!readable) {
+        ui.readonlyToggle.checked=state?.readOnly===true;
         notice('The previous wiki is remembered. Use the recent-wiki dropdown to renew access and restore your workspace.');
         return;
       }
@@ -2374,7 +2376,9 @@
     ui.picker.value = '';
   });
   ui.refresh.addEventListener('click', async () => {
-    if (!confirmDiscard() || !beginOperation('refresh')) return;
+    if (!confirmDiscard()) return;
+    persistWorkspace();
+    if(!beginOperation('refresh'))return;
     const old = activePath;
     let refreshed = false;
     try { applyOpen(await bridge.refresh(showScanProgress), { preserveTree: true }); refreshed = true; }
