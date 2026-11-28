@@ -46,32 +46,21 @@
     textarea.setAttribute('aria-label','Edit Base YAML');
     textarea.setAttribute('spellcheck','false');
     textarea.value=source;
+    textarea.maxLength=MAX_LENGTH;
     const footer=create('div','bases-edit-footer');
     const message=create('p','bases-edit-message');
     message.setAttribute('role','status');
-    const confirm=create('div','bases-edit-confirm');
-    confirm.hidden=true;
-    footer.append(message,confirm);
-    root.append(note,toolbar,textarea,footer);
-    // Keep exit decisions alongside the host's bottom buttons, not inside
-    // the source editor viewport (which introduced a second scrolling row).
-    if(options.confirmHost)options.confirmHost.insertBefore(
-      confirm,options.closeButton||null);
-    let fingerprint=options.fingerprint,disposed=false,saving=false,pendingTrigger=null;
+    footer.append(message);root.append(note,toolbar,textarea,footer);
+    let fingerprint=options.fingerprint,disposed=false,saving=false;
     function button(label,cb){
       const el=create('button','canvas-control',label);
       el.type='button';el.addEventListener('click',cb);toolbar.append(el);return el;
-    }
-    function clearConfirm(){
-      confirm.hidden=true;
-      pendingTrigger?.classList.remove('asset-exit-pending');
-      pendingTrigger=null;
     }
     async function persist(){
       if(saving)return false;
       if(!draft.dirty)return true;
       saving=true;
-      save.disabled=true;
+      refresh();
       message.textContent='Checking source file and saving Base YAML…';
       try {
         validate(draft.value);
@@ -79,7 +68,6 @@
         fingerprint=result.fingerprint;
         draft.markSaved();
         message.textContent='Base YAML saved safely.';
-        clearConfirm();
         return true;
       }catch(error){
         message.textContent=(error.code==='EXTERNAL_CHANGE'?
@@ -91,30 +79,19 @@
     save.classList.add('asset-footer-save');
     save.setAttribute('aria-label','Save changes');
     save.remove();
-    function showConfirm(action,trigger){
-      clearConfirm();
-      const discard=create('button','canvas-control asset-confirm-discard','Discard');
-      discard.type='button';
-      discard.onclick=()=>{
-        draft.discard();textarea.value=draft.value;
-        clearConfirm();refresh();
-        action?.();
-      };
-      const saveChanges=create('button','canvas-control asset-confirm-save','Save');
-      saveChanges.setAttribute('aria-label','Save changes');
-      saveChanges.type='button';
-      saveChanges.onclick=async()=>{if(await persist())action?.();};
-      confirm.replaceChildren(discard,saveChanges);
-      confirm.hidden=false;
-      pendingTrigger=trigger||null;
-      pendingTrigger?.classList.add('asset-exit-pending');
-      saveChanges.focus();
+    function discardDraft(){
+      draft.discard();textarea.value=draft.value;
+      message.textContent='Unsaved changes discarded.';refresh();
     }
-    button('Discard',()=>{
-      if(!draft.dirty){message.textContent='Nothing to discard.';return;}
-      showConfirm(()=>{message.textContent='Unsaved changes discarded.';});
+    function showConfirm(action,trigger){
+      options.confirmExit({trigger,save:persist,discard:discardDraft,action});
+    }
+    const discard=button('Discard',()=>{
+      if(draft.dirty&&!saving)options.confirmExit({discard:discardDraft,discardOnly:true});
     });
+    discard.classList.add('asset-footer-discard');discard.remove();
     const preview=button('↪ Back to preview',()=>{
+      if(saving)return;
       if(draft.dirty)showConfirm(()=>options.onPreview?.(),preview);
       else options.onPreview?.();
     });
@@ -122,12 +99,12 @@
     preview.remove();
     function refresh(){
       save.disabled=saving||!draft.dirty;
+      discard.disabled=saving||!draft.dirty;textarea.readOnly=saving;
       root.dataset.dirty=draft.dirty?'true':'false';
       if(!message.textContent||/^Base YAML · /.test(message.textContent))
         message.textContent='Base YAML · '+(draft.dirty?'unsaved changes':'no unsaved changes');
     }
     textarea.addEventListener('input',()=>{
-      clearConfirm();
       try {draft.replace(textarea.value);message.textContent='';refresh();}
       catch(error){message.textContent=error.message;save.disabled=true;}
     });
@@ -141,9 +118,9 @@
     }
     refresh();
     return {
-      root,requestClose,previewButton:preview,saveButton:save,
+      root,requestClose,previewButton:preview,discardButton:discard,saveButton:save,
       get isDirty(){return draft.dirty;},
-      dispose(){disposed=true;clearConfirm();preview.remove();save.remove();confirm.remove();},
+      dispose(){disposed=true;preview.remove();discard.remove();save.remove();},
       get disposed(){return disposed;}
     };
   }
