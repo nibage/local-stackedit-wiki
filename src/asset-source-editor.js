@@ -17,7 +17,7 @@
     }else throw new Error('Unsupported source editor kind.');
     return true;
   }
-  function mount(source,{kind,fingerprint,onSave,onPreview,onClose,closeButton,confirmHost}={}){
+  function mount(source,{kind,fingerprint,onSave,onPreview,onClose,closeButton,confirmExit}={}){
     validate(source,kind);
     const root=document.createElement('section');
     root.className='bases-source-editor asset-source-editor';
@@ -36,20 +36,11 @@
     const message=document.createElement('p');
     message.className='bases-edit-message';
     message.setAttribute('role','status');
-    const confirm=document.createElement('div');
-    confirm.className='bases-edit-confirm';confirm.hidden=true;
     const footer=document.createElement('div');
     footer.className='bases-edit-footer';
-    footer.append(message,confirm);
+    footer.append(message);
     root.append(hint,toolbar,textarea,footer);
-    if(confirmHost)confirmHost.insertBefore(confirm,closeButton||null);
     let saved=source,disposed=false,saving=false,actualFingerprint=fingerprint;
-    let pendingTrigger=null;
-    function clearConfirm(){
-      confirm.hidden=true;
-      pendingTrigger?.classList.remove('asset-exit-pending');
-      pendingTrigger=null;
-    }
     const dirty=()=>textarea.value!==saved;
     function button(label,fn){
       const el=document.createElement('button');
@@ -60,6 +51,7 @@
     function update(){
       root.dataset.dirty=dirty()?'true':'false';
       save.disabled=saving||!dirty();
+      discard.disabled=saving||!dirty();textarea.readOnly=saving;
       if(!message.textContent||message.textContent.startsWith(title+' · '))
         message.textContent=title+' · '+(dirty()?'unsaved changes':'no unsaved changes');
     }
@@ -72,7 +64,6 @@
         const result=await onSave(textarea.value,actualFingerprint);
         actualFingerprint=result.fingerprint;
         saved=textarea.value;
-        clearConfirm();
         message.textContent=title+' saved safely.';
         return true;
       }catch(error){
@@ -85,45 +76,30 @@
     save.classList.add('asset-footer-save');
     save.setAttribute('aria-label','Save changes');
     save.remove();
+    function discardDraft(){
+      textarea.value=saved;message.textContent='Unsaved changes discarded.';update();
+    }
     function askBeforeLeaving(action,trigger){
       if(saving)return false;
       if(!dirty()){action();return true;}
-      clearConfirm();
-      const discard=document.createElement('button');
-      discard.type='button';discard.className='canvas-control asset-confirm-discard';
-      discard.textContent='Discard';
-      discard.onclick=()=>{
-        textarea.value=saved;
-        clearConfirm();message.textContent='';update();
-        action();
-      };
-      const saveExit=document.createElement('button');
-      saveExit.type='button';saveExit.className='canvas-control asset-confirm-save';
-      saveExit.textContent='Save';
-      saveExit.setAttribute('aria-label','Save changes');
-      saveExit.onclick=async()=>{if(await persist())action();};
-      confirm.replaceChildren(discard,saveExit);
-      confirm.hidden=false;
-      pendingTrigger=trigger||null;
-      pendingTrigger?.classList.add('asset-exit-pending');
-      saveExit.focus();
+      confirmExit({trigger,save:persist,discard:discardDraft,action});
       return false;
     }
-    button('Discard',()=>{
-      if(dirty())askBeforeLeaving(()=>{message.textContent='Unsaved changes discarded.';});
-      else message.textContent='Nothing to discard.';
+    const discard=button('Discard',()=>{
+      if(dirty()&&!saving)confirmExit({discard:discardDraft,discardOnly:true});
     });
+    discard.classList.add('asset-footer-discard');discard.remove();
     const preview=button('↪ Back to preview',()=>{
       askBeforeLeaving(()=>onPreview?.(),preview);
     });
     preview.classList.add('asset-back-to-preview');
     preview.remove();
     textarea.addEventListener('input',()=>{
-      clearConfirm();message.textContent='';update();
+      message.textContent='';update();
     });
     update();
     return {
-      root,validate,previewButton:preview,saveButton:save,
+      root,validate,previewButton:preview,discardButton:discard,saveButton:save,
       get isDirty(){return dirty();},
       requestClose(){
         if(saving)return false;
@@ -131,7 +107,7 @@
         askBeforeLeaving(()=>onClose?.(),closeButton);
         return false;
       },
-      dispose(){disposed=true;clearConfirm();preview.remove();save.remove();confirm.remove();},
+      dispose(){disposed=true;preview.remove();discard.remove();save.remove();},
       get disposed(){return disposed;}
     };
   }
