@@ -1170,16 +1170,47 @@
       if (dialog.open) viewer.textContent = 'Unable to open attachment: ' + error.message;
     }
   }
-  $('attachment-close').addEventListener('click', () => {
+  // Native modal backdrops retarget pointer events to the dialog itself.
+  // Require both press and release on the backdrop, not on the dialog's
+  // padding/content. A drag starting in Canvas, a table or a textarea must
+  // not dismiss the editor when released outside.
+  function closeOnBackdrop(dialog,requestClose){
+    let pointer=null,released=false;
+    const outside=event=>{
+      const rect=dialog.getBoundingClientRect();
+      return event.target===dialog&&(event.clientX<rect.left||event.clientX>=rect.right||
+        event.clientY<rect.top||event.clientY>=rect.bottom);
+    };
+    dialog.addEventListener('pointerdown',event=>{
+      pointer=event.isPrimary&&event.button===0&&outside(event)?event.pointerId:null;
+      released=false;
+    },true);
+    dialog.addEventListener('pointerup',event=>{
+      released=pointer!==null&&pointer===event.pointerId&&outside(event);
+      pointer=null;
+    },true);
+    dialog.addEventListener('pointercancel',()=>{pointer=null;released=false;},true);
+    dialog.addEventListener('close',()=>{pointer=null;released=false;});
+    dialog.addEventListener('click',event=>{
+      const dismiss=released&&event.button===0&&outside(event);
+      released=false;
+      if(!dismiss||!dialog.open)return;
+      event.preventDefault();event.stopPropagation();
+      requestClose();
+    });
+  }
+  function requestAttachmentClose(){
+    if(!($('attachment-dialog').open)||$('attachment-exit-confirm'))return;
     if (activeCanvasEditor && !activeCanvasEditor.requestClose()) return;
     if (activeBaseEditor && !activeBaseEditor.requestClose()) return;
     if (activeAssetSourceEditor && !activeAssetSourceEditor.requestClose()) return;
     $('attachment-dialog').close();
-  });
+  }
+  $('attachment-close').addEventListener('click',requestAttachmentClose);
+  closeOnBackdrop($('attachment-dialog'),requestAttachmentClose);
   $('attachment-dialog').addEventListener('cancel', event => {
-    if (activeCanvasEditor && !activeCanvasEditor.requestClose()) event.preventDefault();
-    if (activeBaseEditor && !activeBaseEditor.requestClose()) event.preventDefault();
-    if (activeAssetSourceEditor && !activeAssetSourceEditor.requestClose()) event.preventDefault();
+    event.preventDefault();
+    requestAttachmentClose();
   });
   $('attachment-dialog').addEventListener('close', () => {
     activeCanvasEditor?.dispose?.();
@@ -1223,6 +1254,7 @@
     if (imageDialogURL) { URL.revokeObjectURL(imageDialogURL); imageDialogURL = null; }
   });
   $('image-close').addEventListener('click', () => $('image-dialog').close());
+  closeOnBackdrop($('image-dialog'),()=> $('image-dialog').close());
   async function completeDraft(draft, value) {
     if (!inlineDraft || inlineDraft !== draft || draft.finished) return;
     draft.finished = true;

@@ -69,6 +69,8 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="nested"]').click()
     page.locator('.tree-row[aria-label="nested/logo.png"]').click()
     page.wait_for_function("document.querySelector('#image-dialog').open && document.querySelector('#image-dialog-preview').src.startsWith('blob:')")
+    page.mouse.click(2,2)
+    page.wait_for_function("!document.querySelector('#image-dialog').open")
     assert not errors,errors
     print('PASS: image drag-drop, binary integrity, Markdown and Obsidian links, no confirmation, image preview')
     browser.close()

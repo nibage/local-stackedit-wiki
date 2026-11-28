@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     page.locator('#attachment-dialog .dialog-actions .asset-footer-save').click()
     page.wait_for_function("document.querySelector('.asset-source-editor .bases-edit-message').textContent.includes('Save failed')")
     assert '<!DOCTYPE' not in page.evaluate("window.mockWiki.entries.get('diagram.drawio').body")
-    page.locator('#attachment-close').click()
+    page.mouse.click(2,2)
     assert page.locator('#attachment-dialog').evaluate('(el)=>el.open')
     confirmation=page.locator('#attachment-exit-confirm')
     assert confirmation.is_visible()

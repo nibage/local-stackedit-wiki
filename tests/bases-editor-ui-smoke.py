@@ -81,7 +81,35 @@ with sync_playwright() as pw:
     assert 'unknownSetting: preserve-me' in body
     assert page.evaluate("window.mockWiki.entries.get('Note.md').body")==initial_note
     assert page.locator('#attachment-dialog').bounding_box()==preview_box
-    page.locator('#attachment-close').click()
+    # Empty space inside the dialog is not the backdrop.
+    page.mouse.click(preview_box['x']+3,preview_box['y']+preview_box['height']/2)
+    assert page.locator('#attachment-dialog').evaluate('(el)=>el.open')
+    # A drag starting inside must not close the window when released outside.
+    page.mouse.move(preview_box['x']+3,preview_box['y']+preview_box['height']/2)
+    page.mouse.down()
+    page.mouse.move(2,2,steps=4)
+    page.mouse.up()
+    assert page.locator('#attachment-dialog').evaluate('(el)=>el.open')
+    page.mouse.click(2,2)
+    page.wait_for_function("!document.querySelector('#attachment-dialog').open")
+    # Clean edit closes without a prompt; a dirty edit saves via Yes.
+    page.locator('.tree-row[aria-label="sample.base"]').click()
+    page.locator('#attachment-edit-base').click()
+    area.wait_for()
+    page.mouse.click(2,2)
+    page.wait_for_function("!document.querySelector('#attachment-dialog').open")
+    assert not confirm.is_visible()
+    page.locator('.tree-row[aria-label="sample.base"]').click()
+    page.locator('#attachment-edit-base').click()
+    area.fill(area.input_value()+'# backdrop save\\n')
+    page.mouse.click(2,2)
+    assert confirm.is_visible()
+    page.keyboard.press('Escape')
+    assert area.is_visible() and '# backdrop save' in area.input_value()
+    page.mouse.click(2,2)
+    confirm.get_by_role('button',name='Yes',exact=True).click()
+    page.wait_for_function("!document.querySelector('#attachment-dialog').open")
+    assert '# backdrop save' in page.evaluate("window.mockWiki.entries.get('sample.base').body")
 
     # Unsupported YAML is blocked before any file write.
     page.locator('.tree-row[aria-label="sample.base"]').click()
@@ -105,7 +133,7 @@ with sync_playwright() as pw:
     footer=page.locator('.bases-edit-footer')
     footer_height=footer.bounding_box()['height']
     dialog_height=page.locator('#attachment-dialog').bounding_box()['height']
-    page.locator('#attachment-close').click()
+    page.mouse.click(2,2)
     confirm=page.locator('#attachment-exit-confirm')
     assert confirm.is_visible()
     assert confirm.locator('button').count()==2
