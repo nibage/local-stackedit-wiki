@@ -427,6 +427,7 @@
     ui.filename.textContent = 'No note open';
     ui.filename.title='No note open';
     ui.filename.parentElement.title='No note open';
+    updateSelectionHeading();
     updateMoveModeUI();
     ui.preview.replaceChildren();
     releaseImages(); redrawDirty(); updateHtmlStats(); updateScrollSyncButton();updateRerenderUI();
@@ -725,7 +726,9 @@
     renderTimer=setTimeout(()=>{renderTimer=null;renderPreview(true);},PREVIEW_DEBOUNCE_MS);
   }
   async function selectFile(path, options = {}) {
-    if (path === activePath && !options.force) return true;
+    if (path === activePath && !options.force) {
+      lastTreeSelection=path;updateSelectionHeading();return true;
+    }
     if(!restoringWorkspace)persistWorkspace();
     if (operations.isBusy()) { notice('A file operation is in progress; switching notes is temporarily disabled.', 'error'); return false; }
     if (isDirty()) {
@@ -1241,7 +1244,7 @@
       else created = await bridge.createDirectory(path);
       invalidateWikiIndex();
       expanded.add(draft.parent);
-      if (draft.kind === 'directory') { expanded.add(created); selectedFolder = created; }
+      if (draft.kind === 'directory') { expanded.add(created); selectedFolder = created; lastTreeSelection=created; }
       renderTree();
     } catch (err) { notice('Cannot create item: ' + err.message, 'error'); renderTree(); }
     finally { endOperation('create'); }
@@ -1343,6 +1346,25 @@
     hideTreeDelete();
     if (selected && deleteEnabled && bridge.getMode() === 'readwrite') void deleteItem(selected.path,selected.kind);
   });
+  // The sidebar names the selected item while the top bar names the wiki.
+  // Keep the active note metadata separate from a selected folder/attachment
+  // so choosing either does not silently change the open Markdown document.
+  function updateSelectionHeading(){
+    const other=$('selected-item');
+    const root=bridge.getTree();
+    function contains(node,path){
+      if(node.path===path)return true;
+      return node.kind==='directory'&&node.children.some(child=>contains(child,path));
+    }
+    const selected=lastTreeSelection;
+    if(selected!==null&&selected!==activePath&&bridge.getMode()!=='none'&&contains(root,selected)){
+      other.textContent=selected||root.name;other.title=selected||root.name;
+      other.hidden=false;ui.filename.hidden=true;
+    }else{
+      other.hidden=true;other.textContent='';other.removeAttribute('title');
+      ui.filename.hidden=false;
+    }
+  }
   function renderTree() {
     hideTreeDelete();
     const root = bridge.getTree();
@@ -1434,7 +1456,9 @@
           event.preventDefault(); clearTimeout(treeClickTimer); startInlineRename(node);
         });
       } else if (bridge.hasAsset(node.path)) {
-        row.addEventListener('click', () => void showAttachment(node.path));
+        row.addEventListener('click', () => {
+          lastTreeSelection=node.path;updateSelectionHeading();void showAttachment(node.path);
+        });
       } else {
         row.addEventListener('click', () => { selectedFolder = node.path; lastTreeSelection = node.path; if (open) expanded.delete(node.path); else expanded.add(node.path); renderTree(); });
         if (open) {
@@ -1453,6 +1477,8 @@
     ui.count.textContent = `${count(root)} .md · ${bridge.getAssetPaths().length} attachments`;
     ui.rootName.textContent = root.name;
     ui.rootName.title = root.name;
+    ui.rootName.parentElement.title=root.name;
+    updateSelectionHeading();
   }
   function setExpandedAll(expand) {
     if (bridge.getMode() === 'none') return;
@@ -1690,6 +1716,7 @@
       await bridge.deleteEntry(path, kind, snapshot);
       invalidateWikiIndex();
       if (deletingOpen) clearEditor();
+      if(lastTreeSelection===path||(kind==='directory'&&lastTreeSelection?.startsWith(path+'/')))lastTreeSelection=activePath;
       renderTree();
       notice(`Deleted: ${path}`, 'success');
     } catch (err) { notice('Deletion failed: ' + err.message, 'error'); }
@@ -1738,6 +1765,8 @@
       invalidateWikiIndex();
       for (const prefix of newPath.split('/').slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join('/'))) expanded.add(prefix);
       moved = result.moved;
+      if(lastTreeSelection===oldPath||(movingFolder&&lastTreeSelection?.startsWith(oldPath+'/')))
+        lastTreeSelection=newPath+lastTreeSelection.slice(oldPath.length);
       if (movingFolder) {
         expanded = new Set(Array.from(expanded, p => p===oldPath||p.startsWith(oldPath+'/')
           ? newPath+p.slice(oldPath.length) : p));
@@ -2148,7 +2177,7 @@
     return {
       version:1,path:activePath,layout:selectedMode,readOnly:bridge.getMode()==='readonly',
       cursor:{line:cursor.line,ch:cursor.ch},editorTop:pos.editorTop,editorLeft:pos.editorLeft,
-      previewTop:pos.previewTop,expanded:[...expanded],selectedFolder,
+      previewTop:pos.previewTop,expanded:[...expanded],selectedFolder,lastTreeSelection,
       filter:ui.search.value,treeTop:ui.tree.scrollTop,
       side:document.querySelector('[data-side].active')?.dataset.side||'files'
     };
@@ -2175,6 +2204,7 @@
         opened=await selectFile(state.path);
       if(!opened&&state.path!==null)await openIndexIfPresent();
       if(typeof state.selectedFolder==='string')selectedFolder=state.selectedFolder;
+      if(typeof state.lastTreeSelection==='string')lastTreeSelection=state.lastTreeSelection;
       renderTree();
       if(['files','search','links','toc'].includes(state.side))setSideTab(state.side);
       // Restore only the original document's offsets, never apply them to

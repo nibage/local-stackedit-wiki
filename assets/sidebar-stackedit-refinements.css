@@ -6,7 +6,7 @@
 /* Allow tiny sidebars without letting the title or "Contents" spill out. */
 .sidebar,.sidebar-head,.sidebar-tabs {min-width:0;}
 .sidebar-head {display:flex;align-items:center;overflow:hidden;min-width:0;}
-.sidebar-head #root-name {
+.sidebar-head :is(#filename,#selected-item) {
   flex:1 1 auto;min-width:0;max-width:100%;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   overflow-wrap:normal;word-break:normal;display:block;
@@ -16,14 +16,12 @@
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   padding-left:2px;padding-right:2px;
 }
-.sidebar-tabs button[data-side="toc"] {flex:1.55 1 0;}
 @media(max-width:190px) {
   .sidebar-tabs {gap:1px;padding-left:3px;padding-right:3px;}
   .sidebar-tabs button {font-size:10px;padding-left:1px;padding-right:1px;}
-  .sidebar-tabs button[data-side="toc"] {flex:1.8 1 0;}
   .sidebar-head {padding-left:7px;padding-right:7px;}
 }
-/* Keep the full active file name next to the logo, not in the controls. */
+/* Keep the wiki folder name next to the logo, not in the controls. */
 .topbar .brand {min-width:0;flex:1 1 365px;gap:10px;overflow:hidden;}
 .topbar .brand .brand-title {flex:0 0 auto;}
 .topbar .brand .file-title {
@@ -227,4 +225,29 @@
   display:inline-grid!important;place-items:center!important;
   flex:0 0 19px!important;width:19px!important;
   font-size:16px!important;opacity:1!important;
+}
+
+/* Both sidebar button rows share the same four equal tracks, height and
+   spacing. Grid prevents label lengths from changing the stretch ratio. */
+.sidebar .sidebar-tabs,
+.sidebar #side-files .file-actions {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:3px;margin:0;padding:0 10px;align-items:stretch;
+  min-width:0;box-sizing:border-box;
+}
+.sidebar .sidebar-tabs {padding-top:2px;padding-bottom:12px;}
+.sidebar #side-files .file-actions {margin-top:0;margin-bottom:8px;}
+.sidebar .sidebar-tabs > button,
+.sidebar #side-files .file-actions > button {
+  width:100%;min-width:0;max-width:100%;height:34px;
+  min-height:34px;max-height:34px;padding:4px 2px;
+  font-size:12px;line-height:1.2;letter-spacing:normal;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  box-sizing:border-box;margin:0;
+}
+.sidebar-head :is(#filename,#selected-item)[hidden]{display:none!important;}
+.sidebar-head :is(#filename,#selected-item){font:inherit;}
+@media(max-width:650px){
+  .sidebar .sidebar-tabs,.sidebar #side-files .file-actions{gap:2px;padding-inline:5px;}
+  .sidebar .sidebar-tabs > button,.sidebar #side-files .file-actions > button{font-size:10px;}
 }

@@ -51,7 +51,8 @@ with sync_playwright() as pw:
         dir('Nested',[file('Inner.md','# Subnote')])]);
       window.showDirectoryPicker=async()=>window.mockWiki;
     }""")
-    assert page.locator('.topbar .brand #filename').count()==1
+    assert page.locator('.topbar .brand #root-name').count()==1
+    assert page.locator('.sidebar-head #filename').count()==1
     assert page.locator('.topbar .editor-bar #filename').count()==0
     assert page.locator('.statusbar #mode').count()==1
     assert page.locator('.statusbar #count').count()==1
@@ -98,7 +99,7 @@ with sync_playwright() as pw:
     assert banner['height']+1>=banner['scrollHeight'],banner
     assert banner['clamp'] in ('none','unset'),banner
     assert banner['overflow']=='visible',banner
-    filename_box=page.locator('#filename').bounding_box()
+    filename_box=page.locator('#root-name').bounding_box()
     assert banner['rect']['x']>=filename_box['x']+filename_box['width']-2,(filename_box,banner)
     page.locator('#notice').evaluate('(el)=>el.hidden=true')
     page.locator('#theme-select').select_option('stackedit')
@@ -115,7 +116,7 @@ with sync_playwright() as pw:
     page.wait_for_timeout(110)
     layout=page.evaluate("""() => {
       const sidebar=document.querySelector('.sidebar').getBoundingClientRect();
-      const root=document.querySelector('#root-name'),toc=document.querySelector('[data-side="toc"]');
+      const root=document.querySelector('#filename'),toc=document.querySelector('[data-side="toc"]');
       return {sidebar:sidebar.toJSON(),root:root.getBoundingClientRect().toJSON(),
         toc:toc.getBoundingClientRect().toJSON(),
         rootEllipsis:getComputedStyle(root).textOverflow,
@@ -127,6 +128,22 @@ with sync_playwright() as pw:
     assert layout['rootEllipsis']=='ellipsis' and layout['tocEllipsis']=='ellipsis',layout
     assert layout['rootScroll']>layout['rootClient'],layout
     assert page.locator('#root-name').get_attribute('title')=='demo-wiki-with-a-very-long-root-folder-name'
+    # Both rows have equal tracks, align horizontally and resize together.
+    for key in ('Home','End'):
+        page.locator('#sidebar-resizer').focus()
+        page.keyboard.press(key)
+        page.wait_for_timeout(120)
+        rows=page.evaluate('''() => ['.sidebar-tabs','.file-actions'].map(s=>[...document.querySelector(s).children].map(el=>el.getBoundingClientRect().toJSON()))''')
+        for a,b in zip(*rows):
+            assert abs(a['width']-b['width'])<=1 and abs(a['x']-b['x'])<=1 and abs(a['height']-b['height'])<=1,rows
+        assert max(x['width'] for x in rows[0])-min(x['width'] for x in rows[0])<=1,rows
+    page.locator('.tree-row[aria-label="Nested"]').click()
+    assert page.locator('#selected-item').inner_text()=='Nested'
+    assert page.locator('#selected-item').is_visible()
+    assert page.locator('#root-name').inner_text()=='demo-wiki-with-a-very-long-root-folder-name'
+    page.locator('.tree-row[aria-label="Nested/Inner.md"]').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Nested/Inner.md'")
+    assert page.locator('#filename').is_visible() and not page.locator('#selected-item').is_visible()
     # Closing and reopening in read-only mode must NOT offer automatic note creation.
     page.locator('#read-only-toggle').check()
     page.locator('#open-folder').click()
