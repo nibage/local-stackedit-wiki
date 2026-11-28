@@ -55,7 +55,20 @@ with sync_playwright() as pw:
     assert tools['x']>=tabs['x']+tabs['width']-1,(tabs,tools)
     assert page.locator('#attachment-dialog .bases-controls-row .bases-toolbar').evaluate(
       '(el)=>getComputedStyle(el).borderLeftWidth')=='1px'
-    page.locator('#attachment-dialog .bases-filter-toggle').click()
+    filter_panel=page.locator('#attachment-dialog .bases-filter-panel')
+    filter_toggle=page.locator('#attachment-dialog .bases-filter-toggle')
+    assert filter_panel.is_visible()
+    assert filter_toggle.get_attribute('aria-expanded')=='true'
+    assert page.locator('#attachment-dialog .bases-intro').count()==0
+    status=page.locator('#attachment-dialog .dialog-actions .bases-status')
+    assert status.inner_text()=='Showing 3 of 3 matching Markdown notes (scanned 3).'
+    assert page.locator('#attachment-dialog .bases-filter-footer .bases-filter-note').is_visible()
+    assert status.bounding_box()['y']>page.locator('#attachment-dialog .bases-table-scroll').bounding_box()['y']
+    assert status.bounding_box()['x']<page.locator('#attachment-edit-base').bounding_box()['x']
+    filter_toggle.click()
+    assert not filter_panel.is_visible()
+    filter_toggle.click()
+    assert filter_panel.is_visible()
     negate=page.locator('#attachment-dialog .bases-filter-negate')
     checkbox=negate.locator('input[type="checkbox"]')
     label=negate.locator('span')
@@ -66,7 +79,8 @@ with sync_playwright() as pw:
     page.locator('#attachment-dialog .bases-filter-key').select_option('status')
     page.locator('#attachment-dialog .bases-filter-value').fill('done')
     assert page.locator('#attachment-dialog .bases-table tbody tr').count()==2
-    assert 'temporary filter' in page.locator('#attachment-dialog .bases-status').inner_text()
+    assert filter_toggle.inner_text()=='Filter (1) (temporary)'
+    assert status.inner_text()=='Showing 2 of 2 matching Markdown notes (scanned 3).'
     page.locator('#attachment-dialog .bases-filter-combination').select_option('or')
     page.locator('#attachment-dialog .bases-add-filter').click()
     page.locator('#attachment-dialog .bases-filter-key').nth(1).select_option('score')
@@ -74,6 +88,20 @@ with sync_playwright() as pw:
     page.locator('#attachment-dialog .bases-filter-value').nth(1).fill('5')
     assert page.locator('#attachment-dialog .bases-table tbody tr').count()==3
 
+    # New conditions go below existing ones; only the list and table scroll.
+    dialog=page.locator('#attachment-dialog')
+    frame=dialog.bounding_box()
+    for _ in range(6):
+        page.locator('#attachment-dialog .bases-add-filter').click()
+    rules=page.locator('#attachment-dialog .bases-filter-list')
+    assert rules.locator('.bases-filter-rule').count()==8
+    assert rules.locator('.bases-filter-key').first.input_value()=='status'
+    assert rules.locator('.bases-filter-key').nth(1).input_value()=='score'
+    assert rules.evaluate('(el)=>el.scrollHeight>el.clientHeight && el.scrollTop>0')
+    assert rules.locator('.bases-filter-rule').last.bounding_box()['y']>rules.locator('.bases-filter-rule').first.bounding_box()['y']
+    assert dialog.bounding_box()==frame
+    assert page.locator('#attachment-dialog-viewer').evaluate('(el)=>el.scrollHeight<=el.clientHeight+1')
+    assert page.locator('#attachment-dialog .bases-filter-footer').bounding_box()['y']<rules.bounding_box()['y']
     # Header sort cycles asc/desc; widths are adjustable via keyboard.
     heading=page.locator('#attachment-dialog .bases-sortable-heading').first
     heading.click()

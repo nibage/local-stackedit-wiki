@@ -142,3 +142,56 @@
   box-shadow:0 -4px 0 0 var(--bases-sticky-background,var(--panel-alt)),
     0 1px 0 0 var(--bases-sticky-border,var(--line))!important;
 }
+
+/* Expanded Bases only: a stationary toolbar, independently scrolling rules
+   and result table, and a compact count in the host action footer. */
+#attachment-dialog.bases-dialog-open .attachment-dialog-viewer:has(.bases-expanded-viewer){
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;
+}
+#attachment-dialog.bases-dialog-open .bases-dialog-content,
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer{
+  flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column;
+}
+#attachment-dialog.bases-dialog-open:has(.bases-expanded-viewer) > .attachment-dialog-info .dialog-hint{
+  margin:0 0 3px;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer{
+  gap:6px;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-controls-row{
+  flex:0 0 auto;margin:0;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-panel{
+  flex:0 1 auto;min-height:0;margin:0;padding:7px;gap:6px;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-footer{
+  flex:0 0 auto;align-items:center;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-note{
+  flex:1 1 250px;min-width:0;margin:0 0 0 4px;line-height:1.35;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-list{
+  min-height:0;max-height:min(190px,24dvh);overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-list[hidden],
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-warnings[hidden]{display:none!important;}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-rule{
+  flex:0 0 auto;min-width:0;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-warnings{
+  flex:0 1 auto;min-height:0;max-height:min(86px,12dvh);overflow:auto;
+}
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-table-scroll{
+  flex:1 1 0;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;
+}
+#attachment-dialog.bases-dialog-open:has(.bases-expanded-viewer) > .dialog-actions{
+  margin-top:8px;
+}
+#attachment-dialog.bases-dialog-open > .dialog-actions > .bases-status{
+  order:-1;flex:1 1 250px;min-width:0;margin:0 auto 0 0;
+  font-size:12px;line-height:1.4;text-align:left;
+}
+@media(max-height:550px){
+  #attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-list{max-height:18dvh;}
+}

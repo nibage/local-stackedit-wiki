@@ -853,7 +853,7 @@
     }
     return element || null;
   }
-  async function attachmentTextPreview(file, path) {
+  async function attachmentTextPreview(file, path, {expanded=false}={}) {
     const output = document.createElement('div');
     if (file.size > 2 * 1024 * 1024) {
       output.textContent = 'This structured attachment is larger than 2 MB. Use Obsidian or another local viewer.';
@@ -904,13 +904,14 @@
           }
         }));
         const table = window.LocalWikiBases.render(text, rows.filter(Boolean), {
-          totalFiles: allPaths.length, failedFiles: failed,
+          totalFiles: allPaths.length, failedFiles: failed, expanded,
           onOpen: notePath => {
             const dialog = $('attachment-dialog');
             if (dialog.open) dialog.close();
             void navigateTo(notePath);
           }
         });
+        if(expanded)output.classList.add('bases-dialog-content');
         output.append(table);
       } catch (error) {
         output.textContent = 'Cannot show Bases table: ' + error.message + ' The file was not modified.';
@@ -1117,9 +1118,10 @@
             activeBaseEditor?.dispose?.();
             activeBaseEditor=null;
             const file=await bridge.readAsset(path);
-            const display=await attachmentTextPreview(file,path);
+            const display=await attachmentTextPreview(file,path,{expanded:true});
             if (dialog.open && $('attachment-dialog-path').textContent===path) {
               viewer.replaceChildren(display);
+              display.querySelector('.bases-expanded-viewer')?.mountStatus?.(dialog.querySelector('.dialog-actions'));
               editBase.hidden=false;
               $('attachment-insert').hidden=false;
               $('attachment-insert').disabled=bridge.getMode()!=='readwrite' || !activePath || operations.isBusy();
@@ -1135,6 +1137,7 @@
         $('attachment-insert').hidden=true;
         $('attachment-insert').disabled=true;
       } catch(error) {
+        viewer.querySelector('.wiki-bases-viewer')?.dispose?.();
         viewer.textContent='Cannot edit Base YAML: '+error.message+' The source file was not modified.';
       } finally { editBase.disabled=false; }
     };
@@ -1143,9 +1146,11 @@
       const file = await bridge.readAsset(path);
       if (!dialog.open || $('attachment-dialog-path').textContent !== path) return;
       if (['canvas','base','drawio'].includes(types.kind(path))) {
-        const node = await attachmentTextPreview(file, path);
-        if (dialog.open && $('attachment-dialog-path').textContent === path) viewer.replaceChildren(node);
-        else {
+        const node = await attachmentTextPreview(file, path, {expanded:true});
+        if (dialog.open && $('attachment-dialog-path').textContent === path) {
+          viewer.replaceChildren(node);
+          node.querySelector('.bases-expanded-viewer')?.mountStatus?.(dialog.querySelector('.dialog-actions'));
+        } else {
           node.querySelector('.wiki-canvas-viewer')?.dispose?.();
           node.querySelector('.wiki-bases-viewer')?.dispose?.();
           node.querySelector('.wiki-drawio-viewer')?.dispose?.();
