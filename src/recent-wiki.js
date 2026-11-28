@@ -12,12 +12,14 @@
   // even if both use the same index.html. Give each tab its own bookmark key.
   // sessionStorage survives refresh / tab restoration, but is not shared
   // between independently opened tabs. The DB holds handles, not note text.
+  let freshTab=false;
   function tabBookmarkKey(){
     const key=global.LocalWikiScope.storageKey('tab-bookmark-identity');
     try {
       if(!global.sessionStorage)return 'last-directory'; // Old test/browser fallback
       let id=global.sessionStorage.getItem(key);
       if(!id){
+        freshTab=true;
         id=typeof global.crypto?.randomUUID==='function'?
           global.crypto.randomUUID():
           String(Date.now())+'-'+String(Math.random()).slice(2);
@@ -27,6 +29,17 @@
     }catch(_){return 'last-directory';}
   }
   const ENTRY = tabBookmarkKey();
+  const LAST_KEY=global.LocalWikiScope.storageKey('last-wiki-bookmark');
+  let restoredEntry=ENTRY;
+  function localGet(key){try{return global.localStorage?.getItem(key)||null;}catch(_){return null;}}
+  function localSet(key,value){try{global.localStorage?.setItem(key,value);}catch(_){}}
+  function workspaceKey(entry){return global.LocalWikiScope.storageKey('workspace@'+entry);}
+  function readWorkspace(){
+    try{return JSON.parse(localGet(workspaceKey(restoredEntry))||'null');}
+    catch(_){return null;}
+  }
+  function saveWorkspace(state){localSet(workspaceKey(ENTRY),JSON.stringify(state));}
+
 
   function openDb() {
     return new Promise((resolve, reject) => {
@@ -79,7 +92,13 @@
     // Keep each tab's automatic reopening independent, while sharing an
     // explicit, local list for the dropdown. No note data leaves the browser.
     await transaction('readwrite',store=>store.put(handle,ENTRY));
-    const saved=await recentFolders(),distinct=[];
+    localSet(LAST_KEY,ENTRY);
+    restoredEntry=ENTRY;
+    // The primary bookmark remains usable even if an old history handle
+    // cannot be serialized by Chromium.
+    let saved;
+    try{saved=await recentFolders();}catch(error){return {historyError:error};}
+    const distinct=[];
     for(const item of saved) {
       let same=false;
       try {same=typeof handle.isSameEntry==='function'?
@@ -89,19 +108,42 @@
     }
     const entries=[{name:String(handle.name||'Wiki').slice(0,150),handle},
       ...distinct].slice(0,MAX_RECENT);
-    await transaction('readwrite',store=>store.put(entries,RECENT_KEY));
+    try{await transaction('readwrite',store=>store.put(entries,RECENT_KEY));}
+    catch(error){return {historyError:error};}
+    return {};
   }
   async function restoreHandle() {
+    restoredEntry=ENTRY;
     let h = await transaction('readonly', store => store.get(ENTRY));
-    // One-way compatibility read from the old single-tab bookmark. Never
-    // write to that record: after choosing a folder, each tab keeps its own.
-    if(!h && ENTRY!=='last-directory')
+    // A genuinely new tab inherits the last successfully opened wiki.
+    // Already established tabs keep their independent bookmarks.
+    if(!h && freshTab && global.localStorage){
+      const last=localGet(LAST_KEY);
+      if(last && last!==ENTRY && /^last-directory(?:@.+)?$/.test(last)){
+        h=await transaction('readonly',store=>store.get(last));
+        if(isDirectory(h))restoredEntry=last;
+      }
+      if(!h){
+        const list=await recentFolders();
+        if(list.length)h=list[0].handle;
+      }
+    }
+    if(!h && ENTRY!=='last-directory'){
       h=await transaction('readonly',store=>store.get('last-directory'));
+      if(h)restoredEntry='last-directory';
+    }
     if (!h) return null;
     if (!isDirectory(h)) throw new Error('Saved folder is invalid. Choose it again.');
     return h;
   }
-  function forget() { return transaction('readwrite', store => store.delete(ENTRY)); }
+  async function forget() {
+    await transaction('readwrite',store=>store.delete(ENTRY));
+    freshTab=false;
+    try{
+      global.localStorage?.removeItem(workspaceKey(ENTRY));
+      if(localGet(LAST_KEY)===ENTRY)global.localStorage?.removeItem(LAST_KEY);
+    }catch(_){}
+  }
   async function ensurePermission(handle, prompt = false, readOnly = false) {
     if (!isDirectory(handle)) return false;
     if (typeof handle.queryPermission !== 'function') return false;
@@ -112,5 +154,5 @@
     }
     return false;
   }
-  global.LocalWikiRecent = { remember, restoreHandle, recentFolders, forget, ensurePermission };
+  global.LocalWikiRecent = { remember, restoreHandle, recentFolders, forget, ensurePermission, readWorkspace, saveWorkspace };
 })(typeof window !== 'undefined' ? window : globalThis);

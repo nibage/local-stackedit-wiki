@@ -1,109 +1,54 @@
-/* Shared bottom actions for Canvas, Bases YAML and raw JSON/XML dialogs.
-   The action row remains the same height as modes change. */
-#attachment-dialog .dialog-actions {
-  display:flex;align-items:center;justify-content:flex-start;
-  gap:7px;min-height:37px;flex-wrap:wrap;
+/* Stable structured attachment frame, identical in preview and edit. */
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open)[open]{
+  box-sizing:border-box;width:min(1130px,calc(100vw - 32px));
+  height:min(920px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);
+  display:flex;flex-direction:column;position:fixed;overflow:hidden;
 }
-#attachment-dialog .dialog-actions #attachment-edit-canvas,
-#attachment-dialog .dialog-actions #attachment-edit-canvas-source,
-#attachment-dialog .dialog-actions #attachment-edit-drawio-source,
-#attachment-dialog .dialog-actions #attachment-edit-base,
-#attachment-dialog .dialog-actions .canvas-preview-exit,
-#attachment-dialog .dialog-actions .asset-back-to-preview {
-  order:0;white-space:nowrap;
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) > h2{
+  flex:0 0 auto;padding-right:100px;min-height:32px;margin-bottom:8px;overflow-wrap:anywhere;
 }
-#attachment-dialog .dialog-actions #attachment-insert {order:1;white-space:nowrap;}
-#attachment-dialog .dialog-actions .asset-footer-save {
-  order:2;margin-left:auto;white-space:nowrap;
-  border-color:#58a36a!important;
-  box-shadow:inset 0 0 0 1px #58a36a40;
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) > .attachment-dialog-info{flex:0 0 auto;}
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) > .attachment-dialog-viewer{
+  flex:1 1 0;min-height:0;max-height:none;overflow:auto;
 }
-#attachment-dialog .dialog-actions .bases-edit-confirm {
-  display:inline-flex;order:2;flex:0 0 auto;align-items:center;
-  justify-content:flex-end;gap:6px;
-  border:0!important;background:transparent!important;box-shadow:none!important;
-  margin:0 0 0 auto!important;padding:0!important;min-height:0;
-  flex-wrap:nowrap;
-}
-#attachment-dialog .dialog-actions .bases-edit-confirm[hidden] {display:none!important;}
-#attachment-dialog .dialog-actions .bases-edit-confirm .canvas-control {
-  box-sizing:border-box;white-space:nowrap;min-height:29px;
-  font-size:12px;padding:5px 9px;
-}
-#attachment-dialog .dialog-actions .bases-edit-confirm .asset-confirm-save {
-  border-color:#58a36a!important;box-shadow:0 0 0 1px #58a36a55;
-}
-#attachment-dialog .dialog-actions:has(.bases-edit-confirm:not([hidden]))>.asset-footer-save {
-  display:none!important;
-}
-#attachment-dialog .dialog-actions #attachment-close {
-  order:3;white-space:nowrap;margin-left:auto;
-}
-#attachment-dialog .dialog-actions:has(.asset-footer-save:not([hidden])) #attachment-close,
-#attachment-dialog .dialog-actions:has(.bases-edit-confirm:not([hidden])) #attachment-close {
-  margin-left:0;
-}
-#attachment-dialog .bases-source-editor>.bases-edit-footer {
-  min-height:32px;max-height:32px;flex:0 0 32px;
-}
-
-/* Clipboard-style Markdown notes remain recognizable in every theme; the
-   former white page glyph disappeared on bright backgrounds. */
-:root[data-theme] .tree-row .glyph-note {
-  font-size:16px!important;filter:saturate(1.3) contrast(1.1);
-}
-
-
-/* Dialog exits and saves stay together at bottom-right. When leaving with
-   changes, the decision appears on its own narrow row ABOVE the buttons. */
 #attachment-dialog .dialog-actions{
-  justify-content:flex-end;align-content:center;column-gap:8px;row-gap:6px;
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  min-height:37px;flex:0 0 auto;flex-wrap:wrap;
 }
 #attachment-dialog .dialog-actions #attachment-edit-canvas-source{order:0;}
-#attachment-dialog .dialog-actions #attachment-edit-canvas{order:1;}
+#attachment-dialog .dialog-actions #attachment-edit-canvas,
 #attachment-dialog .dialog-actions #attachment-edit-drawio-source,
 #attachment-dialog .dialog-actions #attachment-edit-base{order:1;}
+#attachment-dialog .dialog-actions #attachment-insert{order:2;}
 #attachment-dialog .dialog-actions .canvas-preview-exit,
-#attachment-dialog .dialog-actions .asset-back-to-preview{order:2;margin-left:auto;}
-#attachment-dialog .dialog-actions .asset-footer-save{
-  order:3;margin-left:0!important;
-}
-#attachment-dialog .dialog-actions #attachment-close{order:4;margin-left:0!important;}
-#attachment-dialog .dialog-actions .bases-edit-confirm:not([hidden]),
-#attachment-dialog .dialog-actions .canvas-editor-confirm:not([hidden]){
-  order:-1;flex:0 0 100%;width:100%;margin:0!important;
-  display:flex;align-items:center;justify-content:flex-end;
-  padding:0!important;border:0!important;background:transparent!important;
-  box-shadow:none!important;min-height:28px;gap:7px;
-}
-#attachment-dialog .dialog-actions .bases-edit-confirm[hidden],
-#attachment-dialog .dialog-actions .canvas-editor-confirm[hidden]{display:none!important;}
-#attachment-dialog .dialog-actions .asset-confirm-save,
-#attachment-dialog .dialog-actions .canvas-confirm-save,
-#attachment-dialog .dialog-actions .asset-footer-save:not(:disabled),
-#attachment-dialog .dialog-actions .canvas-preview-exit,
-#attachment-dialog .dialog-actions .asset-back-to-preview,
-#attachment-dialog .dialog-actions #attachment-close{
-  border-color:#58a36a!important;
-  box-shadow:inset 0 0 0 1px #58a36a44!important;
-}
-#attachment-dialog .dialog-actions .asset-confirm-save,
-#attachment-dialog .dialog-actions .canvas-confirm-save{
-  background:color-mix(in srgb,#58a36a 13%,var(--panel))!important;
+#attachment-dialog .dialog-actions .asset-back-to-preview{order:3;margin-left:auto;white-space:nowrap;}
+#attachment-dialog .dialog-actions .asset-footer-discard{order:4;white-space:nowrap;}
+#attachment-dialog .dialog-actions .asset-footer-save{order:5;white-space:nowrap;margin-left:0;}
+#attachment-dialog .dialog-actions #attachment-close{order:6;white-space:nowrap;margin-left:0;}
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) #attachment-close{
+  position:absolute;top:18px;right:22px;z-index:5;
 }
 #attachment-dialog .dialog-actions #attachment-insert[hidden]{display:none!important;}
-
-/* Keep the compact save affordance visibly disabled until a real edit. */
-#attachment-dialog .dialog-actions .asset-footer-save:disabled{
+#attachment-dialog .bases-source-editor{height:100%;min-height:0;box-sizing:border-box;}
+#attachment-dialog .bases-source-editor > .bases-edit-toolbar:empty{display:none;}
+#attachment-dialog .bases-source-editor > .bases-edit-text{flex:1 1 0;height:auto;min-height:0;max-height:none;resize:none;}
+#attachment-dialog .bases-source-editor > .bases-edit-footer{flex:0 0 auto;min-height:32px;}
+#attachment-dialog .dialog-actions :is(.asset-back-to-preview,.canvas-preview-exit,#attachment-close):not(.asset-exit-pending){
   border-color:var(--line)!important;box-shadow:none!important;
-  opacity:.45!important;
 }
-#attachment-dialog .canvas-editor-save-stack button:disabled{
-  border-color:var(--line)!important;box-shadow:none!important;
-  opacity:.45!important;
-}
-#attachment-dialog .canvas-editor-save-stack button:not(:disabled){
-  border-color:#58a36a!important;
-  background:color-mix(in srgb,#58a36a 11%,var(--panel))!important;
+#attachment-dialog .dialog-actions .asset-exit-pending{
+  border-color:#58a36a!important;background:color-mix(in srgb,#58a36a 13%,var(--panel))!important;
   box-shadow:inset 0 0 0 1px #58a36a66!important;
 }
+#attachment-dialog .dialog-actions .asset-footer-save:not(:disabled),
+#attachment-dialog .canvas-editor-save-stack button:not(:disabled){
+  border-color:#58a36a!important;background:color-mix(in srgb,#58a36a 11%,var(--panel))!important;
+  box-shadow:inset 0 0 0 1px #58a36a66!important;
+}
+#attachment-dialog .dialog-actions :is(.asset-footer-save,.asset-footer-discard):disabled,
+#attachment-dialog .canvas-editor-save-stack button:disabled{
+  border-color:var(--line)!important;box-shadow:none!important;opacity:.45!important;
+}
+#attachment-exit-confirm{width:min(420px,calc(100vw - 32px));}
+#attachment-exit-confirm .dialog-actions{justify-content:flex-end;}
+:root[data-theme] .tree-row .glyph-note {font-size:16px!important;filter:saturate(1.3) contrast(1.1);}

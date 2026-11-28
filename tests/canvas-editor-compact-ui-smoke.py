@@ -84,7 +84,8 @@ with sync_playwright() as pw:
     close=page.locator('#attachment-close')
     assert preview_exit.inner_text()=='Back to preview'
     assert not insert.is_visible()
-    assert preview_exit.bounding_box()['x']<close.bounding_box()['x']
+    assert preview_exit.bounding_box()['y']>close.bounding_box()['y']
+    assert 'asset-exit-pending' not in (close.get_attribute('class') or '')
     assert zoom.locator('button').count()==4
     assert toolbar.locator('.canvas-zoom-status').count()==1
     assert toolbar.locator('.canvas-editor-toolbar-separator').count()==1
@@ -199,24 +200,23 @@ with sync_playwright() as pw:
     stable_dialog_height=page.locator('#attachment-dialog').bounding_box()['height']
     page.locator('#attachment-close').click()
     assert page.locator('#attachment-dialog').evaluate('(el)=>el.open')
-    warning=page.locator('#attachment-dialog .dialog-actions > .canvas-editor-confirm')
+    warning=page.locator('#attachment-exit-confirm')
     assert warning.is_visible()
     assert warning.locator('button').count()==2
-    assert 'Discard' in warning.inner_text()
-    assert 'Save' in warning.inner_text()
-    assert warning.bounding_box()['y']<close.bounding_box()['y']
-    assert warning.bounding_box()['x']>=page.locator('#attachment-dialog .dialog-actions').bounding_box()['x']
+    assert 'Do you want to save changes?' in warning.inner_text()
     assert meta.bounding_box()['height']==stable_meta_height
-    assert page.locator('#attachment-dialog').bounding_box()['height']>=stable_dialog_height-3
-    assert zoom.is_visible() and save.is_visible()
-    assert toolbar.bounding_box()['height']<49
-    assert 'canvas-exit-pending' in (close.get_attribute('class') or '')
-    # Making a new edit automatically clears the pending decision and highlight.
-    toolbar.locator('button',has_text='+ Text').click()
+    assert page.locator('#attachment-dialog').bounding_box()['height']==stable_dialog_height
+    assert 'asset-exit-pending' in (close.get_attribute('class') or '')
+    page.keyboard.press('Escape')
     assert not warning.is_visible()
-    assert 'canvas-exit-pending' not in (close.get_attribute('class') or '')
+    assert 'asset-exit-pending' not in (close.get_attribute('class') or '')
+    assert page.locator('.canvas-editor').get_attribute('data-dirty')=='true'
+    preview_exit.click()
+    assert warning.is_visible()
+    assert 'asset-exit-pending' in (preview_exit.get_attribute('class') or '')
+    page.keyboard.press('Escape')
     page.locator('#attachment-close').click()
-    warning.locator('button',has_text='Discard').click()
+    warning.get_by_role('button',name='No',exact=True).click()
     page.wait_for_function("!document.querySelector('#attachment-dialog').open")
     assert not errors,errors
     print('PASS: Canvas compact inspector, green Connect mode and footer confirmation')

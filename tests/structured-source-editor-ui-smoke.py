@@ -51,9 +51,11 @@ with sync_playwright() as pw:
     assert page.locator('#attachment-edit-canvas').is_visible()
     assert page.locator('#attachment-edit-canvas').inner_text()=='Interactive edit'
     page.locator('#attachment-edit-canvas-source').wait_for(state='visible')
+    preview_box=page.locator('#attachment-dialog').bounding_box()
     page.locator('#attachment-edit-canvas-source').click()
     source=page.locator('.asset-source-editor textarea')
     source.wait_for()
+    assert page.locator('#attachment-dialog').bounding_box()==preview_box
     source.fill(source.input_value().replace('Hello canvas','Edited JSON'))
     page.locator('#attachment-dialog .dialog-actions .asset-footer-save').click()
     page.wait_for_function("document.querySelector('.asset-source-editor .bases-edit-message').textContent.includes('saved safely')")
@@ -65,9 +67,11 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="diagram.drawio"]').click()
     page.wait_for_function("document.querySelector('#attachment-dialog .drawio-graph')!==null")
     assert page.locator('#attachment-edit-drawio-source').is_visible()
+    preview_box=page.locator('#attachment-dialog').bounding_box()
     page.locator('#attachment-edit-drawio-source').click()
     source=page.locator('.asset-source-editor textarea')
     source.wait_for()
+    assert page.locator('#attachment-dialog').bounding_box()==preview_box
     before=source.input_value()
     assert '<mxfile' in before
     source.fill(before.replace('Start','Start via XML',1))
@@ -81,14 +85,12 @@ with sync_playwright() as pw:
     assert '<!DOCTYPE' not in page.evaluate("window.mockWiki.entries.get('diagram.drawio').body")
     page.locator('#attachment-close').click()
     assert page.locator('#attachment-dialog').evaluate('(el)=>el.open')
-    confirmation=page.locator('#attachment-dialog .dialog-actions .bases-edit-confirm')
+    confirmation=page.locator('#attachment-exit-confirm')
     assert confirmation.is_visible()
     assert confirmation.locator('button').count()==2
-    assert 'Discard' in confirmation.inner_text()
-    assert 'Save' in confirmation.inner_text()
-    assert confirmation.locator('.asset-confirm-save').count()==1
+    assert 'Do you want to save changes?' in confirmation.inner_text()
     assert 'asset-exit-pending' in (page.locator('#attachment-close').get_attribute('class') or '')
-    page.locator('#attachment-dialog .dialog-actions .bases-edit-confirm button',has_text='Discard').click()
+    confirmation.get_by_role('button',name='No',exact=True).click()
     page.wait_for_function("!document.querySelector('#attachment-dialog').open")
     assert page.evaluate("window.mockWiki.entries.get('Readme.md').body")==original_note
     assert not errors,errors

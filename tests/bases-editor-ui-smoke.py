@@ -48,21 +48,39 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="sample.base"]').click()
     page.wait_for_function("document.querySelector('#attachment-dialog .bases-table tbody tr')")
     assert page.locator('#attachment-edit-base').is_visible()
+    preview_box=page.locator('#attachment-dialog').bounding_box()
     page.locator('#attachment-edit-base').click()
     area=page.locator('#attachment-dialog .bases-edit-text')
     area.wait_for()
+    assert page.locator('#attachment-dialog').bounding_box()==preview_box
+    back=page.locator('.asset-back-to-preview')
+    discard=page.locator('.asset-footer-discard')
+    save=page.locator('.asset-footer-save')
+    assert back.bounding_box()['x']<discard.bounding_box()['x']<save.bounding_box()['x']
+    assert back.bounding_box()['y']>page.locator('#attachment-close').bounding_box()['y']
+    assert discard.is_disabled() and save.is_disabled()
     assert '# preserved comment' in area.input_value()
     assert 'unknownSetting: preserve-me' in area.input_value()
     area.fill(area.input_value().replace('Old view','New view'))
     assert page.locator('.bases-source-editor').get_attribute('data-dirty')=='true'
-    page.locator('#attachment-dialog .dialog-actions .asset-footer-save').click()
-    page.wait_for_function("document.querySelector('.bases-edit-message')?.textContent.includes('saved safely')")
+    back.click()
+    confirm=page.locator('#attachment-exit-confirm')
+    assert confirm.is_visible()
+    assert 'asset-exit-pending' in (back.get_attribute('class') or '')
+    page.keyboard.press('Escape')
+    assert not confirm.is_visible()
+    assert 'asset-exit-pending' not in (back.get_attribute('class') or '')
+    discard.click()
+    confirm.get_by_role('button',name='No',exact=True).click()
+    assert 'New view' in area.input_value()
+    back.click()
+    confirm.get_by_role('button',name='Yes',exact=True).click()
+    page.wait_for_function("document.querySelector('#attachment-dialog .bases-tab')?.textContent==='New view'")
     body=page.evaluate("window.mockWiki.entries.get('sample.base').body")
     assert 'New view' in body and '# preserved comment' in body
     assert 'unknownSetting: preserve-me' in body
     assert page.evaluate("window.mockWiki.entries.get('Note.md').body")==initial_note
-    page.locator('#attachment-dialog .dialog-actions .asset-back-to-preview').click()
-    page.wait_for_function("document.querySelector('#attachment-dialog .bases-tab')?.textContent==='New view'")
+    assert page.locator('#attachment-dialog').bounding_box()==preview_box
     page.locator('#attachment-close').click()
 
     # Unsupported YAML is blocked before any file write.
@@ -83,25 +101,24 @@ with sync_playwright() as pw:
     page.locator('#attachment-dialog .dialog-actions .asset-footer-save').click()
     page.wait_for_function("document.querySelector('.bases-edit-message')?.textContent.includes('External modification detected')")
     assert 'Attempted view' not in page.evaluate("window.mockWiki.entries.get('sample.base').body")
-    # One visible Discard/Save decision row ABOVE the lower-right Close button.
+    # Failed save from the popup leaves the editor and draft intact.
     footer=page.locator('.bases-edit-footer')
     footer_height=footer.bounding_box()['height']
     dialog_height=page.locator('#attachment-dialog').bounding_box()['height']
     page.locator('#attachment-close').click()
-    assert page.locator('#attachment-dialog').evaluate("(el)=>el.open")
-    confirm=page.locator('#attachment-dialog .dialog-actions .bases-edit-confirm')
+    confirm=page.locator('#attachment-exit-confirm')
     assert confirm.is_visible()
     assert confirm.locator('button').count()==2
-    assert 'Discard' in confirm.inner_text()
-    assert 'Save' in confirm.inner_text()
-    assert confirm.locator('.asset-confirm-save').evaluate(
-      '(el)=>getComputedStyle(el).borderTopColor')=='rgb(88, 163, 106)'
+    assert 'Do you want to save changes?' in confirm.inner_text()
     assert 'asset-exit-pending' in (page.locator('#attachment-close').get_attribute('class') or '')
     assert footer.bounding_box()['height']==footer_height
-    assert confirm.bounding_box()['y'] < page.locator('#attachment-close').bounding_box()['y']
-    assert page.locator('#attachment-dialog').bounding_box()['height'] >= dialog_height-3
-    assert page.locator('#attachment-dialog').bounding_box()['height'] < dialog_height+100
-    page.locator('.bases-edit-confirm button',has_text='Discard').click()
+    assert page.locator('#attachment-dialog').bounding_box()['height']==dialog_height
+    confirm.get_by_role('button',name='Yes',exact=True).click()
+    confirm.wait_for(state='detached')
+    assert area.is_visible() and 'Attempted view' in area.input_value()
+    assert page.locator('#attachment-dialog').evaluate('(el)=>el.open')
+    page.locator('#attachment-close').click()
+    confirm.get_by_role('button',name='No',exact=True).click()
     page.wait_for_function("!document.querySelector('#attachment-dialog').open")
     assert not errors,errors
     browser.close()
