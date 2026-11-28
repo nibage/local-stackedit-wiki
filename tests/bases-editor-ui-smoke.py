@@ -45,6 +45,8 @@ with sync_playwright() as pw:
     page.locator('#open-folder').click()
     page.wait_for_function("document.querySelector('#root-name').textContent==='Wiki'")
     initial_note=page.evaluate("window.mockWiki.entries.get('Note.md').body")
+    page.locator('.tree-row[aria-label="Note.md"]').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Note.md'")
     page.locator('.tree-row[aria-label="sample.base"]').click()
     page.wait_for_function("document.querySelector('#attachment-dialog .bases-table tbody tr')")
     assert page.locator('#attachment-edit-base').is_visible()
@@ -106,10 +108,12 @@ with sync_playwright() as pw:
     assert confirm.is_visible()
     page.keyboard.press('Escape')
     assert area.is_visible() and '# backdrop save' in area.input_value()
+    assert page.locator('#selected-item').inner_text()=='sample.base'
     page.mouse.click(2,2)
     confirm.get_by_role('button',name='Yes',exact=True).click()
     page.wait_for_function("!document.querySelector('#attachment-dialog').open")
     assert '# backdrop save' in page.evaluate("window.mockWiki.entries.get('sample.base').body")
+    page.wait_for_function("!document.querySelector('#filename').hidden && document.querySelector('#filename').textContent==='Note.md'")
 
     # Unsupported YAML is blocked before any file write.
     page.locator('.tree-row[aria-label="sample.base"]').click()
@@ -148,6 +152,7 @@ with sync_playwright() as pw:
     page.locator('#attachment-close').click()
     confirm.get_by_role('button',name='No',exact=True).click()
     page.wait_for_function("!document.querySelector('#attachment-dialog').open")
+    page.wait_for_function("!document.querySelector('#filename').hidden && document.querySelector('#filename').textContent==='Note.md'")
     assert not errors,errors
     browser.close()
     print('PASS: source-preserving Base YAML editing, conflict, unsupported syntax and unsaved-close safety')

@@ -40,7 +40,7 @@ with sync_playwright() as pw:
       }}
       const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><script>window.svgExecuted=1</script><circle r="4" cx="6" cy="6"/></svg>';
       window.mockWiki=dir('Wiki',[
-        file('Main.md','## Media\\n\\n![[voice.mp3]]\\n\\n![[movie.mp4]]\\n\\n![[paper.pdf]]\\n\\n![[drawing.svg]]\\n\\n[Open canvas](board.canvas)\\n\\n![[board.canvas]]\\n\\n![[query.base]]\\n\\n[[query.base]]\\n\\n[Open PDF](paper.pdf)'),
+        file('Main.md','## Media\\n\\n![[voice.mp3]]\\n\\n![[movie.mp4]]\\n\\n![[paper.pdf]]\\n\\n![[drawing.svg]]\\n\\n[Open canvas](board.canvas)\\n\\n![[board.canvas]]\\n\\n![[query.base]]\\n\\n[[query.base]]\\n\\n[Open PDF](paper.pdf)\\n\\n[Open SVG](drawing.svg)'),
         file('drawing.svg',svg,'image/svg+xml'),
         file('voice.mp3',new Uint8Array([1,3,2,4,255]),'audio/mpeg'),
         file('movie.mp4',new Uint8Array([0,0,0,20,102,116,121,112]),'video/mp4'),
@@ -78,14 +78,37 @@ with sync_playwright() as pw:
     assert page.locator('#preview .wiki-structured-embed .structured-embed-open').count()==2
     assert page.locator('#preview .canvas-node[data-kind="text"] .canvas-inert-link').count()==2
     assert not page.locator('#preview .canvas-node[data-kind="text"] a, #preview .canvas-node[data-kind="text"] img').count()
+    # Temporary attachment headings restore the current note on every exit.
+    def shown_item(path):
+        assert page.locator('#selected-item').is_visible()
+        assert page.locator('#selected-item').inner_text()==path
+        assert not page.locator('#filename').is_visible()
+    def restored_note():
+        page.wait_for_function("!document.querySelector('#filename').hidden && document.querySelector('#filename').textContent==='Main.md'")
+        assert not page.locator('#selected-item').is_visible()
+        assert page.locator('#root-name').inner_text()=='Wiki'
+    page.locator('#preview a',has_text='Open SVG').click()
+    page.wait_for_function("document.querySelector('#image-dialog').open")
+    shown_item('drawing.svg')
+    page.keyboard.press('Escape')
+    restored_note()
+    page.locator('.tree-row[aria-label="drawing.svg"]').click()
+    page.wait_for_function("document.querySelector('#image-dialog').open")
+    shown_item('drawing.svg')
+    page.mouse.click(2,2)
+    restored_note()
     # Ordinary [[file.base]] links should continue opening the full dialog.
     page.locator('#preview a[href^="wiki:"]',has_text='query.base').click()
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .bases-table tbody tr')!==null")
+    shown_item('query.base')
     page.locator('#attachment-close').click()
+    restored_note()
     page.locator('#preview .wiki-structured-embed .structured-embed-open').first.click()
     page.wait_for_function("document.querySelector('#attachment-dialog').open")
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .canvas-node')!==null")
-    page.locator('#attachment-close').click()
+    shown_item('board.canvas')
+    page.mouse.click(2,2)
+    restored_note()
     page.locator('.tree-row[aria-label="board.canvas"]').click()
     page.wait_for_function("document.querySelector('#attachment-dialog').open")
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer').textContent.includes('3 nodes, 1 edges')")
@@ -110,9 +133,11 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="query.base"]').click()
     page.wait_for_function("document.querySelector('#attachment-dialog').open")
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .bases-table tbody tr') !== null")
-    assert 'Obsidian Bases' in page.locator('#attachment-dialog-viewer').inner_text()
+    assert page.locator('#attachment-dialog .bases-status').inner_text()=='Showing 1 of 1 matching Markdown notes (scanned 1).'
+    shown_item('query.base')
     assert page.locator('#attachment-dialog-viewer .bases-table tbody tr').count()==1
     page.locator('#attachment-insert').click()
+    restored_note()
     assert '![[query.base]]' in page.locator('.CodeMirror-code').inner_text()
     # The view-only dialog must not edit the .base content.
     assert 'file.ext == "md"' in page.evaluate("window.mockWiki.entries.get('query.base').body")

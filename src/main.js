@@ -1145,6 +1145,7 @@
       } finally { editBase.disabled=false; }
     };
     dialog.showModal();
+    updateSelectionHeading();
     try {
       const file = await bridge.readAsset(path);
       if (!dialog.open || $('attachment-dialog-path').textContent !== path) return;
@@ -1230,6 +1231,7 @@
     $('attachment-dialog-viewer').replaceChildren();
     $('attachment-dialog').classList.remove('canvas-dialog-open', 'bases-dialog-open', 'drawio-dialog-open');
     if (attachmentDialogURL) { URL.revokeObjectURL(attachmentDialogURL); attachmentDialogURL = null; }
+    updateSelectionHeading();
   });
   function showImage(path) {
     const dialog = $('image-dialog');
@@ -1248,10 +1250,12 @@
       img.src = imageDialogURL;
     }).catch(err => notice('Cannot display image: ' + err.message, 'error'));
     dialog.showModal();
+    updateSelectionHeading();
   }
   $('image-dialog').addEventListener('close', () => {
     $('image-dialog-preview').removeAttribute('src');
     if (imageDialogURL) { URL.revokeObjectURL(imageDialogURL); imageDialogURL = null; }
+    updateSelectionHeading();
   });
   $('image-close').addEventListener('click', () => $('image-dialog').close());
   closeOnBackdrop($('image-dialog'),()=> $('image-dialog').close());
@@ -1388,7 +1392,12 @@
       if(node.path===path)return true;
       return node.kind==='directory'&&node.children.some(child=>contains(child,path));
     }
-    const selected=lastTreeSelection;
+    // Modal attachment paths are transient display state, never the saved
+    // tree selection. Closing a preview restores the underlying note/folder
+    // without reloading it or disturbing its cursor, draft or scroll.
+    const previewPath=$('image-dialog').open?$('image-dialog-path').textContent:
+      $('attachment-dialog').open?$('attachment-dialog-path').textContent:null;
+    const selected=previewPath??lastTreeSelection;
     if(selected!==null&&selected!==activePath&&bridge.getMode()!=='none'&&contains(root,selected)){
       other.textContent=selected||root.name;other.title=selected||root.name;
       other.hidden=false;ui.filename.hidden=true;
@@ -1488,9 +1497,7 @@
           event.preventDefault(); clearTimeout(treeClickTimer); startInlineRename(node);
         });
       } else if (bridge.hasAsset(node.path)) {
-        row.addEventListener('click', () => {
-          lastTreeSelection=node.path;updateSelectionHeading();void showAttachment(node.path);
-        });
+        row.addEventListener('click', () => void showAttachment(node.path));
       } else {
         row.addEventListener('click', () => { selectedFolder = node.path; lastTreeSelection = node.path; if (open) expanded.delete(node.path); else expanded.add(node.path); renderTree(); });
         if (open) {
@@ -2236,7 +2243,10 @@
         opened=await selectFile(state.path);
       if(!opened&&state.path!==null)await openIndexIfPresent();
       if(typeof state.selectedFolder==='string')selectedFolder=state.selectedFolder;
-      if(typeof state.lastTreeSelection==='string')lastTreeSelection=state.lastTreeSelection;
+      // Older versions persisted an attachment path after closing its modal.
+      // Do not restore that stale selection instead of the active note.
+      if(typeof state.lastTreeSelection==='string'&&!bridge.hasAsset(state.lastTreeSelection))
+        lastTreeSelection=state.lastTreeSelection;
       renderTree();
       if(['files','search','links','toc'].includes(state.side))setSideTab(state.side);
       // Restore only the original document's offsets, never apply them to
