@@ -84,29 +84,15 @@
     const hint = make('span','canvas-editor-info-hint');
     message.setAttribute('role','status');
     meta.append(message,summary,hint);
-    const warning = make('div','canvas-editor-confirm');
     const separator = make('span','canvas-editor-toolbar-separator');
     separator.setAttribute('aria-hidden','true');
     const saveStack = make('div','canvas-editor-save-stack');
-    warning.hidden = true;
     toolbar.append(zoomControls,separator,actions,saveStack);
     root.append(toolbar,board,inspector,meta);
-    // Reserve ONE fixed-height status row for both hint and exit choices.
-    // Do not inject an extra row before the host footer: it caused a
-    // vertical scrollbar to appear as soon as Preview/Close was clicked.
     meta.replaceChildren(summary,hint);
-    // Exit decisions belong in a dedicated row above the Close/Preview
-    // buttons, not in the narrow Canvas status line.
-    if (options.confirmHost) options.confirmHost.insertBefore(warning,options.closeButton||null);
-    else meta.append(warning);
     saveStack.append(message);
 
     function status(text) { message.textContent = text; }
-    function clearExitChoice() {
-      warning.hidden = true;
-      previewButton?.classList.remove('canvas-exit-pending');
-      options.closeButton?.classList.remove('canvas-exit-pending');
-    }
     function refreshConnectionMode() {
       root.dataset.connecting = connectFrom ? 'true' : 'false';
       connectButton.classList.toggle('canvas-editor-connect-active',Boolean(connectFrom));
@@ -161,37 +147,22 @@
       try {
         if (draft.change(action))
           status('Canvas: ' + (draft.dirty ? 'unsaved changes' : 'saved'));
-        clearExitChoice();
+        
         render();
       } catch (error) { status(error.message); }
     }
-    function question(messageText, action, trigger) {
-      clearExitChoice();
-      warning.replaceChildren();
-      warning.setAttribute('role','group');
-      warning.setAttribute('aria-label',messageText);
-      const discard = make('button','canvas-control','Discard');
-      const saveChanges = make('button','canvas-control canvas-confirm-save','Save');
-      saveChanges.setAttribute('aria-label','Save changes');
-      discard.type = saveChanges.type = 'button';
-      discard.onclick = () => { clearExitChoice(); draft.discard(); action(); };
-      saveChanges.onclick = async () => {
-        if (await persist()) { clearExitChoice(); action(); }
-      };
-      warning.append(discard,saveChanges);
-      warning.hidden = false;
-      trigger?.classList.add('canvas-exit-pending');
-      saveChanges.focus();
+    function question(action, trigger) {
+      options.confirmExit({trigger,save:persist,discard:()=>draft.discard(),action});
     }
     function leave() {
       if (saving) return;
-      if (draft.dirty) question('Save or discard changes before preview.',() => options.onPreview(),previewButton);
+      if (draft.dirty) question(() => options.onPreview(),previewButton);
       else options.onPreview();
     }
     function askClose() {
       if (saving) return false;
       if (draft.dirty) {
-        question('Save or discard changes before closing.',() => options.onClose(),options.closeButton);
+        question(() => options.onClose(),options.closeButton);
         return false;
       }
       return true;
@@ -339,7 +310,7 @@
                 if(link.toNode===old)link.toNode=next;
               }
             });
-            clearExitChoice();render();
+            render();
           } catch(error) {selected=old;status(error.message);}
         });
         id.classList.add('canvas-prop-id');
@@ -649,12 +620,6 @@
       refreshConnectionMode();
       updateSelectionHighlights();
     }
-    root.addEventListener('pointerdown',event=>{
-      // Confirm buttons now live INSIDE the editor's status line: do not
-      // dismiss their own click during the capture phase.
-      if(!warning.hidden && !warning.contains(event.target))clearExitChoice();
-    },true);
-    root.addEventListener('input',()=>{ if(!warning.hidden) clearExitChoice(); },true);
     root.addEventListener('keydown',event=>{
       if(event.key==='Escape' && connectFrom) {
         event.preventDefault();connectFrom=null;refreshConnectionMode();
@@ -672,7 +637,7 @@
       previewButton,
       get isDirty() {return draft.dirty;},
       requestClose:askClose,
-      dispose(){disposed=true;activeViewer?.dispose?.();previewButton.remove();warning.remove();clearExitChoice();}
+      dispose(){disposed=true;activeViewer?.dispose?.();previewButton.remove();}
     };
   }
   global.LocalWikiCanvasEditor={createDraft,validate,mount};
