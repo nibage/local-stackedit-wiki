@@ -915,6 +915,40 @@
     }
     return output;
   }
+  // A separate modal keeps the editor frame stable. Escape cancels;
+  // failed validation or writes leave the unsaved draft in the editor.
+  function confirmAttachmentExit({trigger,save,discard,action,discardOnly=false}) {
+    if(document.getElementById('attachment-exit-confirm'))return;
+    const popup=document.createElement('dialog');
+    popup.id='attachment-exit-confirm';popup.className='wiki-dialog attachment-exit-confirm';
+    popup.setAttribute('aria-labelledby','attachment-exit-title');
+    const title=document.createElement('h2');
+    title.id='attachment-exit-title';
+    title.textContent=discardOnly?'Discard unsaved changes?':'Do you want to save changes?';
+    const hint=document.createElement('p');hint.className='dialog-hint';
+    hint.textContent=discardOnly?'Yes discards your edits. No keeps editing.':'Yes saves before leaving. No discards your unsaved edits. Press Escape to keep editing.';
+    const buttons=document.createElement('div');buttons.className='dialog-actions';
+    const no=document.createElement('button'),yes=document.createElement('button');
+    no.type=yes.type='button';no.textContent='No';yes.textContent='Yes';yes.className='primary';
+    buttons.append(no,yes);popup.append(title,hint,buttons);document.body.append(popup);
+    trigger?.classList.add('asset-exit-pending');
+    let busy=false;
+    function cleanup(){
+      trigger?.classList.remove('asset-exit-pending');
+      popup.close();popup.remove();
+      if(trigger?.isConnected)trigger.focus();
+    }
+    popup.addEventListener('cancel',event=>{event.preventDefault();if(!busy)cleanup();});
+    no.onclick=()=>{if(busy)return;cleanup();if(!discardOnly){discard();action?.();}};
+    yes.onclick=async()=>{
+      if(busy)return;
+      if(discardOnly){cleanup();discard();return;}
+      busy=true;yes.disabled=no.disabled=true;
+      try{const saved=await save();cleanup();if(saved)action?.();}
+      catch(error){cleanup();notice('Save failed: '+error.message,'error');}
+    };
+    popup.showModal();yes.focus();
+  }
   async function showAttachment(path) {
     if (types.isImage(path)) { showImage(path); return; }
     activeCanvasEditor?.dispose?.();
@@ -967,7 +1001,7 @@
         const editor=window.LocalWikiAssetSourceEditor.mount(source.replace(/\r\n?/g,'\n'),{
           kind,fingerprint:snapshot.fingerprint,
           closeButton:$('attachment-close'),
-          confirmHost:dialog.querySelector('.dialog-actions'),
+          confirmExit:confirmAttachmentExit,
           onSave:async(body,expected)=>{
             if(operations.isBusy())throw new Error('Finish the current wiki operation before saving source.');
             const content=(snapshot.hasBOM?'\uFEFF':'')+body.replace(/\n/g,lineEnding);
@@ -992,8 +1026,7 @@
         activeAssetSourceEditor=editor;
         viewer.querySelector('.wiki-canvas-viewer,.wiki-drawio-viewer')?.dispose?.();
         viewer.replaceChildren(editor.root);
-        $('attachment-insert').before(editor.previewButton);
-        $('attachment-close').before(editor.saveButton);
+        $('attachment-insert').before(editor.previewButton,editor.discardButton,editor.saveButton);
         editCanvas.hidden=true;editCanvasSource.hidden=true;editDrawioSource.hidden=true;
         $('attachment-insert').hidden=true;
         $('attachment-insert').disabled=true;
@@ -1012,7 +1045,7 @@
         const raw = JSON.parse(snapshot.text.replace(/^\uFEFF/,''));
         const canvasEditor = window.LocalWikiCanvasEditor.mount(raw, {
           fingerprint:snapshot.fingerprint,
-          confirmHost:dialog.querySelector('.dialog-actions'),
+          confirmExit:confirmAttachmentExit,
           closeButton:$('attachment-close'),
           readImage:async target => {
             if (!bridge.hasAsset(target) || !types.isImage(target)) return null;
@@ -1071,7 +1104,7 @@
         const editor = window.LocalWikiBasesEditor.mount(source.replace(/\r\n?/g,'\n'), {
           fingerprint:snapshot.fingerprint,
           closeButton:$('attachment-close'),
-          confirmHost:dialog.querySelector('.dialog-actions'),
+          confirmExit:confirmAttachmentExit,
           onSave:async (content,expected) => {
             if (operations.isBusy()) throw new Error('Finish the current wiki operation before saving Bases.');
             const bytes=(snapshot.hasBOM ? '\uFEFF' : '')+content.replace(/\n/g,lineEnding);
@@ -1094,8 +1127,7 @@
         viewer.querySelector('.wiki-bases-viewer')?.dispose?.();
         activeBaseEditor=editor;
         viewer.replaceChildren(editor.root);
-        $('attachment-insert').before(editor.previewButton);
-        $('attachment-close').before(editor.saveButton);
+        $('attachment-insert').before(editor.previewButton,editor.discardButton,editor.saveButton);
         editBase.hidden=true;
         $('attachment-insert').hidden=true;
         $('attachment-insert').disabled=true;
