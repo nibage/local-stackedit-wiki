@@ -58,17 +58,13 @@ with sync_playwright() as pw:
     filter_panel=page.locator('#attachment-dialog .bases-filter-panel')
     filter_toggle=page.locator('#attachment-dialog .bases-filter-toggle')
     assert filter_panel.is_visible()
-    assert filter_toggle.get_attribute('aria-expanded')=='true'
+    assert filter_toggle.count()==0
     assert page.locator('#attachment-dialog .bases-intro').count()==0
     status=page.locator('#attachment-dialog .dialog-actions .bases-status')
     assert status.inner_text()=='Showing 3 of 3 matching Markdown notes (scanned 3).'
     assert page.locator('#attachment-dialog .bases-filter-footer .bases-filter-note').is_visible()
     assert status.bounding_box()['y']>page.locator('#attachment-dialog .bases-table-scroll').bounding_box()['y']
     assert status.bounding_box()['x']<page.locator('#attachment-edit-base').bounding_box()['x']
-    filter_toggle.click()
-    assert not filter_panel.is_visible()
-    filter_toggle.click()
-    assert filter_panel.is_visible()
     negate=page.locator('#attachment-dialog .bases-filter-negate')
     checkbox=negate.locator('input[type="checkbox"]')
     label=negate.locator('span')
@@ -79,7 +75,7 @@ with sync_playwright() as pw:
     page.locator('#attachment-dialog .bases-filter-key').select_option('status')
     page.locator('#attachment-dialog .bases-filter-value').fill('done')
     assert page.locator('#attachment-dialog .bases-table tbody tr').count()==2
-    assert filter_toggle.inner_text()=='Filter (1) (temporary)'
+    assert filter_panel.is_visible()
     assert status.inner_text()=='Showing 2 of 2 matching Markdown notes (scanned 3).'
     page.locator('#attachment-dialog .bases-filter-combination').select_option('or')
     page.locator('#attachment-dialog .bases-add-filter').click()
@@ -115,6 +111,7 @@ with sync_playwright() as pw:
     page.locator('#attachment-dialog .bases-reset').click()
     assert page.locator('#attachment-dialog .bases-table tbody tr').count()==3
     assert page.locator('#attachment-dialog .bases-filter-rule').count()==0
+    assert filter_panel.is_visible()
     page.locator('#attachment-dialog .bases-tab').nth(1).click()
     assert page.locator('#attachment-dialog .bases-table tbody tr').count()==3
     assert page.evaluate("window.mockWiki.entries.get('example.base').body") == original

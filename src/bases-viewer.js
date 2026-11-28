@@ -257,12 +257,17 @@
     filterButton.setAttribute('aria-expanded',String(!filterPanel.hidden));
     const resetButton=text('button','bases-reset','Reset filters and sort');
     resetButton.type='button';
-    toolbar.append(filterButton,resetButton);
-    filterButton.addEventListener('click',()=>{
-      filterPanel.hidden=!filterPanel.hidden;
-      filterButton.setAttribute('aria-expanded',String(!filterPanel.hidden));
-      if (!filterPanel.hidden) renderRules();
-    });
+    // Expanded dialogs always show the filters; keep the toggle only in
+    // compact inline Markdown embeds.
+    if(!expanded){
+      toolbar.append(filterButton);
+      filterButton.addEventListener('click',()=>{
+        filterPanel.hidden=!filterPanel.hidden;
+        filterButton.setAttribute('aria-expanded',String(!filterPanel.hidden));
+        if (!filterPanel.hidden) renderRules();
+      });
+    }
+    toolbar.append(resetButton);
     resetButton.addEventListener('click',()=>{
       const state=viewStates[active];
       state.rules=[];state.mode='and';state.negate=false;state.sort=null;
