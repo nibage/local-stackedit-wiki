@@ -25,6 +25,8 @@
   let backlinkRequest = 0, backlinksForPath = null;
   const AUTOSAVE_INTERVAL_MS = 5000;
   let blobURLs = [], selectedMode = 'split';
+  let workspaceReady=false, restoringWorkspace=false, workspaceSnapshot='', workspacePositions=null;
+  let pendingWikiRestore=null;
   const PREVIEW_DEBOUNCE_MS = 3000;
   // A quiet-period redraw prevents empty lines from flashing image/media embeds.
   // Keep existing Blob URLs alive while editing the same open document.
@@ -724,6 +726,7 @@
   }
   async function selectFile(path, options = {}) {
     if (path === activePath && !options.force) return true;
+    if(!restoringWorkspace)persistWorkspace();
     if (operations.isBusy()) { notice('A file operation is in progress; switching notes is temporarily disabled.', 'error'); return false; }
     if (isDirty()) {
       // Navigation writes through the existing fingerprint guard first. If
@@ -1478,6 +1481,7 @@
       (progress.skipped ? ` · inaccessible folders: ${progress.skipped}` : '') + ' (please wait)');
   }
   function applyOpen(result, options = {}) {
+    if(!options.preserveTree){workspaceReady=false;workspaceSnapshot='';workspacePositions=null;}
     operations.invalidateReads();
     if ($('image-dialog').open) $('image-dialog').close();
     const savedExpanded = options.preserveTree ? new Set(expanded) : new Set(['']);
@@ -1869,7 +1873,7 @@
       (scrollSyncEnabled?'on':'off')+'). It does not move your cursor or edit the note.';
   }
   function synchronizeScroll(origin) {
-    if (!scrollSyncEnabled||scrollSyncLock||!activePath||selectedMode!=='split')return;
+    if (restoringWorkspace||!scrollSyncEnabled||scrollSyncLock||!activePath||selectedMode!=='split')return;
     // Scrolls triggered by caret-preserving preview refresh are not user input.
     if(origin==='preview'&&previewPosition&&!previewPosition.userMoved)return;
     const info=editor.cm.getScrollInfo();
@@ -2125,11 +2129,99 @@
   // Remember the last folder automatically, but never prompt for permission
   // during page load. Chrome remains in full control of the permission grant.
   const recent = window.LocalWikiRecent;
+  function captureWorkspace(){
+    if(!workspacePositions||workspacePositions.path!==activePath)
+      workspacePositions={path:activePath,editorTop:0,editorLeft:0,previewTop:0};
+    const pos=workspacePositions;
+    if(selectedMode!=='preview'){
+      const scroll=editor.cm.getScrollInfo();
+      pos.editorTop=scroll.top;pos.editorLeft=scroll.left;
+    }
+    if(selectedMode!=='edit')pos.previewTop=ui.preview.scrollTop;
+    const cursor=editor.cm.getCursor();
+    return {
+      version:1,path:activePath,layout:selectedMode,readOnly:bridge.getMode()==='readonly',
+      cursor:{line:cursor.line,ch:cursor.ch},editorTop:pos.editorTop,editorLeft:pos.editorLeft,
+      previewTop:pos.previewTop,expanded:[...expanded],selectedFolder,
+      filter:ui.search.value,treeTop:ui.tree.scrollTop,
+      side:document.querySelector('[data-side].active')?.dataset.side||'files'
+    };
+  }
+  function persistWorkspace(){
+    if(!workspaceReady||restoringWorkspace||!bridge.getRootHandle())return;
+    if(operations.isBusy()&&operations.isBusy()!=='save')return;
+    const state=captureWorkspace(),serialized=JSON.stringify(state);
+    if(serialized===workspaceSnapshot)return;
+    recent.saveWorkspace(state);workspaceSnapshot=serialized;
+  }
+  function validScroll(value){return Number.isFinite(value)?Math.max(0,value):0;}
+  async function restoreWorkspace(state){
+    if(!state||state.version!==1){await openIndexIfPresent();return;}
+    restoringWorkspace=true;
+    try{
+      if(['edit','split','preview'].includes(state.layout))setView(state.layout);
+      if(Array.isArray(state.expanded)){
+        expanded=new Set(state.expanded.filter(p=>typeof p==='string').slice(0,20000));expanded.add('');
+      }
+      if(typeof state.filter==='string')ui.search.value=state.filter;
+      let opened=false;
+      if(typeof state.path==='string'&&bridge.hasFile(state.path))
+        opened=await selectFile(state.path);
+      if(!opened&&state.path!==null)await openIndexIfPresent();
+      if(typeof state.selectedFolder==='string')selectedFolder=state.selectedFolder;
+      renderTree();
+      if(['files','search','links','toc'].includes(state.side))setSideTab(state.side);
+      // Restore only the original document's offsets, never apply them to
+      // the fallback index note if the original was deleted or moved.
+      if(opened&&activePath===state.path){
+        workspacePositions={path:activePath,editorTop:validScroll(state.editorTop),
+          editorLeft:validScroll(state.editorLeft),previewTop:validScroll(state.previewTop)};
+        if(state.cursor&&Number.isInteger(state.cursor.line)&&Number.isInteger(state.cursor.ch))
+          editor.cm.setCursor({line:Math.max(0,Math.min(editor.cm.lastLine(),state.cursor.line)),
+            ch:Math.max(0,state.cursor.ch)});
+        await new Promise(resolve=>requestAnimationFrame(()=>{
+          editor.refresh();
+          editor.cm.scrollTo(workspacePositions.editorLeft,workspacePositions.editorTop);
+          ui.preview.scrollTop=workspacePositions.previewTop;
+          ui.tree.scrollTop=validScroll(state.treeTop);
+          requestAnimationFrame(resolve);
+        }));
+        // Late loading media may increase preview height. Reapply the saved
+        // offset while it is still clamped, but stop as soon as the user acts.
+        const target=workspacePositions.previewTop, path=activePath;
+        if(selectedMode!=='edit'&&ui.preview.scrollTop+1<target){
+          let stopped=false;
+          const stop=()=>{stopped=true;observer.disconnect();
+            for(const event of ['wheel','pointerdown','touchstart','keydown'])ui.preview.removeEventListener(event,stop);};
+          const observer=new MutationObserver(()=>{
+            if(stopped||activePath!==path||selectedMode==='edit'){stop();return;}
+            scrollSyncLock=true;ui.preview.scrollTop=target;
+            requestAnimationFrame(()=>{scrollSyncLock=false;});
+            if(ui.preview.scrollTop+1>=target)stop();
+          });
+          observer.observe(ui.preview,{subtree:true,childList:true,attributes:true,attributeFilter:['src','style','width','height']});
+          for(const event of ['wheel','pointerdown','touchstart','keydown'])ui.preview.addEventListener(event,stop,{once:true});
+          setTimeout(stop,4000);
+        }
+      }else ui.tree.scrollTop=validScroll(state.treeTop);
+    }finally{restoringWorkspace=false;}
+  }
+  // Save periodically during use as well as on normal page exit; no note
+  // contents or unsaved editor buffers are copied into browser storage.
+  setInterval(persistWorkspace,750);
+  window.addEventListener('pagehide',persistWorkspace);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)persistWorkspace();});
   async function rememberCurrent() {
     const handle = bridge.getRootHandle();
     if (!handle) return;
-    try { await recent.remember(handle); }
-    catch (err) { notice('Wiki opened, but remembering it failed: ' + err.message, 'error'); }
+    try {
+      const result=await recent.remember(handle);
+      workspaceReady=true;workspaceSnapshot='';persistWorkspace();
+      if(result?.historyError)notice('Wiki remembered, but recent history could not be updated: '+result.historyError.message,'error');
+    }catch(err){
+      workspaceReady=false;
+      notice('Wiki opened, but remembering it failed: '+err.message+' ('+err.name+'). Browser storage or permissions may prevent automatic reopening.','error');
+    }
   }
   const recentMenu=$('recent-folder-options');
   const recentToggle=$('recent-folder-toggle');
@@ -2189,9 +2281,15 @@
           // may have changed since it was opened, so reuse the same handle
           // while requesting the currently selected permission mode.
           if(!confirmDiscard() || operations.isBusy())return;
+          persistWorkspace();
           try {
             // Ask again if the browser revoked a previous folder grant.
-            const readOnly=ui.readonlyToggle.checked;
+            const pending=pendingWikiRestore;
+            let state=null;
+            if(pending){
+              try{if(handle===pending.handle||await handle.isSameEntry?.(pending.handle))state=pending.state;}catch(_){}
+            }
+            const readOnly=state?.readOnly===true||ui.readonlyToggle.checked;
             const writable=!readOnly && await recent.ensurePermission(handle,true);
             const readable=writable || await recent.ensurePermission(handle,true,true);
             if(!readable){
@@ -2204,7 +2302,8 @@
               opened=true;
             } finally {endOperation('open');}
             if(opened){
-              await openIndexIfPresent();
+              pendingWikiRestore=null;
+              await restoreWorkspace(state);
               await rememberCurrent();
             }
           }catch(error){
@@ -2232,16 +2331,19 @@
     try {
       const handle = await recent.restoreHandle();
       if (!handle || bridge.getMode() !== 'none' || operations.isBusy()) return;
-      const writable = await recent.ensurePermission(handle, false);
+      const state=recent.readWorkspace();
+      pendingWikiRestore={handle,state};
+      const writable = state?.readOnly!==true && await recent.ensurePermission(handle, false);
       const readable = writable || await recent.ensurePermission(handle, false, true);
       if (!readable) {
-        notice('The previous wiki is remembered. Chrome needs renewed permission; use Open folder.');
+        notice('The previous wiki is remembered. Use the recent-wiki dropdown to renew access and restore your workspace.');
         return;
       }
       if (!beginOperation('restore')) return;
       try { applyOpen(await bridge.openExisting(handle, showScanProgress, !writable)); }
       finally { endOperation('restore'); }
-      await openIndexIfPresent();
+      pendingWikiRestore=null;
+      await restoreWorkspace(state);
       await rememberCurrent();
     } catch (err) {
       notice('Automatic reopening of your wiki failed: ' + err.message, 'error');
@@ -2249,16 +2351,20 @@
   }
   void restoreQuietly();
   ui.open.addEventListener('click', async () => {
-    if (!confirmDiscard() || !beginOperation('open')) return;
-    let opened=false;
+    if (!confirmDiscard()) return;
+    persistWorkspace();
+    if(!beginOperation('open'))return;
+    let opened=false,state=null;
     try {
-      applyOpen(await bridge.openWritable(showScanProgress, ui.readonlyToggle.checked));
-      opened=true;
-      await rememberCurrent();
+      const result=await bridge.openWritable(showScanProgress, ui.readonlyToggle.checked);
+      if(pendingWikiRestore){
+        try{if(await bridge.getRootHandle()?.isSameEntry?.(pendingWikiRestore.handle))state=pendingWikiRestore.state;}catch(_){}
+      }
+      applyOpen(result);opened=true;pendingWikiRestore=null;
     } catch (err) {
       if (err.name !== 'AbortError') notice(`Could not open folder: ${err.message}`, 'error');
     } finally { endOperation('open'); }
-    if (opened) await openIndexIfPresent();
+    if(opened){await restoreWorkspace(state);await rememberCurrent();}
   });
   // Input fallback is retained only for browsers without File System Access API.
   ui.picker.addEventListener('change', () => {
@@ -2413,7 +2519,7 @@
       evt.preventDefault(); if (!ui.save.disabled) ui.save.click();
     }
   });
-  window.addEventListener('beforeunload', evt => { if (isDirty()) { evt.preventDefault(); evt.returnValue = ''; } });
+  window.addEventListener('beforeunload', evt => { persistWorkspace(); if (isDirty()) { evt.preventDefault(); evt.returnValue = ''; } });
   $('diag-api').textContent = `${location.protocol} · ${typeof window.showDirectoryPicker === 'function' ? 'File System API ✓' : 'File System API unavailable'}`;
   setView(selectedMode);
   updateBackButton();
