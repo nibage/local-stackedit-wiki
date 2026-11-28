@@ -96,7 +96,9 @@
     restoredEntry=ENTRY;
     // The primary bookmark remains usable even if an old history handle
     // cannot be serialized by Chromium.
-    const saved=await recentFolders(),distinct=[];
+    let saved;
+    try{saved=await recentFolders();}catch(error){return {historyError:error};}
+    const distinct=[];
     for(const item of saved) {
       let same=false;
       try {same=typeof handle.isSameEntry==='function'?
