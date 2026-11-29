@@ -823,11 +823,15 @@
     // Standalone image paragraphs get the same media frame, but inline
     // icons and images inside prose or structured viewers stay untouched.
     for(const paragraph of cloned.querySelectorAll('p')){
-      const img=paragraph.querySelector(':scope > img:only-child');
-      if(!img||paragraph.textContent.trim()||paragraph.closest('.wiki-export-structured,.wiki-attachment-embed,.visualization'))continue;
+      const img=paragraph.querySelector(':scope > img');
+      const existing=paragraph.querySelector(':scope > .attachment-label');
+      const standalone=img&&Array.from(paragraph.childNodes).every(node=>
+        node===img||node===existing||(node.nodeType===3&&!node.textContent.trim()));
+      if(!standalone||paragraph.closest('.wiki-export-structured,.wiki-attachment-embed,.visualization'))continue;
       paragraph.classList.add('wiki-export-image-frame');
       const path=img.getAttribute('title');
-      if(path&&img.hasAttribute('data-local-source')){
+      if(existing){existing.className='wiki-export-attachment-label';}
+      else if(path&&img.hasAttribute('data-local-source')){
         const label=cloned.ownerDocument.createElement('span');
         label.className='wiki-export-attachment-label';label.textContent=path;
         paragraph.prepend(label);

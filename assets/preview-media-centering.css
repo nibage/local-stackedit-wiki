@@ -15,7 +15,7 @@
 
 /* Center standalone Markdown images, including local SVG files, while
    leaving ordinary paragraphs and embedded inline icons untouched. */
-.markdown-preview p:has(> img:only-child) > img:only-child {
+.markdown-preview :is(p:has(> img:only-child),p.wiki-image-frame) > img {
   display:block;
   max-width:100%;
   height:auto;
@@ -164,9 +164,7 @@
 /* One unobtrusive helper-text treatment across attachment viewers.
    This intentionally does not follow the content font-size combobox. */
 :is(.wiki-canvas-viewer,.wiki-drawio-viewer,.wiki-bases-viewer)
-  :is(.canvas-summary,.drawio-summary,.canvas-hint,.drawio-hint,.bases-filter-note),
-#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-note,
-.markdown-preview .wiki-bases-viewer .bases-filter-footer .bases-filter-note {
+  :is(.canvas-summary,.drawio-summary,.canvas-hint,.drawio-hint) {
   font:400 11px/1.3 system-ui,sans-serif!important;
   color:var(--muted)!important;letter-spacing:normal!important;
   text-transform:none!important;

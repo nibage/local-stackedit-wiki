@@ -602,6 +602,14 @@
         img.src = url;
         delete img.dataset.exportPending;
         img.title = path;
+        // Standalone images have the same visible relative-path caption as
+        // PDF/audio/video. Do not interrupt prose containing an inline icon.
+        const frame=img.parentElement;
+        if(frame?.matches('p.wiki-image-frame')&&!frame.querySelector(':scope > .attachment-label')){
+          const label=img.ownerDocument.createElement('span');
+          label.className='attachment-label';label.textContent=path;
+          frame.prepend(label);
+        }
       } catch (_) {
         if (current()) img.replaceWith(document.createTextNode(`[unable to load image: ${raw}]`));
       }
@@ -632,7 +640,7 @@
           }
           const header = document.createElement('div');
           header.className = 'structured-embed-header';
-          const label = document.createElement('strong');
+          const label = document.createElement('span');
           label.className = 'attachment-label'; label.textContent = path;
           const open = document.createElement('button'); open.type = 'button';
           open.className = 'structured-embed-open'; open.textContent = 'Open larger ↗';

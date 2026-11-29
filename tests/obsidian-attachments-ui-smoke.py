@@ -70,6 +70,16 @@ with sync_playwright() as pw:
     assert page.locator('#preview video[src^="blob:"]').count()==1
     assert page.locator('#preview object[type="application/pdf"]').count()==1
     assert page.locator('#preview img[data-local-source][src^="blob:"]').count()==1
+    assert page.locator('#preview .wiki-image-frame > .attachment-label').inner_text()=='drawing.svg'
+    # All local media paths share the PDF caption's computed typography.
+    for theme in ('light','dark','stackedit'):
+        page.locator('#theme-select').select_option(theme)
+        labels=page.locator('#preview .attachment-label')
+        page.wait_for_function("document.querySelectorAll('#preview .attachment-label').length>=6")
+        styles=labels.evaluate_all("els=>els.map(el=>{const s=getComputedStyle(el);return [el.textContent,s.fontSize,s.fontFamily,s.fontWeight,s.color]})")
+        pdf_style=next(item[1:] for item in styles if item[0]=='paper.pdf')
+        assert all(item[1:]==pdf_style for item in styles),styles
+    page.locator('#theme-select').select_option('light')
     assert not page.evaluate('Boolean(window.svgExecuted)'), 'SVG script executed in image context'
     # Embedded Canvas and Bases are real inline viewers, not open-preview links.
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .wiki-canvas-viewer .canvas-node')!==null")

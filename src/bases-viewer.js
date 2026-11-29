@@ -268,7 +268,7 @@
       const previousTop=filterPanel.querySelector('.bases-filter-list')?.scrollTop||0;
       filterPanel.replaceChildren();
       const state=viewStates[active];
-      const help=text('p','bases-filter-note','Filters here affect only this table session. They are not saved into the .base file or Markdown notes.');
+      const helpText='Filters here affect only this table session. They are not saved into the .base file or Markdown notes.';
       const ruleList=text('div','bases-filter-list');
       ruleList.setAttribute('aria-label','Filter conditions');
       ruleList.tabIndex=0;
@@ -309,6 +309,7 @@
       const footer=text('div','bases-filter-footer');
       const add=text('button','bases-add-filter','+ Condition');
       add.type='button';add.disabled=state.rules.length>=8;
+       add.title=helpText;
       add.addEventListener('click',()=>{
         state.rules.push({key:availableKeys[0]||'file.name',op:'contains',value:''});
         renderRules(true);renderView(active);
@@ -324,7 +325,7 @@
       checkbox.addEventListener('change',()=>{state.negate=checkbox.checked;renderView(active);});
       negate.append(checkbox,text('span','','NOT'));
       footer.append(add,combination,negate);
-      footer.append(help,resetButton);filterPanel.prepend(footer);
+      footer.append(resetButton);filterPanel.prepend(footer);
       ruleList.hidden=!state.rules.length;
       ruleList.scrollTop=scrollToNew?ruleList.scrollHeight:previousTop;
       if(scrollToNew)ruleList.lastElementChild?.querySelector('select')?.focus({preventScroll:true});

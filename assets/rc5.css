@@ -28,7 +28,8 @@
 .attachment-dialog-viewer object,.wiki-attachment-embed object { display:block;width:100%;height:min(62vh,600px);border:1px solid var(--line);border-radius:7px; }
 .attachment-plain-text { max-height:56vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:var(--panel-alt);border:1px solid var(--line);border-radius:8px; }
 .wiki-attachment-embed { display:block;margin:.75rem 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-alt);max-width:100%;overflow:auto; }
-.wiki-attachment-embed .attachment-label { display:block;color:var(--muted);margin-bottom:8px;font-size:.85em; }
+/* Identical attachment filenames, including standalone local images. */
+.wiki-attachment-embed .attachment-label,.wiki-image-frame > .attachment-label { display:block;color:var(--muted);margin-bottom:8px;font-size:.85em;font-weight:400;line-height:inherit;overflow-wrap:anywhere; }
 
 /* Strong folder arrows, note dots, and always-available tree expansion controls. */
 [data-theme] .tree-row .glyph { display:inline-grid;place-items:center;flex:0 0 18px;width:18px;line-height:1.2;color:var(--accent);font-weight:900; }
@@ -172,8 +173,8 @@
 }
 .wiki-structured-embed { display:block; margin:16px 0; padding:9px; min-width:0; }
 .structured-embed-header {display:flex;gap:9px;align-items:center;justify-content:space-between;
-  flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--text);}
-.structured-embed-header .attachment-label {overflow-wrap:anywhere;min-width:0;flex:1;}
+  flex-wrap:wrap;margin-bottom:10px;font:inherit;color:var(--text);}
+ .structured-embed-header .attachment-label {overflow-wrap:anywhere;min-width:0;flex:1;margin:0;}
 .structured-embed-open {flex:0 0 auto; padding:5px 10px;font-size:11px;
   border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:6px;}
 .structured-embed-body {width:100%;min-width:0;overflow:hidden;}
