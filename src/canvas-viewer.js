@@ -285,11 +285,11 @@
     let readingFrame=0,readingObserver=null,viewportObserver=null,globalObserver=null,readingReady=false,autoFit=true,lastViewport='';
     function apply() {
       board.style.transform='translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
-      percent.textContent=Math.round(state.scale*100)+'%';
+      if(!zoomEdited)percent.value=Math.round(state.scale*100)+'%';
     }
     function zoom(factor) {
       autoFit=false;
-      const next = Math.max(.15,Math.min(3,state.scale*factor));
+      const next = Math.max(.05,Math.min(2,state.scale*factor));
       const cx=viewport.clientWidth/2,cy=viewport.clientHeight/2;
       const worldX=(cx-state.x)/state.scale,worldY=(cy-state.y)/state.scale;
       state.scale=next;state.x=cx-worldX*next;state.y=cy-worldY*next;apply();
@@ -326,7 +326,33 @@
       autoFit=false;
       state.scale=1;state.x=18;state.y=18;apply();
     });
-    const percent=create('span','canvas-zoom-status','100%');zoomGroup.append(percent);
+    const percent=create('input','canvas-zoom-status viewer-zoom-input');zoomGroup.append(percent);
+    percent.type='text';percent.inputMode='decimal';percent.autocomplete='off';percent.spellcheck=false;
+    percent.value='100%';
+    percent.setAttribute('aria-label','Canvas zoom percentage');
+    percent.title='Enter a zoom percentage (5–200%). Enter or click away to apply; Escape to cancel.';
+    let zoomEdited=false;
+    percent.addEventListener('focus',()=>{zoomEdited=false;percent.select();});
+    percent.addEventListener('input',()=>{zoomEdited=true;});
+    percent.addEventListener('blur',()=>{
+      if(zoomEdited){
+        const raw=percent.value.trim();
+        zoomEdited=false;
+        if(/^\d+(?:\.\d+)?\s*%?$/.test(raw)){
+          const value=parseFloat(raw);
+          if(Number.isFinite(value))zoom(Math.max(5,Math.min(200,value))/100/state.scale);
+        }
+      }
+      percent.value=Math.round(state.scale*100)+'%';
+    });
+    percent.addEventListener('keydown',event=>{
+      event.stopPropagation();
+      if(event.key==='Enter'||event.key==='Escape'){
+        event.preventDefault();
+        if(event.key==='Escape')zoomEdited=false;
+        percent.blur();
+      }
+    });
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'canvas','default',options.fontIdentity);
     if(fontControl)fontGroup.append(fontControl.element);
     if(!options.editable){
@@ -378,7 +404,7 @@
     if (options.camera && Number.isFinite(options.camera.scale) && options.camera.scale>0) {
       // Preserve visual pan/zoom and the original graph anchor even when the
       // normalized bounding box changes after moving/resizing a card.
-      state.scale=options.camera.scale;
+      state.scale=Math.max(.05,Math.min(2,options.camera.scale));
       state.x=options.camera.x+state.scale*(options.camera.offsetX-dx);
       state.y=options.camera.y+state.scale*(options.camera.offsetY-dy);
       apply();

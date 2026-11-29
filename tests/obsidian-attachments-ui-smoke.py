@@ -97,6 +97,10 @@ with sync_playwright() as pw:
         assert abs(a['x']+a['width']/2-b['x']-b['width']/2)<2
         assert abs(a['y']+a['height']/2-z['y']-z['height']/2)<2
     centered_canvas_summary(page.locator('#preview .wiki-canvas-viewer'))
+    inline_zoom=page.locator('#preview input.canvas-zoom-status')
+    inline_zoom.fill('123%');inline_zoom.press('Enter')
+    assert inline_zoom.input_value()=='123%'
+    page.locator('#preview .canvas-control',has_text='Fit').click()
     style_expression="el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}"
     def path_matches_inline(path):
         caption=page.locator('#preview .attachment-label').filter(has_text=path)
@@ -181,7 +185,10 @@ with sync_playwright() as pw:
     assert not page.locator('#attachment-dialog-viewer script, #attachment-dialog-viewer [onerror]').count(), 'Canvas injected unsafe markup'
     assert not page.evaluate('Boolean(window.svgExecuted)'), 'Canvas image executed SVG script'
     page.locator('#attachment-dialog-viewer .canvas-control',has_text='+').click()
-    assert '%' in page.locator('#attachment-dialog-viewer .canvas-zoom-status').inner_text()
+    pct=page.locator('#attachment-dialog-viewer input.canvas-zoom-status')
+    assert '%' in pct.input_value()
+    pct.fill('140');pct.press('Enter')
+    assert pct.input_value()=='140%'
     assert page.evaluate("document.querySelector('.canvas-board').style.transform.includes('scale(')")
     assert page.evaluate("window.mockWiki.entries.get('board.canvas').body.includes('Hello <img src=x onerror=alert(1)>')")
     page.locator('#attachment-close').click()

@@ -129,10 +129,21 @@ with sync_playwright() as pw:
     assert abs(page.locator('#attachment-dialog .wiki-drawio-viewer').bounding_box()['height']-graph_height)<2
     assert abs(page.locator('#attachment-dialog').bounding_box()['height']-dialog_height)<2
     assert page.locator('.drawio-warning').evaluate('(el)=>getComputedStyle(el).position')=='absolute'
-    scale_before = page.locator('.drawio-zoom').inner_text()
-    page.locator('.drawio-control', has_text='+').click()
-    scale_after = page.locator('.drawio-zoom').inner_text()
-    assert scale_before != scale_after, (scale_before,scale_after)
+    pct=page.locator('input.drawio-zoom')
+    pct.fill('133');pct.press('Enter')
+    assert pct.input_value()=='133%'
+    assert abs(page.locator('.drawio-board').evaluate('el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).a')-1.33)<.001
+    pct.fill('300%');pct.press('Tab')
+    assert pct.input_value()=='200%'
+    page.locator('.drawio-control',has_text='+').click()
+    assert pct.input_value()=='200%'
+    pct.fill('50');pct.press('Escape')
+    assert pct.input_value()=='200%'
+    assert page.locator('#attachment-dialog').evaluate('el=>el.open')
+    pct.fill('75%');pct.press('Enter')
+    scale_before=pct.input_value()
+    page.locator('.drawio-control',has_text='+').click()
+    assert pct.input_value()!=scale_before
     page.locator('.drawio-control', has_text='Fit').click()
     assert page.evaluate("document.querySelector('.drawio-board').style.transform.includes('scale(')")
     assert page.evaluate("window.mockWiki.entries.get('example.drawio').body") == diagram
@@ -167,6 +178,10 @@ with sync_playwright() as pw:
     assert abs(center_y(external)-center_y(larger))<2
     assert external.bounding_box()['x']+external.bounding_box()['width']<=larger.bounding_box()['x']
     centered_summary(inline)
+    pct=inline.locator('input.drawio-zoom')
+    pct.fill('123');pct.press('Enter')
+    assert pct.input_value()=='123%'
+    inline.locator('.drawio-control',has_text='Fit').click()
     external.click()
     assert page.evaluate("decodeURIComponent(window.externalEdit[0].split('#R')[1]).includes('mxGraphModel')")
     caption_style=header.locator('.attachment-label').evaluate("el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}")

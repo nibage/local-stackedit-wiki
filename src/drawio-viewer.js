@@ -326,7 +326,7 @@
     viewportObserver?.observe(viewport);
     function apply() {
       board.style.transform='translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
-      zoomLabel.textContent=Math.round(state.scale*100)+'%';
+      if(!zoomEdited)zoomLabel.value=Math.round(state.scale*100)+'%';
     }
     function fit(){
       autoFit=true;
@@ -337,7 +337,7 @@
     }
     function zoom(factor){
       autoFit=false;
-      const next=Math.max(.12,Math.min(4,state.scale*factor));
+      const next=Math.max(.12,Math.min(2,state.scale*factor));
       const cx=viewport.clientWidth/2,cy=viewport.clientHeight/2;
       const wx=(cx-state.x)/state.scale,wy=(cy-state.y)/state.scale;
       state.scale=next;state.x=cx-wx*next;state.y=cy-wy*next;apply();
@@ -350,7 +350,33 @@
     button('+','Zoom in',()=>zoom(1.25));
     button('Fit','Fit diagram to viewport',fit);
     button('100%','Show actual diagram size',()=>{autoFit=false;state.scale=1;state.x=20;state.y=20;apply();});
-    const zoomLabel=html('span','drawio-zoom','100%');zoomGroup.append(zoomLabel);
+    const zoomLabel=html('input','drawio-zoom viewer-zoom-input');zoomGroup.append(zoomLabel);
+    zoomLabel.type='text';zoomLabel.inputMode='decimal';zoomLabel.autocomplete='off';zoomLabel.spellcheck=false;
+    zoomLabel.value='100%';
+    zoomLabel.setAttribute('aria-label','draw.io zoom percentage');
+    zoomLabel.title='Enter a zoom percentage (12–200%). Enter or click away to apply; Escape to cancel.';
+    let zoomEdited=false;
+    zoomLabel.addEventListener('focus',()=>{zoomEdited=false;zoomLabel.select();});
+    zoomLabel.addEventListener('input',()=>{zoomEdited=true;});
+    zoomLabel.addEventListener('blur',()=>{
+      if(zoomEdited){
+        const raw=zoomLabel.value.trim();
+        zoomEdited=false;
+        if(/^\d+(?:\.\d+)?\s*%?$/.test(raw)){
+          const value=parseFloat(raw);
+          if(Number.isFinite(value))zoom(Math.max(12,Math.min(200,value))/100/state.scale);
+        }
+      }
+      zoomLabel.value=Math.round(state.scale*100)+'%';
+    });
+    zoomLabel.addEventListener('keydown',event=>{
+      event.stopPropagation();
+      if(event.key==='Enter'||event.key==='Escape'){
+        event.preventDefault();
+        if(event.key==='Escape')zoomEdited=false;
+        zoomLabel.blur();
+      }
+    });
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'drawio','default',options.fontIdentity);
     if(fontControl)fontGroup.append(fontControl.element);
     // draw.io supports raw URI-encoded XML (or compressed XML) in #R.

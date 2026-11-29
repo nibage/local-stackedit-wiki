@@ -100,6 +100,9 @@ with sync_playwright() as pw:
         assert token.evaluate(style)==['rgb(181, 181, 181)','400','normal','none'],marker_type
     assert cm.locator('.cm-strong:not(.cm-formatting)',has_text='Remove').evaluate(style)[:2]==['rgb(51, 51, 51)','700']
     assert cm.locator('.cm-em:not(.cm-formatting)').first.evaluate(style)[2]=='italic'
+    inline_code=cm.locator('.cm-comment:not(.cm-formatting)',has_text='code').first
+    assert inline_code.evaluate('(el)=>getComputedStyle(el).backgroundColor')=='rgb(238, 238, 238)'
+    assert cm.locator('.cm-formatting-code').first.evaluate('(el)=>getComputedStyle(el).backgroundColor')=='rgb(238, 238, 238)'
     assert cm.locator('.cm-strikethrough:not(.cm-formatting)').first.evaluate(style)[3]=='line-through'
     assert cm.locator('.cm-header-1:not(.cm-formatting)').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='36px'
     assert cm.locator('.cm-header-2:not(.cm-formatting)').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='27px'

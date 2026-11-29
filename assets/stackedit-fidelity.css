@@ -132,3 +132,11 @@
   font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0;
   letter-spacing:normal!important;
 }
+
+/* Inline code has the quiet gray highlight of the original StackEdit.
+   The native GFM tokens distinguish backtick delimiters from fenced
+   code markers. No padding or font metrics are added to source text. */
+:root[data-theme="stackedit"] .edit-pane .CodeMirror
+  pre:has(.cm-formatting-code) :is(.cm-comment,.cm-formatting-code) {
+  background-color:#eeeeee;
+}
