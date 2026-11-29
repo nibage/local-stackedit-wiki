@@ -3190,14 +3190,22 @@
       if(request===recentMenuRequest)positionHeaderMenu(recentMenu,recentToggle);
     }
   }
-  // Close on header scrolling or resize rather than leaving a detached menu
-  // over the document after its anchor has scrolled out of view.
-  function closeHeaderMenus(){
-    if(!$('preview-export-options').hidden)closePreviewExportMenu();
-    if(!recentMenu.hidden)closeRecentFolderMenu();
+  // Follow the anchor during horizontal scroll, closing only when it is
+  // clipped. This also handles keyboard focus that reveals a toolbar item.
+  function updateHeaderMenus(){
+    const bounds=document.querySelector('header.topbar').getBoundingClientRect();
+    for(const [menu,anchor,close] of [
+      [$('preview-export-options'),$('preview-export-toggle'),closePreviewExportMenu],
+      [recentMenu,recentToggle,closeRecentFolderMenu]
+    ]){
+      if(menu.hidden)continue;
+      const rect=anchor.getBoundingClientRect();
+      if(rect.left<bounds.left-1||rect.right>bounds.right+1)close();
+      else positionHeaderMenu(menu,anchor);
+    }
   }
-  document.querySelector('header.topbar').addEventListener('scroll',closeHeaderMenus,{passive:true});
-  window.addEventListener('resize',closeHeaderMenus,{passive:true});
+  document.querySelector('header.topbar').addEventListener('scroll',updateHeaderMenus,{passive:true});
+  window.addEventListener('resize',updateHeaderMenus,{passive:true});
   recentToggle.addEventListener('click',()=>void showRecentFolderMenu());
   recentMenu.addEventListener('keydown',event=>{
     if(event.key==='Escape'){event.preventDefault();closeRecentFolderMenu();recentToggle.focus();}

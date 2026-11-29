@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     assert page.evaluate("!window.MathJax")
     measure="""root=>{
       const display=root.querySelector('.katex-display');
-      const art=display.querySelector('.katex-html').getBoundingClientRect();
+      const art=display.querySelector('.katex-html .base').getBoundingClientRect();
       return art.left-display.getBoundingClientRect().left;
     }"""
     page.evaluate("()=>document.documentElement.dataset.centered='true'")

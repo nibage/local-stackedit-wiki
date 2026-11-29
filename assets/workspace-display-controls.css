@@ -348,3 +348,6 @@
   position:fixed;right:auto;bottom:auto;z-index:100;
   max-width:calc(100vw - 16px);min-width:0;overflow:auto;
 }
+
+:root[data-theme] .topbar #recent-folder-options{width:max-content;min-width:min(200px,calc(100vw - 16px));}
+:root[data-theme] .topbar #preview-export-options{width:max-content;min-width:min(108px,calc(100vw - 16px));}
