@@ -103,6 +103,16 @@ with sync_playwright() as pw:
         assert page.locator('#attachment-dialog-path').inner_text()==path
         assert page.locator('#attachment-dialog-path').evaluate(style_expression)==caption.evaluate(style_expression)
     canvas_font=page.locator('#preview .wiki-canvas-viewer .viewer-font-size')
+    graph_size=page.locator('#preview .wiki-canvas-viewer .viewer-graph-size')
+    assert graph_size.input_value()=='original'
+    graph_size.select_option('150')
+    # A distinct identity (including another format) must not inherit it.
+    assert page.evaluate("""()=>{
+      const api=window.LocalWikiViewerTypography,root=document.createElement('div');
+      const other=api.mountGraphSize(root,'canvas',JSON.stringify(['Wiki','other.canvas']),()=>{});
+      const drawio=api.mountGraphSize(root,'drawio',JSON.stringify(['Wiki','board.canvas']),()=>{});
+      const result=[other.value,drawio.value];other.dispose();drawio.dispose();return result;
+    }""")==['original','original']
     family=page.locator('#preview .wiki-canvas-viewer .viewer-font-family')
     family.select_option('serif')
     assert 'Georgia' in page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontFamily')
@@ -157,6 +167,9 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#attachment-dialog').open")
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .canvas-node')!==null")
     shown_item('board.canvas')
+    assert page.locator('#attachment-dialog .viewer-graph-size').input_value()=='150'
+    page.locator('#attachment-dialog .viewer-graph-size').select_option('75')
+    assert graph_size.input_value()=='75'
     centered_canvas_summary(page.locator('#attachment-dialog'))
     path_matches_inline('board.canvas')
     assert page.locator('#attachment-dialog .viewer-font-size').input_value()=='22'

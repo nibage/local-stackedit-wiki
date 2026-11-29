@@ -76,6 +76,9 @@ with sync_playwright() as pw:
     assert page.locator('.drawio-tabs button').count()==2
     assert page.locator('.drawio-tab').first.get_attribute('aria-pressed')=='true'
     assert 'Start' in page.locator('.drawio-graph').text_content()
+    graph_size=page.locator('#attachment-dialog .viewer-graph-size')
+    assert graph_size.input_value()=='original'
+    graph_size.select_option('150')
     font=page.locator('#attachment-dialog .viewer-font-size')
     label=page.locator('.drawio-label').first
     assert label.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
@@ -158,6 +161,8 @@ with sync_playwright() as pw:
     page.locator('#view-preview').click()
     assert page.locator('#preview .wiki-structured-embed .drawio-tab').count()==2
     inline=page.locator('#preview .wiki-structured-embed')
+    assert inline.locator('.viewer-graph-size').input_value()=='150'
+    inline.locator('.viewer-graph-size').select_option('75')
     assert inline.locator('.drawio-label').first.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
     assert inline.locator('.drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='grab'
     header=inline.locator('.structured-embed-header')
@@ -176,6 +181,7 @@ with sync_playwright() as pw:
     page.locator('#preview a', has_text='Open graph').click()
     page.wait_for_function("document.querySelector('#attachment-dialog .drawio-tab')!==null")
     assert page.locator('#attachment-dialog-path').evaluate("el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}")==caption_style
+    assert page.locator('#attachment-dialog .viewer-graph-size').input_value()=='75'
     centered_summary(page.locator('#attachment-dialog'))
     page.locator('#attachment-close').click()
     page.wait_for_function("!document.querySelector('#attachment-dialog .drawio-external-edit')")

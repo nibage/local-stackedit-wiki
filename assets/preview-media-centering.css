@@ -214,3 +214,15 @@
   flex:0 1 auto;min-width:0;max-width:100%;
   white-space:normal;overflow:visible;text-overflow:clip;
 }
+
+/* Per-attachment graph scale sits next to the live zoom readout.
+   Keep the Canvas editor toolbar compact and the label accessible. */
+.viewer-graph-size{
+  flex:0 0 auto;min-width:0;max-width:92px;
+  font:12px/1.3 system-ui,sans-serif!important;color:var(--text);
+  background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  padding:4px 5px;box-sizing:border-box;
+}
+.canvas-editor .canvas-editor-zoom .viewer-graph-size{
+  font-size:11px!important;padding:3px 4px;max-width:78px;
+}
