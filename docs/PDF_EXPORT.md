@@ -15,6 +15,10 @@ prevent their inclusion in exports. Neither the live app nor standalone HTML req
 network connection. Light and Dark retain their current preview palettes.
 The Font selector offers Theme default, Lato, System, Serif and Roboto Mono.
 Existing per-attachment text sizes and diagram geometry are captured too.
+For Canvas and draw.io, PDF captures the current preview viewport, selected
+diagram page, zoom and pan. It scales that view proportionally only when needed
+to fit the printable area. It does not fit the entire board a second time.
+Content outside the chosen preview viewport stays outside that captured view.
 
 Note pages use A4 with 12 mm margins. Text reflows to the page width at its
 selected CSS pixel size (18 px becomes 13.5 PDF points). Text baselines and ordinary table rows are kept intact. Each embedded medium
@@ -52,10 +56,14 @@ renderer at **288 dpi**, then assembles them with bundled MIT-licensed
 theme colors consistent without relying on a remote PDF renderer. It does not
 reproduce StackEdit's server-side wkhtmltopdf engine byte for byte.
 
-**Note-page text is rasterized and is not selectable or searchable.** Clickable
-links are separate PDF annotations. Original inserted PDFs retain their own
-text and vectors. Standalone HTML remains available when selectable note text
-is needed.
+The visual page is accompanied by an invisible Unicode text layer with browser
+measured line positions and widths. Note text can be selected, copied and
+searched without changing its appearance. The bundled Lato font is subset with
+MIT-licensed `@pdf-lib/fontkit` 1.1.1; `/ActualText` retains the original strings.
+Text hidden outside diagram viewports is excluded. Repeated table headers get
+their own text layer. Clickable links are separate PDF annotations with explicit
+numeric chapter destinations; slug and displayed-heading links resolve like the
+live preview. Original inserted PDFs retain their own text and vectors.
 
 The exporter limits the result to 400 pages and 192 MiB of generated page
 images. Source attachments retain the existing 32 MiB per-resource and 64 MiB
@@ -67,6 +75,8 @@ HTML export continues to use PDF.js page images for standalone compatibility.
 
 - `node --test tests/*.test.cjs`
 - `python tests/pdf-writer-ui-smoke.py`
+- `python tests/pdf-firefox-ui-smoke.py`
+- `python tests/media-preview-state-ui-smoke.py`
 - `python tests/preview-export-ui-smoke.py`
 - `python tests/pdf-export-ui-smoke.py`
 - `python tests/preview-export-visuals-ui-smoke.py`
@@ -75,6 +85,9 @@ The writer test parses actual PDF bytes, checks original mixed page sizes,
 rotation and blank pages, verifies internal destinations (including copied
 attachment links), tests three themes/font sizes, verifies native MathML
 geometry, and renders output pages with PDF.js to reject blank note pages.
+It also checks extracted Unicode text and colored link pixels inside annotation
+rectangles. The Firefox test opens the PDF in Firefox's built-in viewer, selects
+Czech text, checks the link/text overlay positions and clicks a chapter link.
 
 Attachment readers provide independent font-family and size choices. In live
 HTML export, **Graph size**, **Font size** and **Font** have separate roles: a

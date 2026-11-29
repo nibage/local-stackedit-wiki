@@ -513,7 +513,7 @@
   }
   // Exported copies have no wiki app to navigate links. Preserve safe
   // external URLs, and translate within-note heading links to PDF/HTML #ids.
-  function normalizeDocumentLinks(root,title) {
+  function normalizeDocumentLinks(root,title,mapLink) {
     const headings=Array.from(root.querySelectorAll('h1,h2,h3,h4,h5,h6'));
     // The editor assigns stable wiki-heading-* ids, which print to PDF as
     // actual internal destinations. Keep those ids rather than text-only TOC.
@@ -526,12 +526,19 @@
         .replace(/[\s_-]+/g,' ');
     }
     function toHeading(fragment) {
+      const existing=Array.from(root.querySelectorAll('[id],a[name]')).find(node=>
+        node.id===fragment||node.getAttribute('name')===fragment);
+      if(existing)return existing.id||existing.getAttribute('name');
+      const heading=global.LocalWikiNavigation?.findHeading(root,fragment);
+      if(heading)return heading.id;
       const wanted=normalized(fragment);
       return headings.find(node=>normalized(node.id)===wanted ||
         normalized(node.textContent)===wanted)?.id || null;
     }
     for(const anchor of root.querySelectorAll('a[href]')) {
       const raw=anchor.getAttribute('href')||'';
+      const rewritten=mapLink?.(raw);
+      if(rewritten&&!raw.startsWith('#')){anchor.setAttribute('href',rewritten);continue;}
       let target=null;
       if (raw.startsWith('#')) target=toHeading(raw.slice(1));
       if (/^wiki:/i.test(raw) || /^[^:#?]+\.md(?:arkdown)?#/i.test(raw)) {
@@ -545,14 +552,16 @@
         if (section && (!file || normalized(name)===normalized(page)))
           target=toHeading(section);
       }
+      const mapped=!target&&mapLink?.(raw);
       if (target) anchor.setAttribute('href','#'+target);
+      else if(mapped)anchor.setAttribute('href',mapped);
       else if (raw.startsWith('#') || /^wiki:/i.test(raw)) anchor.removeAttribute('href');
       // Other wiki-relative Markdown hrefs are intentionally retained; PDF
       // within-document destinations above still use stable heading IDs.
     }
   }
 
-  function flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible=false) {
+  function flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible=false,cameras=[]) {
     // Existing preview viewers are interactive panning/zooming widgets. A
     // serialized HTML/PDF needs static geometry without the user's pan/zoom.
     // For HTML, use the actual preview width; for A4, fit the printable column.
@@ -575,7 +584,26 @@
       }catch(_){return fallback;}
     }
     const drawioZoom=new WeakMap();
+    // PDF captures the actual viewport/camera, including the selected page,
+    // zoom and pan, rather than fitting the full board a second time.
+    for(const [index,viewer] of Array.from(cloned.querySelectorAll('.wiki-canvas-viewer,.wiki-drawio-viewer')).entries()){
+      const camera=cameras[index],board=viewer.querySelector('.canvas-board,.drawio-board');
+      if(!camera||!board)continue;
+      const outer=cloned.ownerDocument.createElement('div');
+      outer.className='wiki-export-static-graph wiki-export-camera';
+      outer.dataset.cameraWidth=String(camera.width);outer.dataset.cameraHeight=String(camera.height);
+      outer.dataset.cameraTransform=camera.transform;
+      outer.style.cssText='position:relative!important;box-sizing:border-box!important;width:'+camera.width+'px!important;height:'+camera.height+'px!important;overflow:hidden!important;margin:0 auto!important;';
+      board.style.setProperty('position','absolute','important');
+      board.style.setProperty('inset','0 auto auto 0','important');
+      board.style.setProperty('transform',camera.transform,'important');
+      board.style.setProperty('transform-origin','0 0','important');
+      board.classList.add('wiki-export-board');outer.append(board);viewer.replaceChildren(outer);
+      viewer.classList.add('wiki-export-camera-viewer');
+      viewer.style.cssText='display:block!important;width:100%!important;height:auto!important;overflow:visible!important;';
+    }
     for(const viewer of cloned.querySelectorAll('.wiki-canvas-viewer')){
+      if(viewer.classList.contains('wiki-export-camera-viewer'))continue;
       const board=viewer.querySelector('.canvas-board');
       if(!board)continue;
       const w=parseFloat(board.style.width)||850,h=parseFloat(board.style.height)||500;
@@ -606,6 +634,7 @@
     // draw.io uses a direct native SVG already. Export the current page SVG
     // without toolbar, viewport clipping or its interactive transform.
     for(const viewer of cloned.querySelectorAll('.wiki-drawio-viewer')){
+      if(viewer.classList.contains('wiki-export-camera-viewer'))continue;
       const svg=viewer.querySelector('.drawio-board svg');
       if(!svg)continue;
       drawioZoom.set(svg,screenScale(svg.parentElement,0));
@@ -666,7 +695,7 @@
       }
     }
   }
-  async function build(preview,{title='Wiki preview',theme='current',format='html'}={}) {
+  async function build(preview,{title='Wiki preview',theme='current',format='html',mapLink}={}) {
     await Promise.all(Array.from(document.fonts).filter(face=>/Lato|Roboto Mono/.test(face.family)).map(face=>face.load()));
     await document.fonts.ready;
     if (!preview || !preview.isConnected) throw new Error('No rendered preview is available.');
@@ -679,6 +708,13 @@
     const live=[preview,...preview.querySelectorAll('*')];
     const typography=['font-family','font-size','font-weight','font-style','font-variant','font-variant-ligatures','line-height','letter-spacing','word-spacing'];
     const liveVisible=preview.getBoundingClientRect().width>0&&preview.getBoundingClientRect().height>0;
+    const cameras=format==='pdf'&&theme==='current'&&liveVisible?
+      Array.from(preview.querySelectorAll('.wiki-canvas-viewer,.wiki-drawio-viewer')).map(viewer=>{
+        const viewport=viewer.querySelector('.canvas-viewport,.drawio-viewport');
+        const board=viewer.querySelector('.canvas-board,.drawio-board');
+        return viewport?.clientWidth&&board?{width:viewport.clientWidth,height:viewport.clientHeight,
+          transform:getComputedStyle(board).transform}:null;
+      }):[];
     const liveStyles=theme==='current'?live.map(el=>{
       const style=el.ownerDocument.defaultView.getComputedStyle(el);
       return {tag:el.localName,values:typography.map(key=>style.getPropertyValue(key)),
@@ -696,7 +732,7 @@
     });
     const layoutWidth=Math.max(760,source.clientWidth||900);
     const cloned=source.cloneNode(true);
-    normalizeDocumentLinks(cloned,title);
+    normalizeDocumentLinks(cloned,title,mapLink);
     const originals=[source,...source.querySelectorAll('*')];
     const copies=[cloned,...cloned.querySelectorAll('*')];
     const budget={bytes:0},cache=new Map();
@@ -739,7 +775,7 @@
         copy.replaceWith(img);
       }catch(_){ /* Keep the non-raster canvas fallback if extraction is blocked. */ }
     }
-    flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible);
+    flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible,cameras);
     if(global.LocalWikiPdfExport)
       await global.LocalWikiPdfExport.render(cloned,budget,{maxBytes:MAX_TOTAL_BYTES,originalPages:format==='pdf'});
     // The live Markdown renderer nests structured attachment <span>s inside
@@ -823,7 +859,9 @@
     // button from a standalone document erased the corresponding note names.
     // Keep their plain, non-interactive labels in exported tables.
     for(const button of cloned.querySelectorAll('.bases-open-note')){
-      const label=cloned.ownerDocument.createElement('span');
+      const href=mapLink?.('wiki:'+encodeURIComponent(button.title));
+      const label=cloned.ownerDocument.createElement(href?'a':'span');
+      if(href)label.setAttribute('href',href);
       label.className='wiki-export-base-note';
       label.textContent=button.textContent;
       for(const key of typography){
@@ -886,6 +924,17 @@
     cloned.style.setProperty('--export-frame-bg',rootStyle.getPropertyValue('--panel-alt').trim()||background);
     cloned.style.setProperty('--export-frame-label',rootStyle.getPropertyValue('--muted').trim()||color);
     const name=validTitle(title);
+    // Stable readable fragments also let separately exported wiki pages link
+    // to headings without needing the destination document at export time.
+    const slugs=new Map(),ids=new Set(Array.from(cloned.querySelectorAll('[id]'),el=>el.id));
+    for(const heading of cloned.querySelectorAll('h1,h2,h3,h4,h5,h6')){
+      const slug=global.LocalWikiNavigation?.headingSlug(heading.textContent);
+      if(!slug)continue;
+      const count=slugs.get(slug)||0;slugs.set(slug,count+1);
+      const id=slug+(count?'-'+count:'');if(ids.has(id))continue;
+      const alias=cloned.ownerDocument.createElement('span');alias.id=id;
+      alias.setAttribute('aria-hidden','true');heading.prepend(alias);ids.add(id);
+    }
     // Inline style snapshot is self-contained; no libraries, fonts, network or
     // scripts are referenced. Print-specific rules only remove viewport clipping.
     const fontStyles=global.LocalWikiFontStyles||Array.from(document.styleSheets).flatMap(sheet=>{

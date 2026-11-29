@@ -33,7 +33,7 @@ with sync_playwright() as pw:
       const preview=document.querySelector('#preview');
       document.documentElement.dataset.theme='stackedit';
       preview.innerHTML='<h1>Offline PDF export</h1><p><a href="#chapter">Go to chapter</a> · '+
-        '<a href="https://example.com/">External link</a></p><p>Lato regular, <b>bold</b>, <i>italic</i>. '+
+        '<a href="https://example.com/">External link</a> · <a href="#chapter-after-the-table">Slug destination</a></p><p>Lato regular, <b>bold</b>, <i>italic</i>. '+
         'Příliš žluťoučký kůň. Ελληνικά. Clean and readable.</p><blockquote>A quiet note.</blockquote>'+
         '<pre><code>const example = 42;</code></pre>'+
         '<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>+</mo><mi>x</mi><mo>=</mo><mn>3</mn></math>'+
@@ -92,7 +92,7 @@ with sync_playwright() as pw:
           }});
           // Inspect painted pixels of every note page, not just the PDF header.
           const rendered=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false,useSystemFonts:true}).promise;
-          const ink=[],text=[],artwork=[];
+          const ink=[],text=[],artwork=[],linkPixels=[],destinations=[];
           for(let n=1;n<=rendered.numPages;n++){
             const p=await rendered.getPage(n),viewport=p.getViewport({scale:.5});
             const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
@@ -102,6 +102,20 @@ with sync_playwright() as pw:
             for(let i=0;i<pixels.length;i+=4)if(base.some((b,j)=>Math.abs(b-pixels[i+j])>35))different++;
             let blue=0,green=0;
             for(let i=0;i<pixels.length;i+=4){if(pixels[i+2]>200&&pixels[i+1]>170&&pixels[i]<170)blue++;if(pixels[i]<40&&pixels[i+1]>170&&pixels[i+2]<100)green++;}
+            for(const annotation of await p.getAnnotations()){
+              if(annotation.subtype!=='Link')continue;
+              if(annotation.dest)destinations.push(annotation.dest);
+              if(n!==1)continue;
+              const box=viewport.convertToViewportRectangle(annotation.rect);
+              const left=Math.max(0,Math.floor(Math.min(box[0],box[2]))),right=Math.min(canvas.width,Math.ceil(Math.max(box[0],box[2])));
+              const top=Math.max(0,Math.floor(Math.min(box[1],box[3]))),bottom=Math.min(canvas.height,Math.ceil(Math.max(box[1],box[3])));
+              let colored=0;
+              for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+                const i=(y*canvas.width+x)*4;
+                if(Math.max(...pixels.slice(i,i+3))-Math.min(...pixels.slice(i,i+3))>55)colored++;
+              }
+              linkPixels.push(colored);
+            }
             artwork.push({blue,green});ink.push(different);canvas.width=0;canvas.height=0;
             text.push((await p.getTextContent()).items.map(item=>item.str||'').join(' '));
           }
@@ -120,11 +134,17 @@ with sync_playwright() as pw:
             }
           }
           let binary='';for(const b of bytes)binary+=String.fromCharCode(b);
-          return {data:btoa(binary),pages,links,ink,text,artwork,mathLayout,media,plan,htmlSize:html.length,
+          return {data:btoa(binary),pages,links,ink,text,artwork,linkPixels,destinations,mathLayout,media,plan,htmlSize:html.length,
             font:getComputedStyle(preview).fontFamily,size:getComputedStyle(preview).fontSize};
         }""", {'theme':theme,'size':size})
         (OUT / f'{theme}.pdf').write_bytes(b64decode(result.pop('data')))
         assert result['size'] == f'{size}px', result
+        first_text=' '.join(result['text'][0].split())
+        assert 'Offline PDF export' in first_text, result['text']
+        assert 'Příliš žluťoučký kůň.' in first_text, result['text'][0]
+        assert 'Ελληνικά.' in first_text, result['text'][0]
+        assert len(result['linkPixels'])==3 and all(pixels>2 for pixels in result['linkPixels']), result['linkPixels']
+        assert all(isinstance(dest[2],(float,int)) and isinstance(dest[3],(float,int)) for dest in result['destinations'] if dest[1]['name']=='XYZ'),result['destinations']
         assert ('Lato' if theme=='stackedit' else 'Georgia' if theme=='light' else 'Roboto Mono') in result['font'], result
         assert any(colors['blue']>50 and colors['green']>10 for colors in result['artwork']), result['artwork']
         math = result['mathLayout']

@@ -7,7 +7,18 @@
   const scriptUrl=document.currentScript?.src||document.baseURI;
   const PAGE={width:210*96/25.4,height:297*96/25.4,margin:12*96/25.4};
   const PT=.75,BLEED=3,MAX_PAGES=400,MAX_BYTES=192*1024*1024;
-  let loading;
+  let loading,fontkitLoading;
+  async function textEngine(){
+    if(global.fontkit)return global.fontkit;
+    if(!fontkitLoading)fontkitLoading=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=new URL('../vendor/fontkit/fontkit.umd.min.js',scriptUrl).href;
+      script.onload=()=>global.fontkit?resolve(global.fontkit):reject(new Error('PDF text engine is unavailable.'));
+      script.onerror=()=>reject(new Error('Bundled PDF text engine could not load.'));
+      document.head.append(script);
+    }).catch(error=>{fontkitLoading=null;throw error;});
+    return fontkitLoading;
+  }
   async function library(){
     if(global.PDFLib)return global.PDFLib;
     if(!loading)loading=new Promise((resolve,reject)=>{
@@ -100,14 +111,96 @@
     for(const el of root.querySelectorAll('a[href]')){
       const href=el.getAttribute('href');
       if(!/^(#|https?:\/\/|mailto:)/i.test(href))continue;
-      for(const r of el.getClientRects())if(r.width&&r.height)
+      const range=root.ownerDocument.createRange();range.selectNodeContents(el);
+      const rects=Array.from(range.getClientRects());
+      for(const r of rects.length?rects:el.getClientRects())if(r.width&&r.height)
         links.push({href,x:r.left-base.left,y:r.top-base.top,width:r.width,height:r.height});
     }
     return {targets,links};
   }
+  function textGeometry(root){
+    const doc=root.ownerDocument,base=root.getBoundingClientRect(),items=[];
+    const walker=doc.createTreeWalker(root,4),range=doc.createRange();
+    while(walker.nextNode()){
+      const node=walker.currentNode,parent=node.parentElement;
+      if(!node.textContent.trim()||parent.closest('style,script,.wiki-export-original-pdf'))continue;
+      const css=doc.defaultView.getComputedStyle(parent);
+      if(css.visibility!=='visible'||css.display==='none'||css.opacity==='0')continue;
+      const clips=[];
+      for(let el=parent;el&&el!==root;el=el.parentElement){
+        const style=doc.defaultView.getComputedStyle(el);
+        if(/hidden|clip|auto|scroll/.test(style.overflowX+' '+style.overflowY))clips.push(el.getBoundingClientRect());
+      }
+      let previous=null;
+      function add(text,r){
+        if(!text.trim()||r.width<.1||r.height<.1)return;
+        // Do not expose text hidden outside the current diagram viewport/card.
+        if(clips.some(c=>r.right<=c.left||r.left>=c.right||r.bottom<=c.top||r.top>=c.bottom))return;
+        if(previous&&Math.abs(previous.y-(r.top-base.top))<.5&&
+          r.left-base.left>=previous.x&&Math.abs(r.left-base.left-previous.x-previous.width)<2){
+          previous.text+=text;previous.width=r.right-base.left-previous.x;return;
+        }
+        previous={text,x:r.left-base.left,y:r.top-base.top,width:r.width,height:r.height};items.push(previous);
+      }
+      for(const match of node.textContent.matchAll(/\S+\s*/gu)){
+        range.setStart(node,match.index);range.setEnd(node,match.index+match[0].length);
+        const rects=Array.from(range.getClientRects()).filter(r=>r.width&&r.height);
+        if(rects.length===1){add(match[0].replace(/\s+/g,' '),rects[0]);continue;}
+        let offset=match.index,run=null;
+        for(const character of match[0]){
+          range.setStart(node,offset);offset+=character.length;range.setEnd(node,offset);
+          const r=range.getBoundingClientRect();
+          if(run&&Math.abs(run.top-r.top)<.5&&r.left>=run.left-.5){run.text+=character;run.right=r.right;run.width=run.right-run.left;}
+          else{if(run)add(run.text,run);run={text:character,left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};}
+        }
+        if(run)add(run.text,run);
+      }
+    }
+    return items;
+  }
+  async function addTextLayer(pdf,entries,items,lib){
+    if(!items.length)return;
+    const engine=await textEngine();pdf.registerFontkit(engine);
+    const data=global.LocalWikiFontStyles?.match(/base64,([A-Za-z0-9+/=]+)/)?.[1];
+    if(!data)throw new Error('Bundled font for searchable PDF text is missing.');
+    const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+    const font=await pdf.embedFont(bytes,{subset:true,features:{liga:false}});
+    const supported=new Set(font.getCharacterSet()),metrics=engine.create(bytes);
+    const ascent=metrics.ascent/metrics.unitsPerEm,descent=metrics.descent/metrics.unitsPerEm;
+    for(const entry of entries){
+      const key=entry.page.node.newFontDictionary(font.name,font.ref);
+      const segments=[];
+      if(entry.header)for(const item of items)if(item.y>=entry.header.y-.1&&item.y+item.height<=entry.header.y+entry.header.height+.1)
+        segments.push({...item,y:entry.start-entry.headerHeight+item.y-entry.header.y});
+      segments.push(...items.filter(item=>item.y+item.height/2>=entry.start-.1&&item.y+item.height/2<entry.end));
+      for(const item of segments){
+        const text=Array.from(item.text,c=>supported.has(c.codePointAt(0))?c:' ').join('');
+        const width=font.widthOfTextAtSize(text,1);if(width<=0)continue;
+        const size=item.height*PT/(ascent-descent);
+        const x=(PAGE.margin+item.x)*PT;
+        const y=(PAGE.height-PAGE.margin-entry.headerHeight-(item.y-entry.start)-item.height)*PT-descent*size;
+        entry.page.pushOperators(lib.pushGraphicsState(),
+          lib.PDFOperator.of('BDC',[lib.PDFName.of('Span'),pdf.context.obj({ActualText:lib.PDFHexString.fromText(item.text)})]),
+          lib.beginText(),lib.setFontAndSize(key,size),lib.setTextRenderingMode(lib.TextRenderingMode.Invisible),
+          lib.setTextMatrix(item.width*PT/(width*size),0,0,1,x,y),lib.showText(font.encodeText(text)),lib.endText(),
+          lib.PDFOperator.of('EMC'),lib.popGraphicsState());
+      }
+    }
+  }
   async function paint(doc,root,start,height,css,background,scale,visibleStart=start,visibleEnd=start+height){
     const width=PAGE.width-2*PAGE.margin;
     const copy=root.cloneNode(true);
+    // The painter must use exactly the measured block positions. Reflowing a
+    // clone inside an SVG viewport can collapse margins differently from the
+    // iframe and move the painted words away from their PDF links/text layer.
+    Array.from(root.children).forEach((element,index)=>{
+      const r=rectOf(element,root),target=copy.children[index];
+      for(const [key,value] of Object.entries({position:'absolute',left:r.x+'px',top:r.y+'px',
+        width:r.width+'px',height:r.height+'px',margin:'0',boxSizing:'border-box'}))
+        target.style.setProperty(key==='boxSizing'?'box-sizing':key,value,'important');
+    });
+    copy.style.setProperty('position','relative','important');
+    copy.style.setProperty('height',root.getBoundingClientRect().height+'px','important');
     const slots=root.querySelectorAll('.wiki-pdf-media-slot'),copies=copy.querySelectorAll('.wiki-pdf-media-slot');
     slots.forEach((slot,index)=>{
       const r=rectOf(slot,root);
@@ -149,14 +242,14 @@
         const left=Math.max(0,link.x),right=Math.min(PAGE.width-2*PAGE.margin,link.x+link.width);
         if(right<=left)continue;
         const annotation={Type:'Annot',Subtype:'Link',Border:[0,0,0],
-          Rect:[(PAGE.margin+left)*PT,(PAGE.height-PAGE.margin-entry.headerHeight-(bottom-entry.start))*PT,
+          F:4,Rect:[(PAGE.margin+left)*PT,(PAGE.height-PAGE.margin-entry.headerHeight-(bottom-entry.start))*PT,
             (PAGE.margin+right)*PT,(PAGE.height-PAGE.margin-entry.headerHeight-(top-entry.start))*PT]};
         if(link.href.startsWith('#')){
           let id;try{id=decodeURIComponent(link.href.slice(1));}catch(_){id=link.href.slice(1);}
           const target=geometry.targets.get(id),destination=target&&locate(target.y);
           if(!destination)continue;
-          annotation.Dest=[destination.page.ref,PDFName.of('XYZ'),null,
-            (PAGE.height-PAGE.margin-destination.headerHeight-(target.y-destination.start))*PT,null];
+          annotation.Dest=[destination.page.ref,PDFName.of('XYZ'),(PAGE.margin+Math.max(0,target.x))*PT,
+            (PAGE.height-PAGE.margin-destination.headerHeight-(target.y-destination.start))*PT,0];
         }else annotation.A={S:'URI',URI:PDFString.of(link.href)};
         entry.page.node.addAnnot(pdf.context.register(pdf.context.obj(annotation)));
       }
@@ -231,6 +324,15 @@
       }
       // Freeze responsive artwork before measuring complete, atomic figures.
       // They remain in normal flow, moving to the next page only if needed.
+      for(const camera of root.querySelectorAll('.wiki-export-camera')){
+        const css=doc.defaultView.getComputedStyle(camera.parentElement);
+        const available=camera.parentElement.clientWidth-(parseFloat(css.paddingLeft)||0)-(parseFloat(css.paddingRight)||0);
+        const width=+camera.dataset.cameraWidth,height=+camera.dataset.cameraHeight;
+        const ratio=Math.min(1,available/width);
+        camera.style.setProperty('width',width*ratio+'px','important');
+        camera.style.setProperty('height',height*ratio+'px','important');
+        camera.firstElementChild.style.setProperty('transform','scale('+ratio+') '+camera.dataset.cameraTransform,'important');
+      }
       for(const graph of root.querySelectorAll('.wiki-export-static-graph')){
         const board=graph.querySelector('.wiki-export-board,.canvas-board');
         if(board)board.style.setProperty('transform',doc.defaultView.getComputedStyle(board).transform,'important');
@@ -294,7 +396,7 @@
         const record={kind:'pdf',start:rectOf(el,root).y,data:el.dataset.pdf};
         el.removeAttribute('data-pdf');return record;
       });
-      const geometry=linksAndTargets(root),ranges=intervals(root,contentHeight);
+      const geometry=linksAndTargets(root),text=textGeometry(root),ranges=intervals(root,contentHeight);
       const tables=Array.from(root.querySelectorAll('table')).map(table=>({
         rect:rectOf(table,root),head:table.querySelector('thead')&&rectOf(table.querySelector('thead'),root)
       })).filter(table=>table.head?.height>0&&table.head.height<contentHeight/3);
@@ -361,6 +463,7 @@
       }
       if(!pdf.getPageCount())pdf.addPage([PAGE.width*PT,PAGE.height*PT]);
       addLinks(pdf,entries,geometry,lib);
+      await addTextLayer(pdf,entries,text,lib);
       onProgress('Finishing PDF…');return await pdf.save();
     }finally{frame.remove();}
   }

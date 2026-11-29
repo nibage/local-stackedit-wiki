@@ -205,6 +205,20 @@
     const html = global.marked.parse(prepared, { gfm: true, breaks: false, headerIds: false, mangle: false });
     const fragment = sanitize(html);
     const attachmentNodes = markAttachments(fragment);
+    // Adjacent standalone embeds share a Markdown paragraph when there is no
+    // blank line. Give each block its own holder so images are centered even
+    // between Canvas/draw.io/PDF embeds; inline images in prose stay inline.
+    for(const paragraph of Array.from(fragment.querySelectorAll('p'))){
+      const nodes=Array.from(paragraph.childNodes).filter(node=>node.nodeType!==3||node.textContent.trim());
+      if(!nodes.length||!nodes.every(node=>node.nodeType===1&&
+        (node.localName==='img'||node.classList.contains('wiki-attachment-embed'))))continue;
+      const blocks=nodes.map(node=>{
+        const block=document.createElement('p');
+        if(node.localName==='img')block.className='wiki-image-frame';
+        block.append(node);return block;
+      });
+      paragraph.replaceWith(...blocks);
+    }
     restoreMath(fragment, expressions);
     const callouts = enhanceCallouts(fragment);
     const properties = prependFrontmatter(fragment, frontmatter);

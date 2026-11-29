@@ -316,18 +316,24 @@
     viewport.append(board,warning);
     root.append(summary,tabs,controls,viewport);
     const buttons=[],state={scale:1,x:0,y:0,width:600,height:400};
-    let disposed=false,sequence=0,drag=null;
+    let disposed=false,sequence=0,drag=null,autoFit=true;
+    const viewportObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+      if(autoFit&&!disposed&&root.isConnected&&board.querySelector('svg'))fit();
+    }):null;
+    viewportObserver?.observe(viewport);
     function apply() {
       board.style.transform='translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
       zoomLabel.textContent=Math.round(state.scale*100)+'%';
     }
     function fit(){
+      autoFit=true;
       const width=viewport.clientWidth||840,height=viewport.clientHeight||470;
       state.scale=Math.max(.12,Math.min(2,Math.min((width-28)/state.width,(height-28)/state.height)));
       state.x=(width-state.width*state.scale)/2;
       state.y=(height-state.height*state.scale)/2;apply();
     }
     function zoom(factor){
+      autoFit=false;
       const next=Math.max(.12,Math.min(4,state.scale*factor));
       const cx=viewport.clientWidth/2,cy=viewport.clientHeight/2;
       const wx=(cx-state.x)/state.scale,wy=(cy-state.y)/state.scale;
@@ -340,7 +346,7 @@
     button('−','Zoom out',()=>zoom(1/1.25));
     button('+','Zoom in',()=>zoom(1.25));
     button('Fit','Fit diagram to viewport',fit);
-    button('100%','Show actual diagram size',()=>{state.scale=1;state.x=20;state.y=20;apply();});
+    button('100%','Show actual diagram size',()=>{autoFit=false;state.scale=1;state.x=20;state.y=20;apply();});
     const zoomLabel=html('span','drawio-zoom','100%');controls.append(zoomLabel);
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'drawio','default',options.fontIdentity);
     if(fontControl)controls.append(fontControl.element);
@@ -414,6 +420,7 @@
     });
     viewport.addEventListener('pointermove',e=>{
       if(!drag||e.pointerId!==drag.id)return;
+      autoFit=false;
       state.x=drag.startX+e.clientX-drag.x;state.y=drag.startY+e.clientY-drag.y;apply();
     });
     const release=e=>{
@@ -429,12 +436,12 @@
     },{passive:false});
     viewport.addEventListener('keydown',e=>{
       const offsets={ArrowLeft:[35,0],ArrowRight:[-35,0],ArrowUp:[0,35],ArrowDown:[0,-35]};
-      if(offsets[e.key]) {e.preventDefault();state.x+=offsets[e.key][0];state.y+=offsets[e.key][1];apply();}
+      if(offsets[e.key]) {e.preventDefault();autoFit=false;state.x+=offsets[e.key][0];state.y+=offsets[e.key][1];apply();}
       else if(e.key==='+'||e.key==='='){e.preventDefault();zoom(1.25);}
       else if(e.key==='-'){e.preventDefault();zoom(1/1.25);}
       else if(e.key==='f'||e.key==='0'){e.preventDefault();fit();}
     });
-    root.dispose=()=>{disposed=true;sequence++;fontControl?.dispose();};
+    root.dispose=()=>{disposed=true;sequence++;viewportObserver?.disconnect();fontControl?.dispose();};
     void selectPage(0);
     return root;
   }
