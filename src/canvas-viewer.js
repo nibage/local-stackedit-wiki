@@ -388,7 +388,7 @@
       }
       layers.addEventListener('load',queueReadingLayout,true);
     }
-    bar.append(create('span','canvas-hint','Drag empty space to pan · Ctrl+wheel to zoom · read-only'));
+    (options.editable?bar:root).append(create('span','canvas-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
     let drag=null;
     viewport.addEventListener('pointerdown',e=>{
       if (e.button!==0 || e.target.closest('.canvas-node') ||

@@ -16,11 +16,14 @@ The Font selector offers Theme default, Lato, System, Serif and Roboto Mono.
 Existing per-attachment text sizes and diagram geometry are captured too.
 
 Note pages use A4 with 12 mm margins. Text reflows to the page width at its
-selected CSS pixel size (18 px becomes 13.5 PDF points). Text baselines, ordinary
-table rows and fitting figures are kept intact. Headings stay with the start of
+selected CSS pixel size (18 px becomes 13.5 PDF points). Text baselines and ordinary table rows are kept intact. Each embedded medium
+(images, Canvas, draw.io and other diagrams) gets its own fitted page, including
+its caption and any immediately preceding heading. Headings stay with the start of
 the following block. Tables wrap and repeat their own header on continuation
 pages. Display math, tables and rich graphics are centered. Large diagrams are
-reduced to fit the available width/height; long prose and tables flow across
+reduced to fit the available width/height. Their full bounds are reserved before
+PDF insertion points are measured, preventing a PDF from interrupting a medium.
+Long prose and Bases tables flow across
 pages. A single table row taller than a page may continue across pages.
 
 ## Original PDF attachments
@@ -70,3 +73,7 @@ The writer test parses actual PDF bytes, checks original mixed page sizes,
 rotation and blank pages, verifies internal destinations (including copied
 attachment links), tests three themes/font sizes, verifies native MathML
 geometry, and renders output pages with PDF.js to reject blank note pages.
+
+Attachment readers provide independent font-family and size choices. In live
+HTML export, **Graph size**, **Font size** and **Font** have separate roles: a
+font-size change changes text without enlarging/refitting the whole Canvas.

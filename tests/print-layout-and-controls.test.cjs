@@ -8,8 +8,8 @@ const source=file=>fs.readFileSync(path.join(ROOT,file),'utf8');
 
 test('toolbar groups line numbers, Center and wrapping before rendering controls',()=>{
   const html=source('index.html');
-  const ids=['line-numbers-toggle','center-content-toggle','line-wrap-toggle',
-    'auto-rerender-toggle','render-now','scroll-sync-toggle','workspace-text-size'];
+  const ids=['workspace-text-size','workspace-font','line-numbers-toggle','center-content-toggle','line-wrap-toggle',
+    'auto-rerender-toggle','render-now','scroll-sync-toggle'];
   const positions=ids.map(id=>html.indexOf('id="'+id+'"'));
   assert.ok(positions.every(x=>x>0),positions);
   assert.deepEqual([...positions].sort((a,b)=>a-b),positions);

@@ -376,7 +376,8 @@
         finally{external.disabled=false;}
       })();
     }
-    controls.append(html('span','drawio-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
+    if(fontControl)controls.append(fontControl.element);
+    root.append(html('span','drawio-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
     async function selectPage(index) {
       const seq=++sequence;
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));

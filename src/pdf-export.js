@@ -98,6 +98,11 @@
   async function paint(doc,root,start,height,css,background,scale){
     const width=PAGE.width-2*PAGE.margin;
     const copy=root.cloneNode(true);
+    const slots=root.querySelectorAll('.wiki-pdf-media-slot'),copies=copy.querySelectorAll('.wiki-pdf-media-slot');
+    slots.forEach((slot,index)=>{
+      const r=rectOf(slot,root);
+      if(r.y>=start+height-.1||r.y+r.height<=start+.1)copies[index].style.setProperty('visibility','hidden','important');
+    });
     copy.style.setProperty('transform','translateY(-'+start+'px)','important');
     copy.style.setProperty('transform-origin','top left','important');
     const wrapper=doc.createElement('div');
@@ -201,6 +206,7 @@
       const style=doc.createElement('style');style.textContent=LAYOUT;doc.head.append(style);
       const root=doc.querySelector('.wiki-export-preview');
       if(!root)throw new Error('Rendered document is missing.');
+      await Promise.all(Array.from(doc.fonts).filter(face=>/Lato|Roboto Mono/.test(face.family)).map(face=>face.load()));
       await doc.fonts.ready;
       await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{})));
       const contentHeight=PAGE.height-2*PAGE.margin;
@@ -210,7 +216,40 @@
         const ratio=Math.min(1,(PAGE.width-2*PAGE.margin)/Math.max(1,width),contentHeight/Math.max(1,math.getBoundingClientRect().height));
         if(ratio<1)math.style.setProperty('font-size',parseFloat(doc.defaultView.getComputedStyle(math).fontSize)*ratio+'px','important');
       }
+      /* Each non-table attachment owns a page. Reserve its complete scaled
+         bounds in normal flow before measuring PDF insertion points. A copied
+         viewport height must never place a later PDF inside an overflowing graph. */
+      const mediaSelector='.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,.visualization';
+      const media=Array.from(root.querySelectorAll(mediaSelector)).filter(el=>
+        !el.querySelector('.bases-table,.wiki-export-original-pdf')&&!el.parentElement.closest(mediaSelector));
+      for(let el of media){
+        const heading=el.previousElementSibling;
+        if(heading&&/^H[1-6]$/.test(heading.tagName)){
+          const figure=doc.createElement('div');figure.className='wiki-pdf-figure';
+          figure.style.cssText='display:flow-root!important;width:100%!important;';
+          heading.before(figure);figure.append(heading,el);
+          heading.style.setProperty('margin-top','0','important');el=figure;
+        }
+        const slot=doc.createElement('div');slot.className='wiki-pdf-media-slot';
+        el.before(slot);slot.append(el);
+        slot.style.cssText='position:relative!important;width:100%!important;margin:0!important;padding:0!important;';
+        el.style.setProperty('margin','0','important');
+        const r=el.getBoundingClientRect();
+        const artwork=el.querySelector('.wiki-export-static-graph,.wiki-drawio-viewer > svg,svg,img');
+        const bottom=Math.max(r.bottom,artwork?.getBoundingClientRect().bottom||r.bottom);
+        const height=Math.max(1,bottom-r.top),width=Math.max(1,r.width);
+        const factor=Math.min(1,(PAGE.width-2*PAGE.margin)/width,(contentHeight-2)/height);
+        el.style.setProperty('width',width+'px','important');
+        el.style.setProperty('position','absolute','important');
+        el.style.setProperty('left',((PAGE.width-2*PAGE.margin-width*factor)/2)+'px','important');
+        el.style.setProperty('top','0','important');
+        el.style.setProperty('transform','scale('+factor+')','important');
+        el.style.setProperty('transform-origin','top left','important');
+        slot.style.setProperty('height',height*factor+'px','important');
+        slot.style.setProperty('min-height',height*factor+'px','important');
+      }
       for(const el of root.querySelectorAll('svg,.wiki-export-static-graph')){
+        if(el.closest('.wiki-pdf-media-slot'))continue;
         if(el.closest('.wiki-export-static-graph')!==el&&el.closest('.wiki-export-static-graph'))continue;
         if(el.parentElement.closest('svg'))continue;
         const r=el.getBoundingClientRect();
@@ -238,6 +277,10 @@
       const forced=Array.from(root.querySelectorAll('.page-break-after')).map(el=>{
         const r=rectOf(el,root);return {kind:'break',start:r.y+r.height};
       });
+      for(const slot of root.querySelectorAll('.wiki-pdf-media-slot')){
+        const r=rectOf(slot,root);
+        forced.push({kind:'break',start:r.y},{kind:'break',start:r.y+r.height});
+      }
       const end=Math.max(root.scrollHeight,root.getBoundingClientRect().height);
       const boundaries=[...originals,...forced,{kind:'end',start:end}].sort((a,b)=>a.start-b.start);
       const plan=[];let start=0;
@@ -247,7 +290,9 @@
             start<table.rect.y+table.rect.height-.5);
           const header=continuation?.head,headerHeight=header?.height||0;
           const stop=chooseCut(start,Math.min(start+contentHeight-headerHeight,boundary.start),ranges);
-          plan.push({kind:'note',start,end:stop,header,headerHeight});start=stop;
+          if(ranges.some(([top,bottom])=>bottom>start+.5&&top<stop-.5))
+            plan.push({kind:'note',start,end:stop,header,headerHeight});
+          start=stop;
           if(plan.length>MAX_PAGES)throw new Error('PDF exceeds the '+MAX_PAGES+' page limit.');
         }
         if(boundary.kind==='pdf')plan.push(boundary);

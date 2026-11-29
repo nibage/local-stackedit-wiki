@@ -63,6 +63,8 @@ with sync_playwright() as pw:
     }""")
     page.evaluate("""data => {
       const preview=document.querySelector('#preview');
+      const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="2500"><rect width="600" height="2500" fill="#89cdef"/><rect y="2300" width="600" height="200" fill="#00cc44"/><text x="20" y="2450">BOTTOM OF COMPLETE MEDIA</text></svg>');
+      preview.insertAdjacentHTML('beforeend','<p><img src="'+image+'" alt="Tall attachment" width="600" height="2500"></p>');
       preview.insertAdjacentHTML('beforeend','<p><span class="wiki-attachment-embed"><object type="application/x-test-pdf" data="'+data+'"></object></span></p>'+
         '<h2 id="after-pdf">After original PDF</h2><p><a href="#chapter">Back to chapter</a></p>');
     }""", attachment)
@@ -78,17 +80,19 @@ with sync_playwright() as pw:
           const preview=document.querySelector('#preview');
           await document.fonts.ready;
           const html=await LocalWikiPreviewExport.build(preview,{title:'Test.md',format:'pdf'});
-          let mathLayout;
-          const bytes=await LocalWikiPdfWriter.build(html,{title:'Theme '+theme,onProgress:()=>{
+          let mathLayout,media=[];const plan=[];
+          const bytes=await LocalWikiPdfWriter.build(html,{title:'Theme '+theme,onProgress:(message,item)=>{
+            if(item)plan.push(item);
             if(mathLayout)return;
             const doc=[...document.querySelectorAll('iframe')].at(-1).contentDocument;
+            media=[...doc.querySelectorAll('.wiki-pdf-media-slot')].map(el=>({y:el.getBoundingClientRect().y,height:el.getBoundingClientRect().height}));
             const math=doc.querySelector('math'),fraction=math.querySelector('mfrac').getBoundingClientRect();
             const plus=math.querySelector('mo').getBoundingClientRect();
             mathLayout={fractionRight:fraction.right,plusX:plus.x,plusY:plus.y,fractionY:fraction.y,fractionBottom:fraction.bottom};
           }});
           // Inspect painted pixels of every note page, not just the PDF header.
           const rendered=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false,useSystemFonts:true}).promise;
-          const ink=[],text=[];
+          const ink=[],text=[],artwork=[];
           for(let n=1;n<=rendered.numPages;n++){
             const p=await rendered.getPage(n),viewport=p.getViewport({scale:.5});
             const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
@@ -96,7 +100,9 @@ with sync_playwright() as pw:
             const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
             const base=[...pixels.slice(0,3)];let different=0;
             for(let i=0;i<pixels.length;i+=4)if(base.some((b,j)=>Math.abs(b-pixels[i+j])>35))different++;
-            ink.push(different);canvas.width=0;canvas.height=0;
+            let blue=0,green=0;
+            for(let i=0;i<pixels.length;i+=4){if(pixels[i+2]>200&&pixels[i+1]>170&&pixels[i]<170)blue++;if(pixels[i]<40&&pixels[i+1]>170&&pixels[i+2]<100)green++;}
+            artwork.push({blue,green});ink.push(different);canvas.width=0;canvas.height=0;
             text.push((await p.getTextContent()).items.map(item=>item.str||'').join(' '));
           }
           await rendered.destroy();
@@ -114,13 +120,17 @@ with sync_playwright() as pw:
             }
           }
           let binary='';for(const b of bytes)binary+=String.fromCharCode(b);
-          return {data:btoa(binary),pages,links,ink,text,mathLayout,htmlSize:html.length,
+          return {data:btoa(binary),pages,links,ink,text,artwork,mathLayout,media,plan,htmlSize:html.length,
             font:getComputedStyle(preview).fontFamily,size:getComputedStyle(preview).fontSize};
         }""", {'theme':theme,'size':size})
         (OUT / f'{theme}.pdf').write_bytes(b64decode(result.pop('data')))
         assert result['size'] == f'{size}px', result
         assert ('Lato' if theme=='stackedit' else 'Georgia' if theme=='light' else 'Roboto Mono') in result['font'], result
+        assert any(colors['blue']>50 and colors['green']>10 for colors in result['artwork']), result['artwork']
         math = result['mathLayout']
+        for medium in result['media']:
+            containing=[entry for entry in result['plan'] if entry['kind']=='note' and abs(entry['start']-medium['y'])<1 and abs(entry['end']-medium['y']-medium['height'])<1]
+            assert len(containing)==1, (medium,result['plan'])
         assert math['plusX'] >= math['fractionRight']-1, math
         assert math['fractionY'] <= math['plusY'] <= math['fractionBottom'], math
         original = [i for i,p in enumerate(result['pages']) if p['width'] == 350]

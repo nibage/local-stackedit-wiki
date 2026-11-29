@@ -79,6 +79,12 @@ with sync_playwright() as pw:
     assert page.locator('#preview .canvas-node[data-kind="text"] .canvas-inert-link').count()==2
     assert not page.locator('#preview .canvas-node[data-kind="text"] a, #preview .canvas-node[data-kind="text"] img').count()
     canvas_font=page.locator('#preview .wiki-canvas-viewer .viewer-font-size')
+    family=page.locator('#preview .wiki-canvas-viewer .viewer-font-family')
+    family.select_option('serif')
+    assert 'Georgia' in page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontFamily')
+    family.select_option('default')
+    assert page.locator('#preview .wiki-canvas-viewer > .canvas-hint').count()==1
+    assert page.locator('#preview .wiki-canvas-viewer > .canvas-hint').evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
     canvas_font.select_option('22')
     assert page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='22px'
     page.wait_for_function("""()=>{

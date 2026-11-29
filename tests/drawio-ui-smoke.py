@@ -78,6 +78,12 @@ with sync_playwright() as pw:
     assert 'Start' in page.locator('.drawio-graph').text_content()
     font=page.locator('#attachment-dialog .viewer-font-size')
     label=page.locator('.drawio-label').first
+    family=page.locator('#attachment-dialog .viewer-font-family')
+    family.select_option('serif')
+    assert 'Georgia' in label.evaluate('(el)=>getComputedStyle(el).fontFamily')
+    family.select_option('default')
+    assert page.locator('.wiki-drawio-viewer > .drawio-hint').count()==1
+    assert page.locator('.wiki-drawio-viewer > .drawio-hint').evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
     native_size=label.evaluate('(el)=>getComputedStyle(el).fontSize')
     font.select_option('24')
     assert label.evaluate('(el)=>getComputedStyle(el).fontSize')=='24px'

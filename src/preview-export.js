@@ -150,6 +150,14 @@
     .wiki-export-preview .wiki-drawio-viewer > svg[data-export-content-font] :is(text,tspan) {
       font-size:var(--export-content-font)!important;
     }
+    .wiki-export-preview .wiki-export-static-graph[data-export-content-font] :is(.canvas-node-content,.canvas-note-excerpt,.canvas-edge-label) {
+      font-size:var(--export-content-font)!important;
+    }
+    .wiki-export-preview .wiki-export-static-graph[data-export-content-font] :is(.canvas-node-content,.canvas-note-excerpt) * {font-size:inherit!important;}
+    .wiki-export-preview [data-export-content-family] :is(.canvas-node-content,.canvas-note-excerpt,.canvas-edge-label,text,tspan,th,td),
+    .wiki-export-preview [data-export-content-family] :is(.canvas-node-content,.canvas-note-excerpt,th,td) * {
+      font-family:var(--export-content-family)!important;
+    }
     @media(max-width:550px){.wiki-export-preview{padding-inline:12px!important;}}
   }`;
   // Print only: use the full A4 reading area while retaining a comfortable
@@ -288,7 +296,7 @@
   // requiring relative stylesheets or active scripts in the exported document.
   const STYLES = [
     'display','position','box-sizing','visibility','opacity','color','background-color','background-image',
-    'font-family','font-size','font-weight','font-style','font-variant','line-height','letter-spacing','word-spacing',
+    'font-family','font-size','font-weight','font-style','font-variant','font-variant-ligatures','font-kerning','font-synthesis','font-feature-settings','text-rendering','-webkit-font-smoothing','-moz-osx-font-smoothing','line-height','letter-spacing','word-spacing',
     'text-align','text-transform','text-decoration','text-decoration-color','text-shadow','white-space',
     'overflow-wrap','word-break','vertical-align','list-style-type','list-style-position',
     'margin-top','margin-right','margin-bottom','margin-left',
@@ -361,7 +369,7 @@
       for(const key of ['centered','wikiTextSize','wikiFont','lineNumbers'])
         if(document.documentElement.dataset[key]!==undefined)
           doc.documentElement.dataset[key]=document.documentElement.dataset[key];
-      for(const key of ['--wiki-user-text-size','--wiki-global-preview-size','--wiki-user-font-family']){
+      for(const key of ['--wiki-user-text-size','--wiki-global-preview-size','--wiki-global-preview-family','--wiki-user-font-family']){
         const size=document.documentElement.style.getPropertyValue(key);
         if(size)doc.documentElement.style.setProperty(key,size);
       }
@@ -420,6 +428,7 @@
       wrapper.append(light);doc.body.append(wrapper);
       // CSS is loaded from the same offline bundle, not the network.
       await Promise.race([Promise.all(pending),new Promise(resolve=>setTimeout(resolve,2500))]);
+      await Promise.all(Array.from(doc.fonts).filter(face=>/Lato|Roboto Mono/.test(face.family)).map(face=>face.load()));
       await doc.fonts.ready;
       return {node:light,frame};
     } catch(error) {
@@ -657,6 +666,7 @@
     }
   }
   async function build(preview,{title='Wiki preview',theme='current',format='html'}={}) {
+    await Promise.all(Array.from(document.fonts).filter(face=>/Lato|Roboto Mono/.test(face.family)).map(face=>face.load()));
     await document.fonts.ready;
     if (!preview || !preview.isConnected) throw new Error('No rendered preview is available.');
     // Always copy from a genuinely laid-out offscreen document, even in
@@ -835,7 +845,7 @@
     }
     cloned.querySelectorAll(REMOVE+',.drawio-tabs,.drawio-controls,.drawio-summary,'+
       '.bases-tabs,.bases-intro,.bases-status,.structured-embed-header,'+
-      '.canvas-controls,.canvas-summary,.bases-controls-row,.bases-column-grip').forEach(node=>node.remove());
+      '.canvas-controls,.canvas-summary,.canvas-hint,.drawio-hint,.bases-controls-row,.bases-column-grip').forEach(node=>node.remove());
     // Reject remaining references that would require an external resource, while
     // preserving anchors, gradient markers and SVG clip-path IDs.
     for (const element of cloned.querySelectorAll('*')) {
@@ -890,7 +900,7 @@
       fontStyles+headingRules+
       'html{background:'+background+';color:'+color+';-webkit-text-size-adjust:100%;text-size-adjust:100%;}'+
       'body{margin:0;padding:0;background:'+background+';color:'+color+';'+
-      'font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;}'+
+      'font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;-webkit-font-smoothing:'+renderedStyle.getPropertyValue('-webkit-font-smoothing')+';}'+
       '.wiki-export-preview{margin:0 auto;max-width:100%;width:'+width+'px;'+
       'height:auto!important;min-height:0!important;overflow:visible!important;flex:none!important;}'+
       '.wiki-export-preview .visualization{overflow:visible!important;}'+
@@ -1007,8 +1017,9 @@
       'flex:0 1 auto;flex-wrap:wrap;gap:8px;margin:0 0 0 auto;padding:0;'+
       'font:12px/1.3 system-ui,Arial,sans-serif;color:inherit;}'+
       '.wiki-html-diagram-controls label{display:inline-flex;align-items:center;gap:5px;margin:0;font:inherit;white-space:nowrap;}'+
-      '.wiki-html-diagram-controls select{font:inherit;padding:4px 6px;border:1px solid #87909b;'+
-      'border-radius:5px;color:inherit;background:transparent;color-scheme:light dark;}'+
+      '.wiki-html-diagram-controls select{color-scheme:light;color:#243140;background:#f8f8f8;font:inherit;padding:4px 6px;border:1px solid #87909b;'+
+      'border-radius:5px;}'+
+      '.wiki-html-diagram-controls option{background:#f8f8f8;color:#243140;}'+
       '@media print{.wiki-html-preview-toolbar,.wiki-html-diagram-controls{display:none!important}}';
     doc.head.append(style);
     doc.body.prepend(toolbar);
@@ -1031,7 +1042,6 @@
       }
     }
     function setContentFont(target,value){
-      const canvas=target.matches('.wiki-export-static-graph');
       if(value==='original'){
         target.removeAttribute('data-export-content-font');
         target.style.removeProperty('--export-content-font');
@@ -1039,17 +1049,16 @@
       }else{
         const size=value==='global'?globalFont:value+'px';
         target.setAttribute('data-export-content-font',value);
-        if(canvas){
-          // The serialized card already contains the original computed font
-          // size. Use it as the reference for BOTH the visible graph and the
-          // detached downloadable HTML; repeated changes never accumulate.
-          const reference=target.querySelector('.canvas-node-content,.canvas-note-excerpt')||
-            target.querySelector('.canvas-node-group-title,.canvas-node-kind,.canvas-edge-label');
-          const original=parseFloat(reference?.style.fontSize)||12;
-          const factor=parseFloat(size)/original;
-          target.style.setProperty('--export-canvas-font-scale',String(factor));
-        }else target.style.setProperty('--export-content-font',size);
+        target.style.removeProperty('--export-canvas-font-scale');
+        target.style.setProperty('--export-content-font',size);
       }
+    }
+    const families={original:'',global:main?popup.getComputedStyle(main).fontFamily:'system-ui',
+      lato:'Lato,"Helvetica Neue",Helvetica,sans-serif',system:'system-ui,sans-serif',
+      serif:'Georgia,"Times New Roman",serif',mono:'"Roboto Mono",monospace'};
+    function setContentFamily(target,value){
+      if(value==='original'){target.removeAttribute('data-export-content-family');target.style.removeProperty('--export-content-family');}
+      else {target.setAttribute('data-export-content-family',value);target.style.setProperty('--export-content-family',families[value]);}
     }
     function updateDownload(index,apply,value){
       // Modify a detached copy of the ORIGINAL exported HTML, not the live
@@ -1077,10 +1086,9 @@
         const label=doc.createElement('label');
         label.textContent=caption+' ';
         const select=doc.createElement('select');
-        select.className=kind==='size'?'wiki-html-diagram-size':'wiki-html-attachment-font';
-        select.setAttribute('aria-label',name+' export '+(kind==='size'?'size':'font size'));
+        select.className=kind==='size'?'wiki-html-diagram-size':kind==='family'?'wiki-html-attachment-family':'wiki-html-attachment-font';
+        select.setAttribute('aria-label',name+' export '+(kind==='size'?'size':kind==='family'?'font family':'font size'));
         select.title=kind==='size'?'Scale this entire diagram, or fit the available width':
-          name==='Canvas'?'Scale Canvas cards, text and connections proportionally; Fit width may limit the visible size. Original restores the exported size':
           'Change only the attachment text; Original restores the exported font sizes';
         for(const value of values){
           const option=doc.createElement('option');
@@ -1094,12 +1102,15 @@
         });
         label.append(select);controls.append(label);
       }
-      if(!isBase)picker('Size','size',sizes,
+      if(!isBase)picker('Graph size','size',sizes,
         value=>value==='original'?'Original':value==='fit'?'Fit width':value+'%',
         'data-export-diagram-size',setDiagramSize);
-      picker('Font','font',fonts,
+      picker('Font size','font',fonts,
         value=>value==='original'?'Original':value==='global'?'Global':value+' px',
         'data-export-content-font',setContentFont);
+      picker('Font','family',Object.keys(families),
+        value=>({original:'Original',global:'Global',lato:'Lato',system:'System',serif:'Serif',mono:'Roboto Mono'})[value],
+        'data-export-content-family',setContentFamily);
 
       // Real exported attachments have a caption at the top of their
       // frame. Keep the controls next to that caption, not inside a graph

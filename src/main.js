@@ -137,6 +137,7 @@
   themeSelect.value = ['light', 'dark', 'system', 'stackedit'].includes(initialTheme) ? initialTheme : 'system';
   function updateGlobalViewerSize(){
     document.documentElement.style.setProperty('--wiki-global-preview-size',getComputedStyle(ui.preview).fontSize);
+    document.documentElement.style.setProperty('--wiki-global-preview-family',getComputedStyle(ui.preview).fontFamily);
   }
   function applyTheme() {
     document.documentElement.dataset.theme = themeSelect.value === 'system'
