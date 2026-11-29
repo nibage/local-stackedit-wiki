@@ -140,3 +140,15 @@
   pre:has(.cm-formatting-code) :is(.cm-comment,.cm-formatting-code) {
   background-color:#eeeeee;
 }
+
+/* List/quote tokens can carry a second syntax class; link ink wins over
+   that surrounding context. Keep structural delimiters muted. */
+:root[data-theme="stackedit"] .edit-pane .CodeMirror :is(.cm-link,.cm-image-alt-text,.cm-url):not(.cm-formatting) {
+  color:#0c93e4;
+}
+/* Use an actual OpenType mathematical font where installed, rather than
+   inheriting the surrounding proportional prose or an old variant face. */
+:root[data-theme="stackedit"] .markdown-preview .MathJax_MathML math {
+  font-family:"Latin Modern Math","STIX Two Math","Cambria Math",math;
+  font-size:1.1em;
+}

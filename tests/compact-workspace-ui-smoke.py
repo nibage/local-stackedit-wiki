@@ -196,9 +196,27 @@ with sync_playwright() as pw:
     assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-previous+120)<5
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-end_editor)<2
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
+    # Re-clicking the already active split mode with synchronization off
+    # jumps only the preview to the caret's source line.
+    page.locator('#scroll-sync-toggle').click()
+    page.evaluate("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+      const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75');
+      cm.setCursor(Number(h.dataset.sourceLine),3);
+      p.scrollTop=0;
+    }""")
+    caret=page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')
+    editor_top=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
+    page.locator('#view-split').click()
+    page.wait_for_function("""()=>{
+      const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75');
+      return Math.abs(h.getBoundingClientRect().top-p.getBoundingClientRect().top-24)<5;
+    }""")
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
+    assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_top)<2
+    assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
     # Preserve the typed newline across all themes without changing
     # paragraphs, fenced code or consecutive standalone attachments.
-    page.locator('#scroll-sync-toggle').click()
     for theme in ['light','dark','stackedit']:
         page.locator('#theme-select').select_option(theme)
         result=page.evaluate(r"""()=>{

@@ -2277,6 +2277,18 @@
       requestAnimationFrame(()=>{scrollSyncLock=false;});
     });
   });
+  function revealCaretInPreview(){
+    if(!activePath)return;
+    stopPreviewPositionTracking();
+    const cm=editor.cm,info=cm.getScrollInfo(),line=cm.getCursor().line;
+    const points=scrollAnchors(info);
+    const y=cm.heightAtLine(line,'local');
+    // Keep the source and caret where they are. Unlike continuous sync,
+    // use the actual caret line instead of the editor's viewport top.
+    const top=points.length>2?mappedScroll(points,'editor',y)-24:
+      ui.preview.scrollTop;
+    writeSyncedTop('preview',Math.max(0,Math.min(ui.preview.scrollHeight-ui.preview.clientHeight,top)));
+  }
   function setView(mode) {
     if(mode!==selectedMode){cancelManualPreviewRestore();scrollSyncEcho.editor=scrollSyncEcho.preview=null;}
     if(!restoringWorkspace&&workspaceReady&&mode!==selectedMode)persistWorkspace();
@@ -2838,7 +2850,12 @@
   ui.search.addEventListener('input', renderTree);
   $('expand-all').addEventListener('click', () => setExpandedAll(true));
   $('collapse-all').addEventListener('click', () => setExpandedAll(false));
-  document.querySelectorAll('.view-switch button[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  document.querySelectorAll('.view-switch button[data-view]').forEach(b => b.addEventListener('click', () => {
+    if(b.dataset.view==='split'&&selectedMode==='split'&&!scrollSyncEnabled){
+      revealCaretInPreview();return;
+    }
+    setView(b.dataset.view);
+  }));
   async function saveCurrent(automatic = false, force = false) {
     if (!activePath && editor.getValue()) return createQuickNote();
     if (!activePath || !isDirty()) return true;

@@ -112,6 +112,16 @@ with sync_playwright() as pw:
     page.locator('#theme-select').select_option('stackedit')
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getOption("mode").highlightFormatting') is True
     assert page.evaluate('window.LocalWikiDebug.editor.getValue()')==source
+    # A link token may also be a list or quote token; all link text
+    # and destinations must use the same blue even in those contexts.
+    link_source='- [List link](#Heading)\\n- [[Wiki link]]\\n\\n> [Quoted link](Note.md)\\n\\n[Plain link](https://example.org)'
+    page.evaluate("value=>window.LocalWikiDebug.editor.cm.setValue(value)",link_source)
+    for label in ('List link','Wiki link','Quoted link','Plain link'):
+        token=cm.locator('.cm-link:not(.cm-formatting)',has_text=label).first
+        assert token.evaluate('(el)=>getComputedStyle(el).color')=='rgb(12, 147, 228)',label
+    assert cm.locator('.cm-url:not(.cm-formatting)').count()>0
+    for url in cm.locator('.cm-url:not(.cm-formatting)').all():
+        assert url.evaluate('(el)=>getComputedStyle(el).color')=='rgb(12, 147, 228)'
     # Tables use a single monospaced font; body prose retains Lato.
     table_source='Ordinary prose\n\n| Wide | **Name** |\n| ---- | -------- |\n| iii  | `code`   |\n\nAfter table'
     page.evaluate("value=>window.LocalWikiDebug.editor.cm.setValue(value)",table_source)

@@ -25,3 +25,15 @@ test('neinterpretuje wiki ani math bloky uvnitř fenced code a inline code', () 
   assert.match(r.prepared, /```abc\n\[\[Page\]\] \$x\$\n```/);
   assert.match(r.prepared, /\[Page\]\(wiki:Page\)/);
 });
+
+test('native math blackboard letters preserve the mathematical Unicode glyphs', () => {
+  const local={};
+  vm.runInNewContext(text.replace('  global.LocalWikiRender = { render,','  global.LocalWikiRender = { normalizeDoubleStruck, render,'),{window:local,console});
+  const nodes=['N','R','Az9','α'].map(textContent=>({textContent,variant:'double-struck',setAttribute(k,v){this.variant=v;}}));
+  local.LocalWikiRender.normalizeDoubleStruck({querySelectorAll:()=>nodes});
+  assert.equal(nodes[0].textContent,'ℕ');
+  assert.equal(nodes[1].textContent,'ℝ');
+  assert.equal(nodes[2].textContent,'𝔸𝕫𝟡');
+  assert.equal(nodes[0].variant,'normal');
+  assert.equal(nodes[3].textContent,'α');
+});
