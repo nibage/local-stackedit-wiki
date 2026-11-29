@@ -80,19 +80,27 @@ with sync_playwright() as pw:
           const preview=document.querySelector('#preview');
           await document.fonts.ready;
           const html=await LocalWikiPreviewExport.build(preview,{title:'Test.md',format:'pdf'});
-          let mathLayout,media=[];const plan=[];
+          let mathLayout,media=[],tableGeometry=[];const plan=[];
           const bytes=await LocalWikiPdfWriter.build(html,{title:'Theme '+theme,onProgress:(message,item)=>{
             if(item)plan.push(item);
             if(mathLayout)return;
             const doc=[...document.querySelectorAll('iframe')].at(-1).contentDocument;
             media=[...doc.querySelectorAll('.wiki-pdf-media-slot')].map(el=>({y:el.getBoundingClientRect().y,height:el.getBoundingClientRect().height}));
+            const root=doc.querySelector('.wiki-export-preview'),base=root.getBoundingClientRect();
+            tableGeometry=[...root.querySelectorAll('table')].map(table=>{
+              const rect=table.getBoundingClientRect(),css=doc.defaultView.getComputedStyle(table);
+              return {display:css.display,overflow:css.overflowY,bottom:rect.bottom-base.top,
+                rows:[...table.querySelectorAll('tr')].map(row=>{
+                  const r=row.getBoundingClientRect();return {top:r.top-base.top,bottom:r.bottom-base.top};
+                })};
+            });
             const math=doc.querySelector('math'),fraction=math.querySelector('mfrac').getBoundingClientRect();
             const plus=math.querySelector('mo').getBoundingClientRect();
             mathLayout={fractionRight:fraction.right,plusX:plus.x,plusY:plus.y,fractionY:fraction.y,fractionBottom:fraction.bottom};
           }});
           // Inspect painted pixels of every note page, not just the PDF header.
           const rendered=await pdfjsLib.getDocument({data:bytes.slice(),isEvalSupported:false,useSystemFonts:true}).promise;
-          const ink=[],text=[],artwork=[],linkPixels=[],destinations=[];
+          const ink=[],text=[],artwork=[],linkPixels=[],destinations=[],marginInk=[];
           for(let n=1;n<=rendered.numPages;n++){
             const p=await rendered.getPage(n),viewport=p.getViewport({scale:.5});
             const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
@@ -102,6 +110,18 @@ with sync_playwright() as pw:
             for(let i=0;i<pixels.length;i+=4)if(base.some((b,j)=>Math.abs(b-pixels[i+j])>35))different++;
             let blue=0,green=0;
             for(let i=0;i<pixels.length;i+=4){if(pixels[i+2]>200&&pixels[i+1]>170&&pixels[i]<170)blue++;if(pixels[i]<40&&pixels[i+1]>170&&pixels[i+2]<100)green++;}
+            // Generated A4 pages must never paint neighboring page text
+            // into their outer margins, even when a row ends at a cut.
+            let outside=0;
+            if(Math.abs(p.view[2]-595.28)<1&&Math.abs(p.view[3]-841.89)<1){
+              const strip=Math.floor(12*72/25.4*.5)-2;
+              for(let y=0;y<canvas.height;y++)if(y<strip||y>=canvas.height-strip)
+                for(let x=2;x<canvas.width-2;x++){
+                  const i=(y*canvas.width+x)*4;
+                  if(base.some((b,j)=>Math.abs(b-pixels[i+j])>35))outside++;
+                }
+            }
+            marginInk.push(outside);
             for(const annotation of await p.getAnnotations()){
               if(annotation.subtype!=='Link')continue;
               if(annotation.dest)destinations.push(annotation.dest);
@@ -134,7 +154,7 @@ with sync_playwright() as pw:
             }
           }
           let binary='';for(const b of bytes)binary+=String.fromCharCode(b);
-          return {data:btoa(binary),pages,links,ink,text,artwork,linkPixels,destinations,mathLayout,media,plan,htmlSize:html.length,
+          return {data:btoa(binary),pages,links,ink,text,artwork,linkPixels,destinations,mathLayout,media,tableGeometry,marginInk,plan,htmlSize:html.length,
             font:getComputedStyle(preview).fontFamily,size:getComputedStyle(preview).fontSize};
         }""", {'theme':theme,'size':size})
         (OUT / f'{theme}.pdf').write_bytes(b64decode(result.pop('data')))
@@ -148,6 +168,13 @@ with sync_playwright() as pw:
         assert ('Lato' if theme=='stackedit' else 'Georgia' if theme=='light' else 'Roboto Mono') in result['font'], result
         assert any(colors['blue']>50 and colors['green']>10 for colors in result['artwork']), result['artwork']
         math = result['mathLayout']
+        assert all(ink==0 for ink in result['marginInk']),result['marginInk']
+        for table in result['tableGeometry']:
+            assert table['display']=='table' and table['overflow']=='visible',table
+            assert table['rows'][-1]['bottom']<=table['bottom']+1,table
+            for row in table['rows']:
+                if row['bottom']-row['top']>700: continue
+                assert not any(entry['kind']=='note' and row['top']+1<entry['end']<row['bottom']-1 for entry in result['plan']),(row,result['plan'])
         for medium in result['media']:
             containing=[entry for entry in result['plan'] if entry['kind']=='note' and entry['start']<=medium['y']+1 and entry['end']>=medium['y']+medium['height']-1]
             assert len(containing)==1, (medium,result['plan'])
