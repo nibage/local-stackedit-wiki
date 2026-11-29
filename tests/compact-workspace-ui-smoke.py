@@ -68,6 +68,37 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="Guide.md"]').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Guide.md'")
     page.wait_for_function("document.querySelector('#preview h2')")
+    # Note-local find is shared by both panes, with exact counts and Go to.
+    page.locator('#view-edit').click()
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.focus()")
+    page.keyboard.press('Control+f')
+    bar=page.locator('.edit-pane .note-find-bar')
+    assert bar.is_visible()
+    bar.locator('.note-find-query').fill('Paragraph')
+    assert bar.locator('.note-find-count').inner_text().endswith('/ 165')
+    bar.locator('.note-find-number').fill('42')
+    bar.locator('.note-find-number').press('Enter')
+    assert bar.locator('.note-find-count').inner_text()=='42 / 165'
+    bar.locator('.note-find-next').click()
+    assert bar.locator('.note-find-count').inner_text()=='43 / 165'
+    bar.locator('.note-find-prev').click()
+    assert bar.locator('.note-find-count').inner_text()=='42 / 165'
+    page.keyboard.press('Escape')
+    assert bar.count()==0
+    page.locator('#view-preview').click()
+    page.keyboard.press('Control+f')
+    bar=page.locator('.preview-pane .note-find-bar')
+    bar.locator('.note-find-query').fill('Paragraph')
+    assert bar.locator('.note-find-count').inner_text().endswith('/ 165')
+    bar.locator('.note-find-number').fill('100')
+    bar.locator('.note-find-go').click()
+    assert bar.locator('.note-find-count').inner_text()=='100 / 165'
+    assert page.evaluate("CSS.highlights.get('wiki-find-current').size")==1
+    bar.locator('.note-find-close').click()
+    assert bar.count()==0
+    assert page.evaluate("!CSS.highlights.has('wiki-find-all')")
+    page.locator('#view-edit').click()
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.scrollTo(0,0)")
     page.locator('#theme-select').select_option('stackedit')
     # Reader remains centered on large viewport and has an authoring-width
     # source column; line numbers must be actually visible, not only enabled.

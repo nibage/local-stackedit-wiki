@@ -10,6 +10,7 @@
     mode: $('mode'), rootName: $('root-name'), count: $('count'), grid: $('editor-grid')
   };
   const editor = window.LocalWikiEditor.make(ui.editor);
+  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:()=>{stopPreviewPositionTracking();scrollSyncEcho.editor=scrollSyncEcho.preview=null;}});
   const wikiIndex = window.LocalWikiIndex.createIndex(bridge);
   let indexPromise = null;
   let activePath = null, originalText = '', fingerprint = null, lineEnding = '\n', hasBOM = false;
@@ -650,6 +651,7 @@
     }
   }
   function clearEditor() {
+    noteFind.close(false,true);
     clearArmedResult();
     stopPreviewPositionTracking();
     renderSequence++; clearTimeout(renderTimer); // Cancel delayed render/image updates.
@@ -708,7 +710,7 @@
       if(nextSide==='files')requestAnimationFrame(()=>{
         const row=Array.from(ui.tree.querySelectorAll('.tree-row'))
           .find(el=>el.getAttribute('aria-label')===path);
-        row?.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
+        revealTreeRowVertically(row,true);
       });
       clearArmedResult();
     }
@@ -1044,6 +1046,7 @@
       if (!$('side-links').hidden) buildOutlinks();
       void loadImages(result.imageNodes, activePath, sequence);
       void loadAttachments(result.attachmentNodes, activePath, sequence);
+      noteFind.refreshPreview();
     } catch (err) {
       stopPreviewPositionTracking();
       const p = document.createElement('p'); p.textContent = `Preview failed: ${err.message}`;
@@ -1088,6 +1091,7 @@
       const previousPosition=activePath&&activePath!==path&&!options.history?captureNavigationPosition():null;
       releaseImages(); // Revoke cached images when switching source notes.
       clearArmedResult();
+      noteFind.close(false,true);
       activePath = path; selectedFolder = parentPath(path); lastTreeSelection = path; fingerprint = result.fingerprint; hasBOM = Boolean(result.hasBOM);
       lineEnding = result.text.includes('\r\n') ? '\r\n' : '\n';
       const normalizedText = result.text.replace(/\r\n?/g, '\n');
@@ -1109,7 +1113,7 @@
       if(!$('side-files').hidden)requestAnimationFrame(()=>{
         const row=Array.from(ui.tree.querySelectorAll('.tree-row'))
           .find(el=>el.getAttribute('aria-label')===path);
-        row?.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});
+        revealTreeRowVertically(row,false);
       });
       if (!$('side-links').hidden) { buildOutlinks(); void doBacklinks(); }
       ui.preview.scrollTop = 0;
@@ -1780,7 +1784,16 @@
       ui.filename.hidden=false;
     }
   }
+  function revealTreeRowVertically(row,center=false){
+    if(!row)return;
+    const tree=ui.tree,rect=row.getBoundingClientRect(),bounds=tree.getBoundingClientRect();
+    const top=bounds.top+tree.clientTop,bottom=top+tree.clientHeight;
+    if(center)tree.scrollTop+=rect.top-top-(tree.clientHeight-rect.height)/2;
+    else if(rect.top<top)tree.scrollTop+=rect.top-top;
+    else if(rect.bottom>bottom)tree.scrollTop+=rect.bottom-bottom;
+  }
   function renderTree() {
+    const horizontal=ui.tree.scrollLeft;
     hideTreeDelete();
     const root = bridge.getTree();
     const needle = ui.search.value.trim().toLocaleLowerCase('cs');
@@ -1886,6 +1899,7 @@
       }
     };
     make(root, ui.tree);
+    ui.tree.scrollLeft=horizontal;
     const count = node => node.kind === 'file' ? 1 : node.kind === 'directory' ? node.children.reduce((n, child) => n + count(child), 0) : 0;
     ui.count.textContent = `${count(root)} .md · ${bridge.getAssetPaths().length} attachments`;
     ui.rootName.textContent = root.name;
@@ -1914,9 +1928,7 @@
         if (!selectedPath) return;
         const selected = Array.from(ui.tree.querySelectorAll('.tree-row'))
           .find(row => row.getAttribute('aria-label') === selectedPath);
-        if (selected) selected.scrollIntoView({
-          behavior:'instant', block:'center', inline:'nearest'
-        });
+        revealTreeRowVertically(selected,true);
       });
     }
   }
@@ -2511,6 +2523,7 @@
   function setView(mode) {
     if(mode!==selectedMode){themeScrollRestore=null;cancelManualPreviewRestore();scrollSyncEcho.editor=scrollSyncEcho.preview=null;}
     if(!restoringWorkspace&&workspaceReady&&mode!==selectedMode)persistWorkspace();
+    if((mode==='preview'&&noteFind.active==='editor')||(mode==='edit'&&noteFind.active==='preview'))noteFind.close(false);
     selectedMode = mode; ui.grid.dataset.layout = mode;
     for (const button of document.querySelectorAll('.view-switch button[data-view]')) {
       const active=button.dataset.view===mode;
@@ -3184,6 +3197,18 @@
     }
     evt.preventDefault(); notice(`Cannot open link: ${href} (file not found in the wiki).`, 'error');
   });
+  document.addEventListener('keydown',evt=>{
+    if(document.querySelector('dialog[open]'))return;
+    if(evt.key==='Escape'&&noteFind.active){evt.preventDefault();evt.stopPropagation();noteFind.close();return;}
+    if((evt.ctrlKey||evt.metaKey)&&!evt.altKey&&evt.key.toLowerCase()==='f'&&activePath){
+      evt.preventDefault();evt.stopPropagation();
+      const target=evt.target;
+      const kind=selectedMode==='preview'?'preview':selectedMode==='edit'?'editor':target.closest?.('.edit-pane')?'editor':target.closest?.('.preview-pane')?'preview':noteFind.lastPane;
+      noteFind.open(kind);
+    }else if(noteFind.active&&(evt.key==='F3'||((evt.ctrlKey||evt.metaKey)&&evt.key.toLowerCase()==='g'))){
+      evt.preventDefault();evt.stopPropagation();noteFind.step(evt.shiftKey?-1:1);
+    }
+  },true);
   document.addEventListener('keydown', evt => {
     if ((evt.ctrlKey || evt.metaKey) && evt.key.toLowerCase() === 'n') {
       evt.preventDefault(); if (!$('new-file').disabled) $('new-file').click();
