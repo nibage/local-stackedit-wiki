@@ -67,7 +67,7 @@
     .wiki-export-preview :is(.wiki-export-attachment-label,.wiki-attachment-embed > .attachment-label) {
       display:block!important;box-sizing:border-box!important;width:auto!important;height:auto!important;
       min-height:0!important;max-width:100%!important;margin:0 0 8px!important;padding:0!important;
-      color:var(--export-frame-label)!important;font-size:.85em!important;font-weight:400!important;
+      color:var(--export-frame-label)!important;font-size:var(--export-reader-size,.85em)!important;font-weight:400!important;
       overflow-wrap:anywhere!important;white-space:normal!important;
     }
     .wiki-export-preview .wiki-export-pdf-pages > img {
@@ -722,9 +722,15 @@
       cloned.style.setProperty('background-color','#fff','important');
       cloned.style.setProperty('color','#252c34','important');
     }
+    for(const warning of cloned.querySelectorAll('.wiki-bases-viewer .bases-warnings > .bases-warning')){
+      if(/^Showing first \d+ matches\.$/.test(warning.textContent.trim()))warning.remove();
+    }
+    for(const warnings of cloned.querySelectorAll('.bases-warnings')){
+      if(!warnings.children.length)warnings.remove();
+    }
     cloned.querySelectorAll(REMOVE+',.drawio-tabs,.drawio-controls,.drawio-summary,'+
       '.bases-tabs,.bases-intro,.bases-status,.structured-embed-header,'+
-      '.canvas-controls,.canvas-summary').forEach(node=>node.remove());
+      '.canvas-controls,.canvas-summary,.bases-controls-row,.bases-column-grip').forEach(node=>node.remove());
     // Reject remaining references that would require an external resource, while
     // preserving anchors, gradient markers and SVG clip-path IDs.
     for (const element of cloned.querySelectorAll('*')) {
@@ -743,6 +749,8 @@
     const width=Math.max(760,Math.round(source.clientWidth || source.getBoundingClientRect().width || 900));
     const innerWidth=Math.max(1,width-(parseFloat(renderedStyle.paddingLeft)||0)-(parseFloat(renderedStyle.paddingRight)||0));
     const centered=source.ownerDocument.documentElement.dataset.centered!=='false';
+    const userSize=source.ownerDocument.documentElement.style.getPropertyValue('--wiki-user-text-size').trim();
+    if(userSize)cloned.style.setProperty('--export-reader-size',userSize);
     const rootStyle=source.ownerDocument.defaultView.getComputedStyle(source.ownerDocument.documentElement);
     for(const key of ['width','min-width','max-width','margin-left','margin-right','padding-left','padding-right'])
       cloned.style.removeProperty(key);

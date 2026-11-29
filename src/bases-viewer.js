@@ -228,19 +228,17 @@
     const expanded=options.expanded===true;
     if(expanded)root.classList.add('bases-expanded-viewer');
     const views=Array.isArray(model.views)?model.views.filter(v=>v && typeof v==='object' && v.type==='table'):[];
-    if(!expanded)root.append(text('p','bases-intro','Obsidian Bases · read-only Markdown data · temporary table controls'));
     if (!views.length) {root.append(text('p','bases-warning','No supported table views found. Other Bases layouts are not implemented.'));return root;}
     const tabs=text('div','bases-tabs');
     const toolbar=text('div','bases-toolbar');
     const filterPanel=text('div','bases-filter-panel');
-    filterPanel.hidden=!expanded;
+    filterPanel.hidden=false;
     const status=text('p','bases-status');
     const warnings=text('div','bases-warnings');
     const area=text('div','bases-table-scroll');
     const header=text('div','bases-controls-row');
     header.append(tabs,toolbar);
-    if(expanded)root.append(header,filterPanel,warnings,area,status);
-    else root.append(header,filterPanel,status,warnings,area);
+    root.append(header,filterPanel,warnings,area,status);
     status.setAttribute('role','status');
     const sourceRows=files.slice(0,MAX_FILES);
     const totalFiles=Math.max(options.totalFiles||files.length,files.length);
@@ -252,21 +250,8 @@
       ...new Set(sourceRows.flatMap(row=>Object.keys(row.props||{}).filter(key=>/^[a-zA-Z_][\w.-]{0,60}$/.test(key))))
     ].slice(0,100);
     let disposed=false,active=0;
-    const filterButton=text('button','bases-filter-toggle','Filter (temporary)');
-    filterButton.type='button';
-    filterButton.setAttribute('aria-expanded',String(!filterPanel.hidden));
     const resetButton=text('button','bases-reset','Reset filters and sort');
     resetButton.type='button';
-    // Expanded dialogs always show the filters; keep the toggle only in
-    // compact inline Markdown embeds.
-    if(!expanded){
-      toolbar.append(filterButton);
-      filterButton.addEventListener('click',()=>{
-        filterPanel.hidden=!filterPanel.hidden;
-        filterButton.setAttribute('aria-expanded',String(!filterPanel.hidden));
-        if (!filterPanel.hidden) renderRules();
-      });
-    }
     toolbar.append(resetButton);
     resetButton.addEventListener('click',()=>{
       const state=viewStates[active];
@@ -283,10 +268,9 @@
       filterPanel.replaceChildren();
       const state=viewStates[active];
       const help=text('p','bases-filter-note','Filters here affect only this table session. They are not saved into the .base file or Markdown notes.');
-      if(!expanded)filterPanel.append(help);
       const ruleList=text('div','bases-filter-list');
       ruleList.setAttribute('aria-label','Filter conditions');
-      if(expanded)ruleList.tabIndex=0;
+      ruleList.tabIndex=0;
       filterPanel.append(ruleList);
       const operatorList=[
         ['contains','contains'],['equals','equals'],['notEquals','does not equal'],
@@ -339,13 +323,10 @@
       checkbox.addEventListener('change',()=>{state.negate=checkbox.checked;renderView(active);});
       negate.append(checkbox,text('span','','NOT'));
       footer.append(add,combination,negate);
-      if(expanded){
-        footer.append(help);filterPanel.prepend(footer);
-        ruleList.hidden=!state.rules.length;
-        ruleList.scrollTop=scrollToNew?ruleList.scrollHeight:previousTop;
-        if(scrollToNew)ruleList.lastElementChild?.querySelector('select')?.focus({preventScroll:true});
-      }else filterPanel.append(footer);
-      filterButton.textContent='Filter'+(state.rules.length ? ' ('+state.rules.length+')':'')+' (temporary)';
+      footer.append(help);filterPanel.prepend(footer);
+      ruleList.hidden=!state.rules.length;
+      ruleList.scrollTop=scrollToNew?ruleList.scrollHeight:previousTop;
+      if(scrollToNew)ruleList.lastElementChild?.querySelector('select')?.focus({preventScroll:true});
     }
 
     function renderView(index) {
@@ -469,15 +450,14 @@
           body.append(tr);
         });
         table.append(body);area.append(table);
-        status.textContent=(expanded?'Showing ':'')+shown.length+' of '+visible.length+' matching Markdown notes (scanned '+sourceRows.length+')'+
-          (!expanded&&state.rules.length?' · '+state.rules.length+' temporary filter(s)':'')+'.';
-        if (!expanded&&visible.length>shown.length) issues.push('Showing first '+shown.length+' matches.');
+        // Honor YAML limits and the safety cap, without a duplicate banner.
+        status.textContent='Showing '+shown.length+' of '+visible.length+' matching Markdown notes (scanned '+sourceRows.length+').';
       } catch(error) {
         status.textContent='Results withheld: unsupported filter.';
         issues.push(error.message+' No rows are displayed to avoid misleading results.');
       }
       issues.forEach(message=>warnings.append(text('p','bases-warning',message)));
-      if(expanded)warnings.hidden=!issues.length;
+      warnings.hidden=!issues.length;
     }
 
     views.forEach((view,i)=>{

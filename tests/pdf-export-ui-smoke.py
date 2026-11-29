@@ -34,6 +34,7 @@ with sync_playwright() as pw:
       preview.innerHTML='<h1>Full Bases export</h1><p id="prose">Left aligned text</p>'+
         '<div class="wiki-attachment-embed wiki-structured-embed" style="height:513px">'+
         '<div class="structured-embed-body"><div class="wiki-bases-viewer" style="height:513px;overflow:hidden">'+
+        '<div class="bases-warnings"><p class="bases-warning">Showing first 40 matches.</p></div>'+
         '<div class="bases-table-scroll" style="height:500px;overflow:auto">'+
         '<table class="bases-table" style="width:1800px;min-width:1800px"><thead><tr><th>Category</th><th>Value</th></tr></thead>'+
         '<tbody>'+rows+'</tbody></table></div></div></div></div>'+
@@ -54,6 +55,7 @@ with sync_playwright() as pw:
         {title:'PDF export.md',theme:'current'});
     }""")
     assert '<object' not in exported.lower()
+    assert 'Showing first 40 matches.' not in exported
     assert 'wiki-export-pdf-pages' in exported
     assert 'Embedded PDF cannot be displayed' not in exported
     assert 'Embedded PDF · page 1' in exported

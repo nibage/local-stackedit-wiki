@@ -151,6 +151,18 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="Three.md"]').click()
     inline=page.locator('#preview .wiki-bases-viewer .bases-table thead th').first
     inline.wait_for()
+    inline_view=page.locator('#preview .wiki-bases-viewer')
+    assert inline_view.locator('.bases-intro,.bases-filter-toggle').count()==0
+    assert inline_view.locator('.bases-filter-panel').is_visible()
+    assert inline_view.locator('.bases-filter-footer .bases-filter-note').is_visible()
+    assert not inline_view.locator('.bases-filter-list').is_visible()
+    assert inline_view.locator('.bases-status').bounding_box()['y']>=inline_view.locator('.bases-table-scroll').bounding_box()['y']
+    inline_view.locator('.bases-add-filter').click()
+    assert inline_view.locator('.bases-filter-rule').count()==1
+    page.locator('#workspace-text-size').select_option('20')
+    for selector in ('.bases-tab','.bases-add-filter','.bases-filter-note','.bases-filter-key','.bases-table td','.bases-open-note','.bases-status'):
+        assert inline_view.locator(selector).first.evaluate('(el)=>getComputedStyle(el).fontSize')=='20px',selector
+    page.locator('#workspace-text-size').select_option('default')
     inline_scroll=page.locator('#preview .bases-table-scroll')
     inline_scroll.evaluate("(el)=>{el.style.maxHeight='60px';el.scrollTop=45;}")
     assert inline.evaluate("(el)=>getComputedStyle(el).backgroundColor")=='rgb(238, 243, 248)'

@@ -2,33 +2,33 @@
 .attachment-dialog.bases-dialog-open { width:min(1130px,calc(100vw - 32px)); }
 .attachment-dialog.bases-dialog-open .attachment-dialog-viewer { overflow:auto; max-height:min(72vh,760px); }
 .wiki-bases-viewer { min-width:0; width:100%; color:var(--text); }
-.bases-intro,.bases-status { font-size:12px; color:var(--muted); margin:5px 0 12px; }
+.bases-intro,.bases-status { font-size:var(--wiki-user-text-size,12px); color:var(--muted); margin:5px 0 12px; }
 .bases-tabs { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:9px; }
-.bases-tabs button { font-size:12px; border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+.bases-tabs button { font-size:var(--wiki-user-text-size,12px); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
 .bases-tabs button[aria-pressed="true"] { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--panel)); }
-.bases-warning { border-left:3px solid #c78b2d; background:color-mix(in srgb,#c78b2d 10%,var(--panel)); padding:6px 9px; margin:6px 0; font-size:12px; overflow-wrap:anywhere; }
+.bases-warning { border-left:3px solid #c78b2d; background:color-mix(in srgb,#c78b2d 10%,var(--panel)); padding:6px 9px; margin:6px 0; font-size:var(--wiki-user-text-size,12px); overflow-wrap:anywhere; }
 .bases-table-scroll { max-width:100%; overflow:auto; border:1px solid var(--line); border-radius:8px; }
-.bases-table { width:100%; border-collapse:collapse; font-size:12px; background:var(--panel); }
+.bases-table { width:100%; border-collapse:collapse; font-size:var(--wiki-user-text-size,12px); background:var(--panel); }
 .bases-table th,.bases-table td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; max-width:420px; overflow:hidden; text-overflow:ellipsis; }
 .bases-table th { position:sticky; top:0; z-index:1; color:var(--text); background:var(--panel-alt); font-weight:650; }
 .bases-table tr:hover td { background:color-mix(in srgb,var(--accent) 5%,var(--panel)); }
-.bases-open-note { padding:2px 4px !important; font-size:12px; border:0 !important; background:transparent !important; color:var(--accent) !important; text-align:left; text-decoration:underline; cursor:pointer; }
+.bases-open-note { padding:2px 4px !important; font-size:var(--wiki-user-text-size,12px); border:0 !important; background:transparent !important; color:var(--accent) !important; text-align:left; text-decoration:underline; cursor:pointer; }
 
 /* Non-destructive per-view table controls; never writes Base YAML or notes. */
 .bases-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:6px 0; }
 .bases-toolbar button,.bases-filter-panel button,.bases-filter-panel select,.bases-filter-panel input {
-  font:inherit; font-size:12px; color:var(--text); background:var(--panel);
+  font:inherit; font-size:var(--wiki-user-text-size,12px); color:var(--text); background:var(--panel);
   border:1px solid var(--line); border-radius:5px; padding:6px 8px; }
 .bases-toolbar button:hover,.bases-filter-panel button:hover { border-color:var(--accent); }
 .bases-filter-panel { display:flex; flex-direction:column; gap:7px; padding:9px; margin-bottom:8px;
   border:1px solid var(--line); border-radius:7px; background:var(--panel-alt); }
 .bases-filter-panel[hidden] { display:none; }
-.bases-filter-note { margin:0; color:var(--muted); font-size:11px; }
+.bases-filter-note { margin:0; color:var(--muted); font-size:var(--wiki-user-text-size,11px); }
 .bases-filter-list { display:flex; flex-direction:column; gap:6px; }
 .bases-filter-rule,.bases-filter-footer { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .bases-filter-rule select,.bases-filter-rule input { min-width:80px; max-width:100%; flex:1 1 115px; }
 .bases-filter-rule input[hidden] { display:none; }
-.bases-filter-negate { display:inline-flex; align-items:center; gap:4px; font-size:12px; }
+.bases-filter-negate { display:inline-flex; align-items:center; gap:4px; font-size:var(--wiki-user-text-size,12px); }
 .bases-filter-negate input { margin:0; }
 .bases-table { table-layout:fixed; min-width:100%; }
 .bases-table .bases-sortable-heading { padding-right:22px; cursor:pointer; user-select:none; }
@@ -42,19 +42,19 @@
 
 /* Writable Base YAML source mode; never enabled in inline Markdown embeds. */
 .bases-source-editor { display:flex; flex-direction:column; min-width:0; gap:8px; }
-.bases-edit-note { color:var(--muted); font-size:12px; margin:0; }
+.bases-edit-note { color:var(--muted); font-size:var(--wiki-user-text-size,12px); margin:0; }
 .bases-edit-toolbar { display:flex; flex-wrap:wrap; gap:6px; }
 .bases-edit-toolbar button:disabled { opacity:.5; cursor:not-allowed; }
 .bases-edit-text { width:100%; min-height:420px; max-height:65vh; box-sizing:border-box;
   resize:vertical; tab-size:2; white-space:pre; overflow:auto;
   border:1px solid var(--line); border-radius:7px; padding:12px;
   color:var(--text); background:var(--panel-alt);
-  font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
-.bases-edit-message { font-size:12px; color:var(--muted); margin:0; }
+  font:var(--wiki-user-text-size,12px)/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
+.bases-edit-message { font-size:var(--wiki-user-text-size,12px); color:var(--muted); margin:0; }
 .bases-edit-confirm { border:1px solid var(--line); background:var(--panel-alt); padding:9px;
-  border-radius:7px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12px; }
+  border-radius:7px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:var(--wiki-user-text-size,12px); }
 .bases-edit-confirm[hidden] { display:none; }
-.bases-edit-confirm button { font-size:12px; }
+.bases-edit-confirm button { font-size:var(--wiki-user-text-size,12px); }
 
 /* Keep Bases view/file tabs and table operations on a single toolbar line.
    The right-hand control group is visually separated and scrolls if cramped. */
@@ -190,8 +190,27 @@
 }
 #attachment-dialog.bases-dialog-open > .dialog-actions > .bases-status{
   order:-1;flex:1 1 250px;min-width:0;margin:0 auto 0 0;
-  font-size:12px;line-height:1.4;text-align:left;
+  font-size:var(--wiki-user-text-size,12px);line-height:1.4;text-align:left;
 }
 @media(max-height:550px){
   #attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-list{max-height:18dvh;}
 }
+
+/* Compact inline Bases: the same controls and footer as Open larger. */
+.markdown-preview .wiki-structured-embed:has(.wiki-bases-viewer){padding:8px;line-height:1.35;}
+.markdown-preview .wiki-structured-embed:has(.wiki-bases-viewer) .structured-embed-header{margin:0 0 6px;padding:0;gap:8px;}
+.markdown-preview .wiki-structured-embed:has(.wiki-bases-viewer) .attachment-label{margin:0;}
+.markdown-preview .wiki-bases-viewer{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.markdown-preview .wiki-bases-viewer .bases-controls-row{margin:0;flex-wrap:wrap;overflow:visible;gap:5px;}
+.markdown-preview .wiki-bases-viewer :is(.bases-tabs,.bases-toolbar){flex-wrap:wrap;min-width:0;}
+.markdown-preview .wiki-bases-viewer .bases-toolbar{padding-left:6px;}
+.markdown-preview .wiki-bases-viewer .bases-filter-panel{margin:0;padding:6px;gap:5px;}
+.markdown-preview .wiki-bases-viewer .bases-filter-footer .bases-filter-note{flex:1 1 200px;min-width:0;margin:0 0 0 4px!important;line-height:1.35;}
+.markdown-preview .wiki-bases-viewer .bases-filter-list{min-height:0;max-height:min(190px,24dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;}
+.markdown-preview .wiki-bases-viewer .bases-filter-rule{flex:0 0 auto;min-width:0;}
+.wiki-bases-viewer :is(.bases-filter-list,.bases-warnings)[hidden]{display:none!important;}
+.markdown-preview .wiki-bases-viewer :is(.bases-status,.bases-warning){margin:0!important;line-height:1.35;}
+.markdown-preview .wiki-bases-viewer .bases-table{margin:0;font-size:var(--wiki-user-text-size,12px);}
+.markdown-preview .wiki-bases-viewer .bases-table :is(th,td){padding:5px 8px;line-height:1.35;}
+.markdown-preview .wiki-bases-viewer .bases-table th{padding-right:22px;}
+.markdown-preview .wiki-bases-viewer :is(.bases-tab,.bases-reset,.bases-filter-panel button,.bases-filter-panel select,.bases-filter-panel input:not([type="checkbox"])){padding:3px 6px;line-height:1.3;}

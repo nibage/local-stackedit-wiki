@@ -64,3 +64,45 @@
   margin-left:auto !important;
   margin-right:auto !important;
 }
+
+/* Reader text size applies to controls, dialogs and source editors.
+   Authored SVG geometry and label sizing stay unchanged. */
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) :is(
+  .wiki-attachment-embed,.wiki-bases-viewer,.wiki-canvas-viewer,.wiki-drawio-viewer,
+  #attachment-dialog,#image-dialog,#attachment-exit-confirm){font-size:var(--wiki-user-text-size);}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) :is(
+  .wiki-attachment-embed,.wiki-bases-viewer,.wiki-canvas-viewer,.wiki-drawio-viewer,
+  #attachment-dialog,#image-dialog,#attachment-exit-confirm)
+  :is(button,input,select,textarea,.attachment-label,.dialog-hint,.bases-status,.bases-filter-note,
+  .bases-warning,.bases-table th,.bases-table td,.canvas-editor-meta,.canvas-editor-message,
+  .canvas-editor-info-hint,.canvas-editor-info-summary){font-size:var(--wiki-user-text-size)!important;}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .dialog-actions button{
+  min-height:calc(1.4em + 10px);white-space:normal;
+}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .bases-edit-footer{
+  height:auto;min-height:calc(1.4em + 10px);
+}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .canvas-editor{
+  --canvas-control-row:calc(1.4 * var(--wiki-user-text-size) + 10px);
+}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .canvas-editor
+  :is(.canvas-editor-field input,.canvas-editor-field select,.canvas-editor-edge-list,
+  .canvas-editor-connection-row,.canvas-delete-connection,.canvas-editor-delete){
+  height:var(--canvas-control-row)!important;min-height:var(--canvas-control-row)!important;max-height:none!important;
+}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .canvas-editor
+  :is(.canvas-editor-property-top,.canvas-editor-properties-grid){
+  grid-auto-rows:minmax(var(--canvas-control-row),auto);grid-template-rows:none!important;
+}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .canvas-editor .canvas-editor-inspector{
+  height:auto;min-height:0;max-height:40vh;flex:0 0 auto;overflow:auto;
+}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .canvas-editor
+  :is(.canvas-editor-meta,.canvas-editor-save-stack,.canvas-editor-message){
+  height:auto!important;min-height:1.4em!important;max-height:none!important;line-height:1.4!important;
+}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .canvas-editor
+  :is(.canvas-editor-delete,.canvas-delete-connection){width:auto;max-width:none;min-width:max-content;}
+:root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #attachment-dialog .canvas-editor-toolbar{
+  overflow-x:auto;min-height:var(--canvas-control-row);
+}
