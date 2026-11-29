@@ -91,18 +91,6 @@ with sync_playwright() as pw:
     assert 'asset-exit-pending' not in (close.get_attribute('class') or '')
     assert zoom.locator('button').count()==4
     assert toolbar.locator('.canvas-zoom-status').count()==1
-    graph_size=zoom.locator('.viewer-graph-size')
-    assert graph_size.input_value()=='original'
-    card=page.locator('.canvas-editor-board .canvas-node[data-node-id="a"]')
-    geometry=card.evaluate('el=>[el.style.left,el.style.top,el.style.width,el.style.height]')
-    scale=lambda:page.locator('.canvas-editor-board .canvas-board').evaluate('el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).a')
-    initial_scale=scale()
-    graph_size.select_option('50')
-    assert abs(scale()-initial_scale*.5)<.02
-    assert card.evaluate('el=>[el.style.left,el.style.top,el.style.width,el.style.height]')==geometry
-    assert not page.locator('.canvas-editor').get_attribute('data-dirty')=='true'
-    assert 'Canvas: saved' in save.inner_text()
-    graph_size.select_option('original')
     assert toolbar.locator('.canvas-editor-toolbar-separator').count()==1
     assert abs(buttons.bounding_box()['y']-zoom.bounding_box()['y'])<5
     center=lambda el:el.bounding_box()['y']+el.bounding_box()['height']/2

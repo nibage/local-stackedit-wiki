@@ -328,12 +328,10 @@
       board.style.transform='translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
       zoomLabel.textContent=Math.round(state.scale*100)+'%';
     }
-    let sizeMode='original';
-    function fit(choice=sizeMode){
-      sizeMode=choice;autoFit=true;
+    function fit(){
+      autoFit=true;
       const width=viewport.clientWidth||840,height=viewport.clientHeight||470;
-      state.scale=global.LocalWikiViewerTypography?.graphFitScale(choice,width,height,state.width,state.height,.12,4)??
-        Math.max(.12,Math.min(2,Math.min((width-28)/state.width,(height-28)/state.height)));
+      state.scale=Math.max(.12,Math.min(2,Math.min((width-28)/state.width,(height-28)/state.height)));
       state.x=(width-state.width*state.scale)/2;
       state.y=(height-state.height*state.scale)/2;apply();
     }
@@ -350,13 +348,9 @@
     }
     button('−','Zoom out',()=>zoom(1/1.25));
     button('+','Zoom in',()=>zoom(1.25));
-    button('Fit','Fit diagram to viewport temporarily',()=>fit('original'));
+    button('Fit','Fit diagram to viewport',fit);
     button('100%','Show actual diagram size',()=>{autoFit=false;state.scale=1;state.x=20;state.y=20;apply();});
     const zoomLabel=html('span','drawio-zoom','100%');zoomGroup.append(zoomLabel);
-    const graphSize=global.LocalWikiViewerTypography?.mountGraphSize(root,'drawio',options.fontIdentity,choice=>{
-      if(!disposed)fit(choice);
-    });
-    if(graphSize){zoomGroup.append(graphSize.element);sizeMode=graphSize.value;}
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'drawio','default',options.fontIdentity);
     if(fontControl)fontGroup.append(fontControl.element);
     // draw.io supports raw URI-encoded XML (or compressed XML) in #R.
@@ -455,9 +449,9 @@
       if(offsets[e.key]) {e.preventDefault();autoFit=false;state.x+=offsets[e.key][0];state.y+=offsets[e.key][1];apply();}
       else if(e.key==='+'||e.key==='='){e.preventDefault();zoom(1.25);}
       else if(e.key==='-'){e.preventDefault();zoom(1/1.25);}
-      else if(e.key==='f'||e.key==='0'){e.preventDefault();fit('original');}
+      else if(e.key==='f'||e.key==='0'){e.preventDefault();fit();}
     });
-    root.dispose=()=>{disposed=true;sequence++;external.remove();viewportObserver?.disconnect();fontControl?.dispose();graphSize?.dispose();};
+    root.dispose=()=>{disposed=true;sequence++;external.remove();viewportObserver?.disconnect();fontControl?.dispose();};
     void selectPage(0);
     return root;
   }

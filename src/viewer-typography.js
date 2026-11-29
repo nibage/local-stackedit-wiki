@@ -93,47 +93,5 @@
     all.addEventListener('change',()=>{const value=family.value;choose(select.value,all.checked);family.value=value;chooseFamily();});
     return {element:control,select,dispose:()=>group.delete(apply)};
   }
-  // Graph size has no shared/default-per-format setting. The same file
-  // may be open in multiple viewers; only those viewers receive updates.
-  const graphChoices=['original','50','75','90','110','125','150','175','200','fit'];
-  const graphValues=new Map(),graphListeners=new Map();
-  function mountGraphSize(root,kind,identity,onChange){
-    const id=typeof identity==='string'&&identity?JSON.stringify([kind,identity]):null;
-    const key=id===null?null:global.LocalWikiScope.storageKey('viewer-graph-size-'+id);
-    if(id!==null&&!graphValues.has(id)){
-      const saved=read(key);
-      graphValues.set(id,graphChoices.includes(saved)?saved:'original');
-    }
-    let value=id===null?'original':graphValues.get(id);
-    const select=root.ownerDocument.createElement('select');
-    select.className='viewer-graph-size';
-    select.setAttribute('aria-label',kind+' graph size');
-    select.title='Graph size for this attachment only. Percentages are relative to the original viewport fit; zoom buttons adjust the camera temporarily.';
-    for(const choice of graphChoices){
-      const option=root.ownerDocument.createElement('option');
-      option.value=choice;
-      option.textContent=choice==='original'?'Original':choice==='fit'?'Fit width':choice+'%';
-      select.append(option);
-    }
-    select.value=value;
-    function apply(next){value=next;select.value=next;onChange(next);}
-    const group=id===null?new Set():graphListeners.get(id)||new Set();
-    if(id!==null)graphListeners.set(id,group);
-    group.add(apply);
-    select.addEventListener('change',()=>{
-      const next=select.value;
-      if(!graphChoices.includes(next))return;
-      if(id!==null){graphValues.set(id,next);write(key,next);}
-      for(const listener of group)listener(next);
-    });
-    return {element:select,get value(){return value;},dispose(){
-      group.delete(apply);if(id!==null&&!group.size)graphListeners.delete(id);
-    }};
-  }
-  function graphFitScale(choice,vw,vh,w,h,min,max){
-    const natural=Math.max(min,Math.min(2,Math.min((vw-28)/w,(vh-28)/h)));
-    const scale=choice==='fit'?(vw-28)/w:choice==='original'?natural:natural*Number(choice)/100;
-    return Math.max(min,Math.min(max,Number.isFinite(scale)?scale:natural));
-  }
-  global.LocalWikiViewerTypography={mount,mountGraphSize,graphFitScale};
+  global.LocalWikiViewerTypography={mount};
 })(window);

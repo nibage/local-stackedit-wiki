@@ -294,12 +294,10 @@
       const worldX=(cx-state.x)/state.scale,worldY=(cy-state.y)/state.scale;
       state.scale=next;state.x=cx-worldX*next;state.y=cy-worldY*next;apply();
     }
-    let sizeMode='original';
-    function fit(choice=sizeMode) {
-      sizeMode=choice;autoFit=true;
+    function fit() {
+      autoFit=true;
       const vw=viewport.clientWidth||800,vh=viewport.clientHeight||440;
-      state.scale=global.LocalWikiViewerTypography?.graphFitScale(choice,vw,vh,displayWidth,displayHeight,.05,4)??
-        Math.max(.05,Math.min(2,Math.min((vw-28)/displayWidth,(vh-28)/displayHeight)));
+      state.scale=Math.max(.05,Math.min(2,Math.min((vw-28)/displayWidth,(vh-28)/displayHeight)));
       state.x=(vw-displayWidth*state.scale)/2;state.y=(vh-displayHeight*state.scale)/2;apply();
     }
     // Typography is a presentation preference. Keep saved node geometry and
@@ -323,16 +321,12 @@
     }
     button('−','Zoom out',()=>zoom(1/1.25));
     button('+','Zoom in',()=>zoom(1.25));
-    button('Fit','Fit graph to the viewport temporarily',()=>fit('original'));
+    button('Fit','Fit graph to the viewport',fit);
     button('100%','View graph at actual size',()=>{
       autoFit=false;
       state.scale=1;state.x=18;state.y=18;apply();
     });
     const percent=create('span','canvas-zoom-status','100%');zoomGroup.append(percent);
-    const graphSize=global.LocalWikiViewerTypography?.mountGraphSize(root,'canvas',options.fontIdentity,choice=>{
-      if(!disposed)fit(choice);
-    });
-    if(graphSize){zoomGroup.append(graphSize.element);sizeMode=graphSize.value;}
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'canvas','default',options.fontIdentity);
     if(fontControl)fontGroup.append(fontControl.element);
     if(!options.editable){
@@ -378,19 +372,18 @@
       if (keys[e.key]) {e.preventDefault();autoFit=false;state.x+=keys[e.key][0];state.y+=keys[e.key][1];apply();}
       else if (e.key==='+' || e.key==='=') {e.preventDefault();zoom(1.25);}
       else if (e.key==='-') {e.preventDefault();zoom(1/1.25);}
-      else if (e.key==='0' || e.key.toLowerCase()==='f') {e.preventDefault();fit('original');}
+      else if (e.key==='0' || e.key.toLowerCase()==='f') {e.preventDefault();fit();}
     });
-    root.getCamera=()=>({...state,offsetX:dx,offsetY:dy,sizeMode});
+    root.getCamera=()=>({...state,offsetX:dx,offsetY:dy});
     if (options.camera && Number.isFinite(options.camera.scale) && options.camera.scale>0) {
       // Preserve visual pan/zoom and the original graph anchor even when the
       // normalized bounding box changes after moving/resizing a card.
-      sizeMode=options.camera.sizeMode||sizeMode;
       state.scale=options.camera.scale;
       state.x=options.camera.x+state.scale*(options.camera.offsetX-dx);
       state.y=options.camera.y+state.scale*(options.camera.offsetY-dy);
       apply();
     }
-    root.dispose=()=>{disposed=true;cancelAnimationFrame(readingFrame);readingObserver?.disconnect();globalObserver?.disconnect();viewportObserver?.disconnect();fontControl?.dispose();graphSize?.dispose();urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;};
+    root.dispose=()=>{disposed=true;cancelAnimationFrame(readingFrame);readingObserver?.disconnect();globalObserver?.disconnect();viewportObserver?.disconnect();fontControl?.dispose();urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;};
     if(!options.editable)queueReadingLayout();
     else if (!options.camera) requestAnimationFrame(()=>{if (!disposed && root.isConnected) fit();});
     return root;
