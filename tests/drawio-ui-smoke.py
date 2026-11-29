@@ -76,6 +76,16 @@ with sync_playwright() as pw:
     assert page.locator('.drawio-tabs button').count()==2
     assert page.locator('.drawio-tab').first.get_attribute('aria-pressed')=='true'
     assert 'Start' in page.locator('.drawio-graph').text_content()
+    font=page.locator('#attachment-dialog .viewer-font-size')
+    label=page.locator('.drawio-label').first
+    native_size=label.evaluate('(el)=>getComputedStyle(el).fontSize')
+    font.select_option('24')
+    assert label.evaluate('(el)=>getComputedStyle(el).fontSize')=='24px'
+    font.select_option('default')
+    assert label.evaluate('(el)=>getComputedStyle(el).fontSize')==native_size
+    page.evaluate("window.open=(...args)=>{window.externalEdit=args;return null;}")
+    page.locator('.drawio-external-edit').click()
+    assert page.evaluate('window.externalEdit')==['https://app.diagrams.net/','_blank','noopener,noreferrer']
     assert page.locator('.drawio-graph .drawio-edges path').count()==2
     assert page.locator('.drawio-graph polygon').count()==1
     assert not page.locator('.drawio-graph script, .drawio-graph foreignObject, .drawio-graph img').count()

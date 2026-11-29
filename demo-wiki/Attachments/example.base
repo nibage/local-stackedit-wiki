@@ -19,3 +19,16 @@ views:
       - file.name
       - note.status
       - note.category
+
+  - type: table
+    name: Example properties
+    filters:
+      and:
+        - file.name == "Bases-YAML-Example"
+    order:
+      - file.name
+      - note.status
+      - note.category
+      - note.priority
+      - note.reviewed
+      - note.tags

@@ -251,8 +251,10 @@
       }
       edges.append(path);
       if(e.value) {
+        const edgeSize=number(e.style.fontSize,12,8,72);
         const txt=node('text',{x:(a.x+b.x)/2,y:(a.y+b.y)/2-8,
-          'text-anchor':'middle',class:'drawio-edge-label'},e.value);
+          'text-anchor':'middle',class:'drawio-edge-label','font-size':edgeSize},e.value);
+        txt.style.fontSize='var(--viewer-content-size,'+edgeSize+'px)';
         edges.append(txt);
       }
     });
@@ -285,11 +287,12 @@
       const g=node('g',{class:'drawio-shape'});g.append(graphic);
       if(e.value){
         const lines=e.value.split('\n').slice(0,12);
-        const fontSize=number(style.fontSize,13,8,32);
-        const text=node('text',{x:x+w/2,y:y+h/2-((lines.length-1)*fontSize*1.18)/2,
+        const fontSize=number(style.fontSize,13,8,72);
+        const text=node('text',{x:x+w/2,y:y+h/2,
           fill:color(style.fontColor,'#1f2937'), 'font-size':fontSize,
           'text-anchor':'middle','dominant-baseline':'middle',class:'drawio-label'});
-        lines.forEach((line,j)=>text.append(node('tspan',{x:x+w/2,dy:j?fontSize*1.18:0},
+        text.style.fontSize='var(--viewer-content-size,'+fontSize+'px)';
+        lines.forEach((line,j)=>text.append(node('tspan',{x:x+w/2,dy:j?'1.18em':(-((lines.length-1)*1.18)/2)+'em'},
           line.slice(0,120))));
         g.append(text);
       }
@@ -339,6 +342,11 @@
     button('Fit','Fit diagram to viewport',fit);
     button('100%','Show actual diagram size',()=>{state.scale=1;state.x=20;state.y=20;apply();});
     const zoomLabel=html('span','drawio-zoom','100%');controls.append(zoomLabel);
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'drawio','default');
+    if(fontControl)controls.append(fontControl.select);
+    button('Edit with external app ↗','Open diagrams.net in a new tab; open your local file there manually',()=>{
+      global.open('https://app.diagrams.net/','_blank','noopener,noreferrer');
+    }).classList.add('drawio-external-edit');
     controls.append(html('span','drawio-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
     async function selectPage(index) {
       const seq=++sequence;
@@ -396,7 +404,7 @@
       else if(e.key==='-'){e.preventDefault();zoom(1/1.25);}
       else if(e.key==='f'||e.key==='0'){e.preventDefault();fit();}
     });
-    root.dispose=()=>{disposed=true;sequence++;};
+    root.dispose=()=>{disposed=true;sequence++;fontControl?.dispose();};
     void selectPage(0);
     return root;
   }

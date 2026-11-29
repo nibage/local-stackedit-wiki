@@ -135,9 +135,13 @@
   const mediaDark = window.matchMedia('(prefers-color-scheme: dark)');
   const initialTheme = safeStored('local-wiki-theme', 'system');
   themeSelect.value = ['light', 'dark', 'system', 'stackedit'].includes(initialTheme) ? initialTheme : 'system';
+  function updateGlobalViewerSize(){
+    document.documentElement.style.setProperty('--wiki-global-preview-size',getComputedStyle(ui.preview).fontSize);
+  }
   function applyTheme() {
     document.documentElement.dataset.theme = themeSelect.value === 'system'
       ? (mediaDark.matches ? 'dark' : 'light') : themeSelect.value;
+    updateGlobalViewerSize();
   }
   themeSelect.addEventListener('change', () => { safeStore('local-wiki-theme', themeSelect.value); applyTheme(); });
   if (mediaDark.addEventListener) mediaDark.addEventListener('change', applyTheme);
@@ -217,6 +221,7 @@
     if(sizeSelect.value==='default')
       document.documentElement.style.removeProperty('--wiki-user-text-size');
     else document.documentElement.style.setProperty('--wiki-user-text-size',sizeSelect.value+'px');
+    updateGlobalViewerSize();
     editor.cm.setOption('lineNumbers',linesToggle.checked);
     editor.cm.setOption('lineWrapping',wrapToggle.checked);
     requestAnimationFrame(()=>{
@@ -241,6 +246,7 @@
     applyDisplaySettings();
   });
   applyDisplaySettings();
+  window.addEventListener('resize',updateGlobalViewerSize);
   const resizer = $('sidebar-resizer');
   let preferredSidebarWidth = SIDEBAR_DEFAULT;
   function maxSidebarWidth() {

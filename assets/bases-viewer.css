@@ -214,3 +214,14 @@
 .markdown-preview .wiki-bases-viewer .bases-table :is(th,td){padding:5px 8px;line-height:1.35;}
 .markdown-preview .wiki-bases-viewer .bases-table th{padding-right:22px;}
 .markdown-preview .wiki-bases-viewer :is(.bases-tab,.bases-reset,.bases-filter-panel button,.bases-filter-panel select,.bases-filter-panel input:not([type="checkbox"])){padding:3px 6px;line-height:1.3;}
+
+/* Stretch the actual scrolling area, not the table's intrinsic column sum. */
+.wiki-bases-viewer .bases-table-scroll{
+  box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+  margin-inline:0;align-self:stretch;
+}
+.wiki-bases-viewer .bases-table{min-width:100%;font-size:var(--viewer-content-size,12px);}
+.wiki-bases-viewer .bases-table :is(th,td,.bases-heading-label,.bases-open-note){
+  font-size:var(--viewer-content-size,12px)!important;
+}
+.wiki-bases-viewer .bases-table .bases-column-grip{font-size:12px!important;}

@@ -64,3 +64,13 @@
   margin-left:auto !important;
   margin-right:auto !important;
 }
+
+/* Shared compact font picker; selecting a reading size must not resize
+   the controls or source editor UI. */
+.viewer-font-size{
+  flex:0 0 auto;min-width:0;max-width:110px;
+  font:12px/1.3 system-ui,sans-serif!important;color:var(--text);
+  background:var(--panel);border:1px solid var(--line);border-radius:6px;
+  padding:4px 6px;box-sizing:border-box;
+}
+.markdown-preview .wiki-bases-viewer .bases-table-scroll{width:100%;margin-inline:0;}

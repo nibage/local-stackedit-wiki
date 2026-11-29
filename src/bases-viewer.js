@@ -252,6 +252,8 @@
     let disposed=false,active=0;
     const resetButton=text('button','bases-reset','Reset filters and sort');
     resetButton.type='button';
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'bases','global');
+    if(fontControl)toolbar.append(fontControl.select);
     toolbar.append(resetButton);
     resetButton.addEventListener('click',()=>{
       const state=viewStates[active];
@@ -467,7 +469,7 @@
     renderRules();
     renderView(0);
     if(expanded)root.mountStatus=host=>{if(!disposed&&host)host.prepend(status);};
-    root.dispose=()=>{disposed=true;if(expanded)status.remove();};
+    root.dispose=()=>{disposed=true;fontControl?.dispose();if(expanded)status.remove();};
     return root;
   }
   global.LocalWikiBases={parseYaml,readFrontmatter,fileData,filterFunction,applyTemporary,property,render};

@@ -162,14 +162,21 @@ with sync_playwright() as pw:
     # Keep attachment controls at their original compact font sizes even
     # when the document text grows.
     page.locator('#workspace-text-size').select_option('default')
-    selectors=('.bases-tab','.bases-add-filter','.bases-filter-note','.bases-filter-key','.bases-table td','.bases-open-note','.bases-status')
+    selectors=('.bases-tab','.bases-add-filter','.bases-filter-note','.bases-filter-key','.bases-status','.viewer-font-size')
     original_sizes={s:inline_view.locator(s).first.evaluate('(el)=>getComputedStyle(el).fontSize') for s in selectors}
     page.locator('#workspace-text-size').select_option('20')
     assert page.locator('#preview').evaluate('(el)=>getComputedStyle(el).fontSize')=='20px'
     for selector in selectors:
         assert inline_view.locator(selector).first.evaluate('(el)=>getComputedStyle(el).fontSize')==original_sizes[selector],selector
+    assert inline_view.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='20px'
+    assert inline_view.locator('.bases-open-note').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='20px'
+    inline_view.locator('.viewer-font-size').select_option('16')
+    assert inline_view.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='16px'
+    inline_view.locator('.viewer-font-size').select_option('global')
+    assert inline_view.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='20px'
     page.locator('#workspace-text-size').select_option('default')
     inline_scroll=page.locator('#preview .bases-table-scroll')
+    assert abs(inline_scroll.bounding_box()['width']-inline_view.bounding_box()['width'])<=1
     inline_scroll.evaluate("(el)=>{el.style.maxHeight='60px';el.scrollTop=45;}")
     assert inline.evaluate("(el)=>getComputedStyle(el).backgroundColor")=='rgb(238, 243, 248)'
     assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='2px'

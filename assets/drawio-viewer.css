@@ -39,3 +39,5 @@
   pointer-events:none;
 }
 .wiki-drawio-viewer .drawio-warning[hidden] {display:none;}
+
+.drawio-controls .drawio-external-edit{white-space:nowrap;}

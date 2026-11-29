@@ -180,6 +180,25 @@ with sync_playwright() as pw:
     assert board['width']<=graph['width']+2 and board['height']<=graph['height']+2,(board,graph)
     html_page.close()
 
+    # Larger global text grows the standalone reading column and diagram
+    # geometry together, while still fitting a narrow browser viewport.
+    page.locator('#workspace-text-size').select_option('default')
+    normal=page.evaluate(f"""() => {exporter}{{title:'Graphs.md',theme:'current'}})""")
+    page.locator('#workspace-text-size').select_option('26')
+    larger=page.evaluate(f"""() => {exporter}{{title:'Graphs.md',theme:'current'}})""")
+    wide=browser.new_page(viewport={'width':2400,'height':1000})
+    wide.route('**/*',lambda route:route.abort())
+    wide.set_content(normal,wait_until='load')
+    original_width=wide.locator('main').bounding_box()['width']
+    original_graph=wide.locator('.wiki-export-static-graph').bounding_box()['width']
+    wide.set_content(larger,wait_until='load')
+    assert wide.locator('main').bounding_box()['width']>original_width
+    assert wide.locator('.wiki-export-static-graph').bounding_box()['width']>original_graph
+    wide.set_viewport_size({'width':650,'height':900})
+    assert wide.evaluate('document.documentElement.scrollWidth<=window.innerWidth+2')
+    wide.close()
+    page.locator('#workspace-text-size').select_option('default')
+
     printed=browser.new_page(viewport={'width':1440,'height':960})
     printed.route('**/*',lambda route:route.abort())
     printed.set_content(light,wait_until='load')

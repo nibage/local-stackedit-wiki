@@ -301,6 +301,8 @@
       state.scale=1;state.x=18;state.y=18;apply();
     });
     const percent=create('span','canvas-zoom-status','100%');bar.append(percent);
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'canvas','default');
+    if(fontControl)bar.append(fontControl.select);
     bar.append(create('span','canvas-hint','Drag empty space to pan · Ctrl+wheel to zoom · read-only'));
     let drag=null;
     viewport.addEventListener('pointerdown',e=>{
@@ -341,7 +343,7 @@
       state.y=options.camera.y+state.scale*(options.camera.offsetY-dy);
       apply();
     }
-    root.dispose=()=>{disposed=true;urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;};
+    root.dispose=()=>{disposed=true;fontControl?.dispose();urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;};
     if (!options.camera) requestAnimationFrame(()=>{if (!disposed && root.isConnected) fit();});
     return root;
   }

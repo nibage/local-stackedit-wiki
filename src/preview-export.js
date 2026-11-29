@@ -77,6 +77,14 @@
       display:block!important;max-width:100%!important;height:auto!important;margin:0 auto!important;
     }
     .wiki-export-preview .wiki-drawio-viewer > svg {margin:0 auto!important;}
+    .wiki-export-preview :is(.visualization > svg,.wiki-drawio-viewer > svg) {
+      --export-screen-media-width:min(100%,calc(var(--export-natural-media-width,100%) * var(--export-media-scale,1)));
+      --export-screen-media-height:auto;
+    }
+    .wiki-export-preview :is(.wiki-export-image-frame > img,.wiki-attachment-embed > img,.wiki-attachment-embed > video,.wiki-attachment-embed > audio){
+      width:min(100%,calc(var(--export-natural-media-width,100%) * var(--export-media-scale,1)))!important;
+    }
+    .wiki-export-preview .wiki-attachment-embed > video{height:auto!important;}
     .wiki-export-preview .wiki-bases-viewer,.wiki-export-preview .bases-table-scroll {
       display:block!important;box-sizing:border-box!important;width:100%!important;
       max-width:100%!important;min-width:0!important;height:auto!important;
@@ -106,10 +114,10 @@
     @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
       .wiki-export-preview .wiki-canvas-viewer {container-type:inline-size;}
       .wiki-export-preview .wiki-export-static-graph {
-        --export-graph-screen-width:min(100%,var(--export-graph-width));
+        --export-graph-screen-width:min(100%,calc(var(--export-graph-width) * var(--export-media-scale,1)));
         --export-graph-screen-height:auto;--export-graph-overflow:hidden;
         aspect-ratio:var(--export-graph-ratio);
-        --export-responsive-scale:min(var(--export-graph-scale),tan(atan2(100cqw,var(--export-board-width))));
+        --export-responsive-scale:min(calc(var(--export-graph-scale) * var(--export-media-scale,1)),tan(atan2(100cqw,var(--export-board-width))));
       }
     }
     @media(max-width:550px){.wiki-export-preview{padding-inline:12px!important;}}
@@ -323,8 +331,10 @@
       for(const key of ['centered','wikiTextSize','lineNumbers'])
         if(document.documentElement.dataset[key]!==undefined)
           doc.documentElement.dataset[key]=document.documentElement.dataset[key];
-      const size=document.documentElement.style.getPropertyValue('--wiki-user-text-size');
-      if(size)doc.documentElement.style.setProperty('--wiki-user-text-size',size);
+      for(const key of ['--wiki-user-text-size','--wiki-global-preview-size']){
+        const size=document.documentElement.style.getPropertyValue(key);
+        if(size)doc.documentElement.style.setProperty(key,size);
+      }
       const pending=[];
       for(const original of document.querySelectorAll('link[rel="stylesheet"],style')) {
         if (original.localName==='link') {
@@ -559,8 +569,9 @@
       svg.setAttribute('width',String(Math.ceil(w*scale)));
       svg.setAttribute('height',String(Math.ceil(h*scale)));
       svg.style.setProperty('display','block','important');
-      svg.style.setProperty('width',Math.ceil(w*scale)+'px','important');
-      svg.style.setProperty('height',Math.ceil(h*scale)+'px','important');
+      svg.style.setProperty('--export-natural-media-width',Math.ceil(w*scale)+'px');
+      svg.style.setProperty('width','var(--export-screen-media-width,'+Math.ceil(w*scale)+'px)','important');
+      svg.style.setProperty('height','var(--export-screen-media-height,'+Math.ceil(h*scale)+'px)','important');
       svg.style.setProperty('max-width','100%','important');
       svg.style.setProperty('overflow','visible','important');
       svg.style.setProperty('margin','0 auto 12px','important');
@@ -611,6 +622,10 @@
       // Do not clone an untrusted stylesheet into a standalone HTML document.
       if (copy.localName!=='style') copyStyle(original,copy);
       await inlineMedia(original,copy,budget,cache);
+      if(original.matches('img,audio,video')&&!original.closest('.wiki-canvas-viewer,.wiki-export-pdf-pages')){
+        const natural=parseFloat(original.ownerDocument.defaultView.getComputedStyle(original).width);
+        if(Number.isFinite(natural)&&natural>0)copy.style.setProperty('--export-natural-media-width',natural+'px');
+      }
     }
     // Preserve pixels for genuine HTML canvas-based diagrams; HTML cloneNode
     // alone never copies a <canvas> bitmap. No external image requests.
@@ -748,11 +763,22 @@
     const background=renderedStyle.backgroundColor || '#fff';
     const width=Math.max(760,Math.round(source.clientWidth || source.getBoundingClientRect().width || 900));
     const innerWidth=Math.max(1,width-(parseFloat(renderedStyle.paddingLeft)||0)-(parseFloat(renderedStyle.paddingRight)||0));
+    // Scale the reading column relative to the selected theme's normal size.
+    // Measure default in the offscreen snapshot; never change live settings.
+    const selectedSize=parseFloat(renderedStyle.fontSize)||14;
+    const sourceRoot=source.ownerDocument.documentElement;
+    const previousSize=sourceRoot.dataset.wikiTextSize;
+    sourceRoot.dataset.wikiTextSize='default';
+    const defaultSize=parseFloat(source.ownerDocument.defaultView.getComputedStyle(source).fontSize)||14;
+    if(previousSize===undefined)delete sourceRoot.dataset.wikiTextSize;
+    else sourceRoot.dataset.wikiTextSize=previousSize;
+    const expansion=Math.max(1,selectedSize/defaultSize);
     const centered=source.ownerDocument.documentElement.dataset.centered!=='false';
     const rootStyle=source.ownerDocument.defaultView.getComputedStyle(source.ownerDocument.documentElement);
     for(const key of ['width','min-width','max-width','margin-left','margin-right','padding-left','padding-right'])
       cloned.style.removeProperty(key);
-    cloned.style.setProperty('--export-column-width',Math.round(innerWidth+48)+'px');
+    cloned.style.setProperty('--export-column-width',Math.round(innerWidth*expansion+48)+'px');
+    cloned.style.setProperty('--export-media-scale',String(expansion));
     cloned.style.setProperty('--export-frame-line',rootStyle.getPropertyValue('--line').trim()||'#d9dde2');
     cloned.style.setProperty('--export-frame-bg',rootStyle.getPropertyValue('--panel-alt').trim()||background);
     cloned.style.setProperty('--export-frame-label',rootStyle.getPropertyValue('--muted').trim()||color);

@@ -723,3 +723,15 @@
     display:none;
   }
 }
+
+/* Card typography is independent of the zoom and editor toolbars. */
+.wiki-canvas-viewer .canvas-node-content,
+.wiki-canvas-viewer .canvas-note-excerpt{font-size:var(--viewer-content-size,12px)!important;}
+.wiki-canvas-viewer .canvas-node-group-title{font-size:var(--viewer-content-size,14px)!important;}
+.wiki-canvas-viewer .canvas-node-kind{font-size:var(--viewer-content-size,10px)!important;}
+.wiki-canvas-viewer .canvas-edge-label{font-size:var(--viewer-content-size,13px);}
+.wiki-canvas-viewer .canvas-node-content :is(h1,h2,h3),
+.wiki-canvas-viewer .canvas-note-excerpt :is(h1,h2,h3){font-size:1.12em!important;}
+.wiki-canvas-viewer .canvas-note-excerpt :is(pre,code),
+.wiki-canvas-viewer .canvas-node-content :is(pre,code){font-size:.92em!important;}
+.canvas-editor .canvas-editor-zoom .viewer-font-size{font-size:11px;padding:3px 4px;max-width:90px;min-width:0;}

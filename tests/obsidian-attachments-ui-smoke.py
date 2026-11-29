@@ -78,6 +78,14 @@ with sync_playwright() as pw:
     assert page.locator('#preview .wiki-structured-embed .structured-embed-open').count()==2
     assert page.locator('#preview .canvas-node[data-kind="text"] .canvas-inert-link').count()==2
     assert not page.locator('#preview .canvas-node[data-kind="text"] a, #preview .canvas-node[data-kind="text"] img').count()
+    canvas_font=page.locator('#preview .wiki-canvas-viewer .viewer-font-size')
+    canvas_font.select_option('22')
+    assert page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='22px'
+    page.locator('#workspace-text-size').select_option('20')
+    canvas_font.select_option('global')
+    assert page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='20px'
+    canvas_font.select_option('22')
+    page.locator('#workspace-text-size').select_option('default')
     # Temporary attachment headings restore the current note on every exit.
     def shown_item(path):
         assert page.locator('#selected-item').is_visible()
@@ -107,6 +115,8 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#attachment-dialog').open")
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .canvas-node')!==null")
     shown_item('board.canvas')
+    assert page.locator('#attachment-dialog .viewer-font-size').input_value()=='22'
+    assert page.locator('#attachment-dialog .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='22px'
     page.mouse.click(2,2)
     restored_note()
     page.locator('.tree-row[aria-label="board.canvas"]').click()
