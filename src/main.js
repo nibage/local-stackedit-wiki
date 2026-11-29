@@ -10,7 +10,7 @@
     mode: $('mode'), rootName: $('root-name'), count: $('count'), grid: $('editor-grid')
   };
   const editor = window.LocalWikiEditor.make(ui.editor);
-  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:beginCenteredNavigation,afterNavigate:syncCenteredMatch,viewportFraction:0.75,
+  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:beginCenteredNavigation,afterNavigate:syncCenteredMatch,viewportFraction:0.25,
     canReplace:()=>Boolean(activePath)&&bridge.getMode()==='readwrite'&&!operations.isBusy()&&!editor.cm.getOption('readOnly'),
     showSource:()=>{if(selectedMode==='preview')setView('edit');}});
   const wikiIndex = window.LocalWikiIndex.createIndex(bridge);
@@ -806,7 +806,7 @@
     return null;
   }
   // Center deliberate navigation independently of continuous scroll sync.
-  const NAVIGATION_VIEWPORT_FRACTION=0.75;
+  const NAVIGATION_VIEWPORT_FRACTION=0.25;
   let centeredNavigationFrame=0;
   function beginCenteredNavigation(){
     stopPreviewPositionTracking();themeScrollRestore=null;

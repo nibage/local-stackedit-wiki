@@ -115,7 +115,7 @@
     }
     return out;
   }
-  function make({cm,preview,beforeNavigate,afterNavigate,canReplace,showSource,viewportFraction=0.75}){
+  function make({cm,preview,beforeNavigate,afterNavigate,canReplace,showSource,viewportFraction=0.25}){
     const panes={editor:cm.getWrapperElement().closest('.edit-pane'),preview:preview.closest('.preview-pane')};
     let active=null,lastPane='editor',matches=[],current=-1,marks=[],timer=null,observer=null;
     const queries={editor:'',preview:''},regexModes={editor:false,preview:false};
