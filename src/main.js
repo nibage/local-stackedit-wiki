@@ -228,9 +228,13 @@
   $('render-now').addEventListener('click',()=>{
     if(activePath)renderPreview(false,true);
   });
-  centerToggle.checked=safeStored('local-wiki-centered','on')!=='off';
-  linesToggle.checked=safeStored('local-wiki-line-numbers','on')!=='off';
-  wrapToggle.checked=safeStored('local-wiki-line-wrapping','on')!=='off';
+  // Persist the user's choices, never the temporary values required by a
+  // layout. Center is shared by Editor/Preview and wrapping by Editor/Split.
+  const displayPreferences={
+    center:safeStored('local-wiki-centered','on')!=='off',
+    lines:safeStored('local-wiki-line-numbers','on')!=='off',
+    wrap:safeStored('local-wiki-line-wrapping','on')!=='off'
+  };
   const initialSize=safeStored('local-wiki-text-size','default');
   sizeSelect.value=['default','12','14','16','18','20','22','24','26'].includes(initialSize)
     ?initialSize:'default';
@@ -240,11 +244,14 @@
     centerToggle.disabled=selectedMode==='split';
     linesToggle.disabled=selectedMode==='preview';
     wrapToggle.disabled=selectedMode==='preview';
+    centerToggle.checked=centerToggle.disabled?false:displayPreferences.center;
+    linesToggle.checked=displayPreferences.lines;
+    wrapToggle.checked=wrapToggle.disabled?true:displayPreferences.wrap;
     wrapToggle.parentElement.title=wrapToggle.disabled
-      ?'Line wrapping is available in Editor and Side by side modes.'
+      ?'Line wrapping is on in Preview. Your source wrapping preference will be restored in Editor or Side by side.'
       :'Wrap long source lines without inserting Markdown line breaks';
     centerToggle.parentElement.title=centerToggle.disabled
-      ?'Center is available in Editor and Preview modes.':'Center or left-align the document';
+      ?'Center is off in Side by side. Your centering preference will be restored in Editor or Preview.':'Center or left-align the document';
     linesToggle.parentElement.title=linesToggle.disabled
       ?'Line numbers are available in Editor and Side by side modes.':'Show or hide source line numbers';
   }
@@ -272,6 +279,7 @@
   }
   themeSelect.addEventListener('change',()=>requestAnimationFrame(()=>editor.refresh()));
   function applyDisplaySettings() {
+    updateDisplayControlAvailability();
     document.documentElement.dataset.centered=String(centerToggle.checked);
     document.documentElement.dataset.lineNumbers=String(linesToggle.checked);
     document.documentElement.dataset.lineWrapping=String(wrapToggle.checked);
@@ -282,23 +290,34 @@
       document.documentElement.style.removeProperty('--wiki-user-text-size');
     else document.documentElement.style.setProperty('--wiki-user-text-size',sizeSelect.value+'px');
     updateGlobalViewerSize();
-    editor.cm.setOption('lineNumbers',linesToggle.checked);
-    editor.cm.setOption('lineWrapping',wrapToggle.checked);
+    if(editor.cm.getOption('lineNumbers')!==linesToggle.checked)
+      editor.cm.setOption('lineNumbers',linesToggle.checked);
+    if(editor.cm.getOption('lineWrapping')!==wrapToggle.checked)
+      editor.cm.setOption('lineWrapping',wrapToggle.checked);
     requestAnimationFrame(()=>{
       editor.refresh();
       alignLineNumberGutter();
     });
   }
   centerToggle.addEventListener('change',()=>{
-    safeStore('local-wiki-centered',centerToggle.checked?'on':'off');
+    if(!centerToggle.disabled){
+      displayPreferences.center=centerToggle.checked;
+      safeStore('local-wiki-centered',displayPreferences.center?'on':'off');
+    }
     applyDisplaySettings();
   });
   linesToggle.addEventListener('change',()=>{
-    safeStore('local-wiki-line-numbers',linesToggle.checked?'on':'off');
+    if(!linesToggle.disabled){
+      displayPreferences.lines=linesToggle.checked;
+      safeStore('local-wiki-line-numbers',displayPreferences.lines?'on':'off');
+    }
     applyDisplaySettings();
   });
   wrapToggle.addEventListener('change',()=>{
-    safeStore('local-wiki-line-wrapping',wrapToggle.checked?'on':'off');
+    if(!wrapToggle.disabled){
+      displayPreferences.wrap=wrapToggle.checked;
+      safeStore('local-wiki-line-wrapping',displayPreferences.wrap?'on':'off');
+    }
     applyDisplaySettings();
   });
   sizeSelect.addEventListener('change',()=>{
@@ -2183,9 +2202,8 @@
     }
     closePreviewExportMenu();
     updateScrollSyncButton();
-    updateDisplayControlAvailability();
+    applyDisplaySettings();
     redrawDirty();
-    if (mode !== 'preview') requestAnimationFrame(() => editor.refresh());
   }
   function setSideTab(tab) {
     for (const b of document.querySelectorAll('[data-side]')) b.classList.toggle('active', b.dataset.side === tab);
