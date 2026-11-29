@@ -89,3 +89,19 @@
   margin:0;padding:0;accent-color:var(--accent);cursor:pointer;
 }
 .canvas-editor .canvas-editor-zoom .viewer-font-controls{font-size:11px!important;gap:3px;}
+
+/* Dialog labels normally have a bottom margin and block layout. This is
+   an inline checkbox belonging to a select, not an inspector field. */
+.viewer-font-controls .viewer-font-scope,
+.wiki-dialog .viewer-font-controls .viewer-font-scope {
+  display:inline-flex!important;align-items:center!important;align-self:center;
+  gap:4px;margin:0!important;padding:0!important;
+  font:inherit!important;line-height:1!important;white-space:nowrap;
+}
+.viewer-font-controls .viewer-font-scope input.viewer-font-all {
+  display:block;flex:0 0 14px;align-self:center;
+  box-sizing:border-box;width:14px;height:14px;min-width:14px;max-width:14px;
+  min-height:14px;max-height:14px;margin:0!important;padding:0!important;
+  vertical-align:middle;
+}
+.viewer-font-controls .viewer-font-scope > span {display:block;line-height:1;}

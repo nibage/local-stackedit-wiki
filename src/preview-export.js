@@ -78,7 +78,7 @@
     }
     .wiki-export-preview .wiki-drawio-viewer > svg {margin:0 auto!important;}
     .wiki-export-preview :is(.visualization > svg,.wiki-drawio-viewer > svg) {
-      --export-screen-media-width:min(100%,calc(var(--export-natural-media-width,100%) * var(--export-diagram-growth,var(--export-media-scale,1))));
+      --export-screen-media-width:min(100%,calc(var(--export-natural-media-width,100%) * var(--export-diagram-growth,var(--export-media-scale,1)) * var(--export-diagram-adjustment,1)));
       --export-screen-media-height:auto;
     }
     .wiki-export-preview :is(.wiki-export-image-frame > img,.wiki-attachment-embed > img,.wiki-attachment-embed > video,.wiki-attachment-embed > audio){
@@ -115,10 +115,19 @@
     @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
       .wiki-export-preview .wiki-canvas-viewer {container-type:inline-size;}
       .wiki-export-preview .wiki-export-static-graph {
-        --export-graph-screen-width:min(100%,calc(var(--export-graph-width) * var(--export-diagram-growth,var(--export-media-scale,1))));
+        --export-graph-screen-width:min(100%,calc(var(--export-graph-width) * var(--export-diagram-growth,var(--export-media-scale,1)) * var(--export-diagram-adjustment,1)));
         --export-graph-screen-height:auto;--export-graph-overflow:hidden;
         aspect-ratio:var(--export-graph-ratio);
-        --export-responsive-scale:min(calc(var(--export-graph-scale) * var(--export-diagram-growth,var(--export-media-scale,1))),tan(atan2(100cqw,var(--export-board-width))));
+        --export-responsive-scale:min(calc(var(--export-graph-scale) * var(--export-diagram-growth,var(--export-media-scale,1)) * var(--export-diagram-adjustment,1)),tan(atan2(100cqw,var(--export-board-width))));
+      }
+    }
+    .wiki-export-preview .wiki-drawio-viewer > svg[data-export-diagram-size="fit"] {
+      --export-screen-media-width:100%;
+    }
+    @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
+      .wiki-export-preview .wiki-export-static-graph[data-export-diagram-size="fit"] {
+        --export-graph-screen-width:100%;
+        --export-responsive-scale:tan(atan2(100cqw,var(--export-board-width)));
       }
     }
     @media(max-width:550px){.wiki-export-preview{padding-inline:12px!important;}}
@@ -934,7 +943,8 @@
     const save=doc.createElement('a');
     save.textContent='Download HTML';
     save.download=filename;
-    save.href=popup.URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+    let downloadUrl=popup.URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+    save.href=downloadUrl;
     const close=doc.createElement('button');
     close.type='button';close.textContent='Close preview';
     close.addEventListener('click',()=>popup.close());
@@ -948,9 +958,71 @@
       'display:inline-flex;align-items:center;padding:7px 12px;'+
       'border:1px solid #58a36a;border-radius:6px;background:#fff;'+
       'color:#24372c;text-decoration:none;cursor:pointer;font:inherit}'+
-      '@media print{.wiki-html-preview-toolbar{display:none!important}}';
+      '.wiki-html-diagram-controls{display:flex;justify-content:flex-end;align-items:center;'+
+      'margin:0 0 8px;padding:0;font:12px/1.3 system-ui,Arial,sans-serif;color:inherit;}'+
+      '.wiki-html-diagram-controls label{display:inline-flex;align-items:center;gap:6px;margin:0;font:inherit;}'+
+      '.wiki-html-diagram-controls select{font:inherit;padding:4px 6px;border:1px solid #87909b;'+
+      'border-radius:5px;color:inherit;background:transparent;color-scheme:light dark;}'+
+      '@media print{.wiki-html-preview-toolbar,.wiki-html-diagram-controls{display:none!important}}';
     doc.head.append(style);
     doc.body.prepend(toolbar);
+    // Each exported diagram can be resized without changing prose or the
+    // selected content font size. The graph scales as a whole; this keeps
+    // its labels, cards, edges and shapes in the same coordinate system.
+    const diagramSelector='.wiki-export-static-graph,.wiki-drawio-viewer > svg';
+    const diagrams=Array.from(main?.querySelectorAll(diagramSelector)||[]);
+    const sizes=['original','50','75','90','110','125','150','175','200','fit'];
+    let downloadDocument=null,downloadDiagrams=null;
+    function setDiagramSize(diagram,value){
+      if(value==='original'){
+        diagram.removeAttribute('data-export-diagram-size');
+        diagram.style.removeProperty('--export-diagram-adjustment');
+      }else{
+        diagram.setAttribute('data-export-diagram-size',value);
+        if(value==='fit')diagram.style.removeProperty('--export-diagram-adjustment');
+        else diagram.style.setProperty('--export-diagram-adjustment',String(Number(value)/100));
+      }
+    }
+    function updateDownload(index,value){
+      // Modify a detached copy of the ORIGINAL exported HTML, not the live
+      // tab (which has controls, navigation handlers and a zoom override).
+      if(!downloadDocument){
+        downloadDocument=new popup.DOMParser().parseFromString(html,'text/html');
+        downloadDiagrams=downloadDocument.querySelectorAll(diagramSelector);
+      }
+      const target=downloadDiagrams[index];
+      if(!target)return;
+      setDiagramSize(target,value);
+      const content='<!doctype html>\n'+downloadDocument.documentElement.outerHTML;
+      const previous=downloadUrl;
+      downloadUrl=popup.URL.createObjectURL(new Blob([content],{type:'text/html;charset=utf-8'}));
+      save.href=downloadUrl;
+      popup.URL.revokeObjectURL(previous);
+    }
+    diagrams.forEach((diagram,index)=>{
+      const holder=diagram.parentElement;
+      const controls=doc.createElement('div');
+      controls.className='wiki-html-diagram-controls';
+      const label=doc.createElement('label');
+      const name=diagram.matches('svg')?'draw.io':'Canvas';
+      label.textContent=name+' size ';
+      const select=doc.createElement('select');
+      select.className='wiki-html-diagram-size';
+      select.setAttribute('aria-label',name+' export size');
+      select.title='Scale this entire diagram relative to its original export size, or fit the available width';
+      for(const value of sizes){
+        const option=doc.createElement('option');
+        option.value=value;option.textContent=value==='original'?'Original':value==='fit'?'Fit width':value+'%';
+        select.append(option);
+      }
+      select.value=diagram.getAttribute('data-export-diagram-size')||'original';
+      select.addEventListener('change',()=>{
+        if(!sizes.includes(select.value))return;
+        setDiagramSize(diagram,select.value);
+        updateDownload(index,select.value);
+      });
+      label.append(select);controls.append(label);holder.insertBefore(controls,diagram);
+    });
     // Only the live HTML preview tab can ask its opener to show another wiki
     // note. Downloaded HTML stays script-free and fully standalone. Relative
     // destinations still work there if the user keeps files alongside it.

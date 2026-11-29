@@ -735,3 +735,16 @@
 .wiki-canvas-viewer .canvas-note-excerpt :is(pre,code),
 .wiki-canvas-viewer .canvas-node-content :is(pre,code){font-size:.92em!important;}
 .canvas-editor .canvas-editor-zoom .viewer-font-size{font-size:11px;padding:3px 4px;max-width:90px;min-width:0;}
+
+/* Save shares the left toolbar's centerline. Keep its status adjacent,
+   rather than stacking a second row and lowering the actual button. */
+.canvas-editor .canvas-editor-save-stack {
+  flex:0 1 184px;min-width:152px;max-width:230px;
+  flex-direction:row;align-items:center;justify-content:flex-end;gap:7px;
+}
+.canvas-editor .canvas-editor-save-stack .canvas-editor-message {
+  flex:1 1 auto;min-width:0;line-height:1.2;
+}
+.canvas-editor .canvas-editor-save-stack button {
+  flex:0 0 auto;align-self:center;
+}

@@ -180,6 +180,42 @@ with sync_playwright() as pw:
     assert board['width']<=graph['width']+2 and board['height']<=graph['height']+2,(board,graph)
     html_page.close()
 
+    # Each graph has independent export-only sizing controls. Downloads
+    # retain the geometry changes, not the preview UI or its zoom override.
+    with page.expect_popup() as popup_info:
+        page.evaluate("""html=>{
+          const popup=window.open('','_blank');
+          window.LocalWikiPreviewExport.showHtmlPreview(html,popup,'Graphs.html');
+        }""",dark)
+    live_html=popup_info.value
+    live_html.set_viewport_size({'width':1400,'height':900})
+    canvas_control=live_html.get_by_role('combobox',name='Canvas export size')
+    drawio_control=live_html.get_by_role('combobox',name='draw.io export size')
+    graph=live_html.locator('.wiki-export-static-graph')
+    svg=live_html.locator('.wiki-drawio-viewer > svg')
+    original_graph=graph.bounding_box()['width']
+    original_svg=svg.bounding_box()['width']
+    original_text=live_html.locator('main h1').evaluate('(el)=>getComputedStyle(el).fontSize')
+    canvas_control.select_option('50')
+    assert graph.bounding_box()['width']<original_graph*0.8
+    assert abs(svg.bounding_box()['width']-original_svg)<1
+    drawio_control.select_option('75')
+    assert svg.bounding_box()['width']<original_svg*0.9
+    canvas_control.select_option('fit')
+    assert abs(graph.bounding_box()['width']-live_html.locator('.wiki-canvas-viewer').bounding_box()['width'])<2
+    assert live_html.locator('main h1').evaluate('(el)=>getComputedStyle(el).fontSize')==original_text
+    adjusted=live_html.evaluate("async()=>await (await fetch(document.querySelector('.wiki-html-preview-toolbar a').href)).text()")
+    assert '<script' not in adjusted.lower()
+    assert 'wiki-html-diagram-controls' not in adjusted
+    downloaded=browser.new_page(viewport={'width':1400,'height':900})
+    downloaded.set_content(adjusted,wait_until='load')
+    assert downloaded.locator('.wiki-export-static-graph').get_attribute('data-export-diagram-size')=='fit'
+    assert downloaded.locator('.wiki-drawio-viewer > svg').get_attribute('data-export-diagram-size')=='75'
+    assert downloaded.locator('.wiki-html-diagram-size').count()==0
+    assert downloaded.locator('main h1').evaluate('(el)=>getComputedStyle(el).fontSize')==original_text
+    downloaded.close()
+    live_html.close()
+
     # Larger global text grows the standalone reading column and diagram
     # geometry together, while still fitting a narrow browser viewport.
     page.locator('#workspace-text-size').select_option('default')

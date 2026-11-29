@@ -93,6 +93,10 @@ with sync_playwright() as pw:
     assert toolbar.locator('.canvas-zoom-status').count()==1
     assert toolbar.locator('.canvas-editor-toolbar-separator').count()==1
     assert abs(buttons.bounding_box()['y']-zoom.bounding_box()['y'])<5
+    center=lambda el:el.bounding_box()['y']+el.bounding_box()['height']/2
+    assert abs(center(zoom.locator('.viewer-font-size'))-center(zoom.locator('.viewer-font-all')))<1.5
+    assert abs(center(save.locator('button'))-center(zoom.locator('button').first))<1.5
+    assert abs(center(save.locator('.canvas-editor-message'))-center(save.locator('button')))<1.5
     assert toolbar.bounding_box()['height']<49,toolbar.bounding_box()
     assert page.locator('.canvas-icon-button svg').count()==4
     assert page.locator('#attachment-dialog .dialog-actions .canvas-preview-exit').count()==1
