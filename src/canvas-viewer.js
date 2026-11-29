@@ -98,8 +98,20 @@
   }
 
   function renderSafeMarkdown(target, markdown) {
+    // Canvas text cards and linked notes can both contain normal Markdown
+    // frontmatter. Preserve it as a safe, readable disclosure rather than
+    // treating the delimiters as horizontal rules or silently dropping it.
+    const normalized=String(markdown).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+    const parsed=global.LocalWikiRender?.extractFrontmatter?.(normalized);
+    if(parsed&&parsed.frontmatter!==null){
+      const properties=create('details','obsidian-properties canvas-note-properties');
+      properties.open=true;
+      properties.append(create('summary','','Note properties (YAML)'),create('pre','',parsed.frontmatter));
+      target.append(properties);
+      markdown=parsed.body;
+    }else markdown=normalized;
     if (!global.marked || !global.LocalWikiRender?.sanitize) {
-      target.textContent = markdown;
+      target.append(document.createTextNode(markdown));
       return;
     }
     try {
@@ -116,7 +128,7 @@
         image.replaceWith(create('span','canvas-inert-link','[image reference]'));
       });
       target.append(fragment);
-    } catch (_) { target.textContent = markdown; }
+    } catch (_) { target.append(document.createTextNode(markdown)); }
   }
 
   function render(input, options = {}) {
@@ -244,10 +256,13 @@
               excerpt.append(create('span','canvas-note-missing','Note unavailable'));return;
             }
             const content=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
-            const stripped=content.startsWith('---\n')?
-              content.replace(/^---\n[\s\S]{0,10000}?\n(?:---|\.\.\.)\n/,''):content;
-            renderSafeMarkdown(excerpt,stripped.slice(0,3500));
-            if (stripped.length>3500) excerpt.append(create('p','canvas-note-truncated','Excerpt truncated'));
+            const parsed=global.LocalWikiRender?.extractFrontmatter?.(content);
+            const body=parsed?.body??content;
+            // Keep the entire recognized YAML header while bounding the
+            // Markdown excerpt independently, as before.
+            const header=parsed?.frontmatter!=null?'---\n'+parsed.frontmatter+'\n---\n':'';
+            renderSafeMarkdown(excerpt,header+body.slice(0,3500));
+            if (body.length>3500) excerpt.append(create('p','canvas-note-truncated','Excerpt truncated'));
           }).catch(()=>{
             if (!disposed && card.isConnected)
               excerpt.replaceChildren(create('span','canvas-note-missing','Unable to read note'));
