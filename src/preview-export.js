@@ -365,8 +365,8 @@
     'gap','column-gap','row-gap','grid-template-columns','grid-template-rows','grid-column','grid-row',
     'transform','transform-origin','left','right','top','bottom','z-index','box-shadow',
     'border-collapse','border-spacing','table-layout','object-fit','aspect-ratio',
-    'fill','fill-opacity','stroke','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin',
-    'text-anchor','paint-order'
+    'fill','fill-opacity','stroke','stroke-opacity','stroke-width','stroke-dasharray','stroke-linecap','stroke-linejoin',
+    'text-anchor','paint-order','clip-path'
   ];
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g,character=>({
@@ -514,7 +514,7 @@
       if (!value || value==='initial' || value==='normal' && name==='background-image') continue;
       // CSS URL sources should never cause a network fetch from exported HTML.
       if (/\burl\(\s*["']?(?!(?:#|data:))/i.test(value)) continue;
-      target.style.setProperty(name,value);
+      target.style.setProperty(name,value,captured?'important':'');
     }
     // SVG graphs contain their own inline geometry and marker definitions.
   }
@@ -837,9 +837,9 @@
         if(actual?.tag===original.localName&&liveStyles.length===originals.length&&
           original.namespaceURI!=='http://www.w3.org/1998/Math/MathML'){
           typography.forEach((key,j)=>{
-            if(actual.values[j])copy.style.setProperty(key,actual.values[j]);
+            if(actual.values[j])copy.style.setProperty(key,actual.values[j],captured?'important':'');
           });
-          if(liveVisible&&actual.transform)copy.style.setProperty('transform',actual.transform);
+          if(liveVisible&&actual.transform)copy.style.setProperty('transform',actual.transform,captured?'important':'');
         }
       }
       await inlineMedia(original,copy,budget,cache);
