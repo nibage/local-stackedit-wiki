@@ -51,17 +51,57 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#preview .drawio-board svg')?.textContent.includes('Database')")
     page.locator('#preview .wiki-drawio-viewer .drawio-control',has_text='100%').click()
     page.locator('#preview .wiki-drawio-viewer .drawio-control',has_text='+').click()
+    # Use different font choices and real pointer drags, not merely the
+    # auto-fit transform or a synthetic camera.
+    for kind,family,size in [('canvas','serif','19'),('drawio','mono','23')]:
+        page.locator('#preview .'+kind+'-font-family').select_option(family)
+        page.locator('#preview .'+kind+'-font-size').select_option(size)
+        view=page.locator('#preview .'+kind+'-viewport')
+        view.scroll_into_view_if_needed()
+        before=view.evaluate("el=>getComputedStyle(el.firstElementChild).transform")
+        point=view.evaluate("""el=>{
+          const r=el.getBoundingClientRect();
+          for(let y=r.top+12;y<Math.min(r.bottom-50,innerHeight-50);y+=25){
+            if(y<12)continue;
+            for(let x=r.left+12;x<Math.min(r.right-50,innerWidth-50);x+=25){
+              const hit=document.elementFromPoint(x,y);
+              if(hit&&el.contains(hit)&&!hit.closest('.canvas-node,text,.canvas-connections > path'))return {x,y};
+            }
+          }
+          return null;
+        }""")
+        assert point,kind
+        page.mouse.move(point['x'],point['y'])
+        page.mouse.down()
+        page.mouse.move(point['x']+34,point['y']+22,steps=5)
+        page.mouse.up()
+        assert view.evaluate("el=>getComputedStyle(el.firstElementChild).transform")!=before
     result=page.evaluate("""async()=>{
       const preview=document.querySelector('#preview');
-      const live=[...preview.querySelectorAll('.canvas-viewport,.drawio-viewport')].map(view=>({width:view.clientWidth,height:view.clientHeight,
-        matrix:[...new DOMMatrix(getComputedStyle(view.firstElementChild).transform).toFloat64Array()]}));
+      const capture=view=>{
+        const board=view.querySelector('.canvas-board,.drawio-board');
+        const rect=view.getBoundingClientRect();
+        const text=[...board.querySelectorAll('.canvas-node-content,.drawio-label,.drawio-edge-label')];
+        return {width:rect.width,height:rect.height,
+          matrix:[...new DOMMatrix(view.ownerDocument.defaultView.getComputedStyle(board).transform).toFloat64Array()],
+          text:text.map(el=>{const c=view.ownerDocument.defaultView.getComputedStyle(el);return [el.textContent,c.fontFamily,c.fontSize,c.lineHeight]}),
+          background:view.ownerDocument.defaultView.getComputedStyle(view).backgroundColor};
+      };
+      const live=[...preview.querySelectorAll('.canvas-viewport,.drawio-viewport')].map(capture);
       const html=await LocalWikiPreviewExport.build(preview,{format:'pdf'});
       let cameras;
       await LocalWikiPdfWriter.build(html,{onProgress:()=>{
         if(cameras)return;
         const doc=[...document.querySelectorAll('iframe')].at(-1).contentDocument;
-        cameras=[...doc.querySelectorAll('.wiki-export-camera')].map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,
-          matrix:[...new DOMMatrix(doc.defaultView.getComputedStyle(el.firstElementChild).transform).toFloat64Array()]}));
+        cameras=[...doc.querySelectorAll('.wiki-export-camera')].map(el=>{
+          const viewport=el.querySelector('.wiki-export-camera-viewport');
+          const state=capture(viewport),outer=el.getBoundingClientRect();
+          return {...state,width:outer.width,height:outer.height,
+            innerWidth:parseFloat(doc.defaultView.getComputedStyle(viewport).width),
+            innerHeight:parseFloat(doc.defaultView.getComputedStyle(viewport).height),
+            viewportScale:new DOMMatrix(doc.defaultView.getComputedStyle(viewport).transform).a,
+            overflow:doc.defaultView.getComputedStyle(viewport).overflow};
+        });
       }});
       return {live,cameras,currentPage:html.includes('Database'),before:LocalWikiDebug.editor.getValue()};
     }""")
@@ -69,7 +109,15 @@ with sync_playwright() as pw:
     for live,exported in zip(result['live'],result['cameras']):
         ratio=exported['width']/live['width']
         assert abs(exported['height']-live['height']*ratio)<1,(live,exported)
-        for i in [0,5,12,13]: assert abs(exported['matrix'][i]-live['matrix'][i]*ratio)<.03,(live,exported)
+        assert abs(exported['innerWidth']-live['width'])<.1,(live,exported)
+        assert abs(exported['innerHeight']-live['height'])<.1,(live,exported)
+        assert abs(exported['viewportScale']-ratio)<.01,(live,exported)
+        assert exported['overflow']=='hidden'
+        for i in [0,5,12,13]: assert abs(exported['matrix'][i]-live['matrix'][i])<.03,(live,exported)
+        assert exported['text']==live['text'] and exported['text'],(live,exported)
+        assert exported['background']==live['background'],(live,exported)
+    assert any('Georgia' in text[1] and text[2]=='19px' for text in result['live'][0]['text'])
+    assert any('Roboto Mono' in text[1] and text[2]=='23px' for text in result['live'][1]['text'])
     assert result['before']==files['index.md']
     print('PASS: standalone SVG frame and music are centered; PDF preserves current Canvas/draw.io zoom, pan and selected page')
     browser.close()
