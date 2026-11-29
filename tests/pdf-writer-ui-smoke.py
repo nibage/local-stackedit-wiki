@@ -129,7 +129,7 @@ with sync_playwright() as pw:
         assert any(colors['blue']>50 and colors['green']>10 for colors in result['artwork']), result['artwork']
         math = result['mathLayout']
         for medium in result['media']:
-            containing=[entry for entry in result['plan'] if entry['kind']=='note' and abs(entry['start']-medium['y'])<1 and abs(entry['end']-medium['y']-medium['height'])<1]
+            containing=[entry for entry in result['plan'] if entry['kind']=='note' and entry['start']<=medium['y']+1 and entry['end']>=medium['y']+medium['height']-1]
             assert len(containing)==1, (medium,result['plan'])
         assert math['plusX'] >= math['fractionRight']-1, math
         assert math['fractionY'] <= math['plusY'] <= math['fractionBottom'], math
@@ -155,8 +155,16 @@ with sync_playwright() as pw:
     page.goto((ROOT / 'index.html').as_uri())
     local = page.evaluate("""async () => {
       const preview=document.querySelector('#preview');
-      preview.innerHTML='<h1>Offline file export</h1><p>Runs without a server.</p>';
+      document.documentElement.dataset.theme='stackedit';preview.innerHTML='<h1>Offline file export</h1><p>Runs without a server.</p>';
       const html=await LocalWikiPreviewExport.build(preview,{format:'pdf'});
+      if(html.split('data:font/woff;base64,').length-1!==6)throw new Error('Bundled fonts were lost on file://');
+      const measure=el=>{const range=el.ownerDocument.createRange();range.selectNodeContents(el);return range.getBoundingClientRect().width;};
+      const originalWidth=measure(preview.querySelector('h1'));
+      const probe=document.createElement('iframe');probe.style.cssText='position:fixed;left:-300vw;width:1200px';document.body.append(probe);
+      probe.contentDocument.open();probe.contentDocument.write(html);probe.contentDocument.close();
+      await Promise.all([...probe.contentDocument.fonts].map(face=>face.load()));
+      const exportedWidth=measure(probe.contentDocument.querySelector('h1'));probe.remove();
+      if(Math.abs(originalWidth-exportedWidth)>.1)throw new Error('Export selected a different font face on file://');
       const bytes=await LocalWikiPdfWriter.build(html);
       let rejected=false;
       try{await LocalWikiPdfWriter.build(html.replace('</main>',

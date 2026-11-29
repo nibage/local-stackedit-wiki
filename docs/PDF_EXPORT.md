@@ -1,6 +1,6 @@
 # Offline PDF export
 
-Choose **Preview → PDF…**, then **Download PDF** in the new tab. No print dialog,
+Choose **Preview → PDF**, then **Download PDF** in the new tab. No print dialog,
 network service, installation, or source-file change is needed. The original
 editor remains available while the PDF is assembled. Closing the preparing tab
 cancels the export at the next page boundary.
@@ -10,15 +10,17 @@ cancels the export at the next page boundary.
 The selected theme, Font and Text size are captured when export begins. StackEdit
 uses the upstream Lato and Roboto Mono WOFF files and its base typography,
 spacing, heading rules, table borders and colors. Fonts are bundled as data
-URLs, so neither the live app nor standalone HTML requires installed fonts or a
+URLs registered by a local script, so opaque file:// stylesheet origins cannot
+prevent their inclusion in exports. Neither the live app nor standalone HTML requires installed fonts or a
 network connection. Light and Dark retain their current preview palettes.
 The Font selector offers Theme default, Lato, System, Serif and Roboto Mono.
 Existing per-attachment text sizes and diagram geometry are captured too.
 
 Note pages use A4 with 12 mm margins. Text reflows to the page width at its
 selected CSS pixel size (18 px becomes 13.5 PDF points). Text baselines and ordinary table rows are kept intact. Each embedded medium
-(images, Canvas, draw.io and other diagrams) gets its own fitted page, including
-its caption and any immediately preceding heading. Headings stay with the start of
+(images, Canvas, draw.io and other diagrams) stays intact with its caption and
+any immediately preceding heading. It moves to the next page only if it does
+not fit the remaining space; adjacent figures can share a page. Headings stay with the start of
 the following block. Tables wrap and repeat their own header on continuation
 pages. Display math, tables and rich graphics are centered. Large diagrams are
 reduced to fit the available width/height. Their full bounds are reserved before
@@ -77,3 +79,8 @@ geometry, and renders output pages with PDF.js to reject blank note pages.
 Attachment readers provide independent font-family and size choices. In live
 HTML export, **Graph size**, **Font size** and **Font** have separate roles: a
 font-size change changes text without enlarging/refitting the whole Canvas.
+
+Read-only Canvas font choices keep saved node positions and dimensions fixed.
+Larger text may scroll inside a card; the viewer never grows/refits the entire
+graph to cancel a font-size change. These settings only change browser
+presentation/local preferences, never Markdown, Canvas JSON or draw.io XML.

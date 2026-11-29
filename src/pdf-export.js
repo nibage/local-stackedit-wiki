@@ -6,7 +6,7 @@
   'use strict';
   const scriptUrl=document.currentScript?.src||document.baseURI;
   const PAGE={width:210*96/25.4,height:297*96/25.4,margin:12*96/25.4};
-  const PT=.75,MAX_PAGES=400,MAX_BYTES=192*1024*1024;
+  const PT=.75,BLEED=3,MAX_PAGES=400,MAX_BYTES=192*1024*1024;
   let loading;
   async function library(){
     if(global.PDFLib)return global.PDFLib;
@@ -53,12 +53,13 @@
     const walker=doc.createTreeWalker(root,4);
     while(walker.nextNode()){
       const node=walker.currentNode;
-      if(!node.textContent.trim()||node.parentElement.closest('svg,math,style'))continue;
+      if(!node.textContent.trim()||node.parentElement.closest('svg,math,style,.wiki-pdf-media-slot'))continue;
       const range=doc.createRange();range.selectNodeContents(node);
       for(const r of range.getClientRects())if(r.height>0&&r.height<height)
         result.push([r.top-base.top,r.bottom-base.top]);
     }
-    for(const el of root.querySelectorAll('tr,h1,h2,h3,h4,h5,h6,img,svg,math[display="block"],.wiki-export-static-graph,.MathJax_Display,.visualization,.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,blockquote')){
+    for(const el of root.querySelectorAll('tr,h1,h2,h3,h4,h5,h6,img,svg,math[display="block"],.wiki-export-static-graph,.MathJax_Display,.visualization,.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,.wiki-pdf-media-slot,blockquote')){
+      if(el.parentElement.closest('.wiki-pdf-media-slot'))continue;
       if(el.closest('svg')!==el&&el.closest('svg'))continue;
       const r=rectOf(el,root);
       if(r.height>0&&r.height<height)result.push([r.y,r.y+r.height]);
@@ -67,6 +68,15 @@
         const bottom=n.y+Math.min(n.height,parseFloat(doc.defaultView.getComputedStyle(el.nextElementSibling).lineHeight)*2||40);
         if(bottom-r.y<height)result.push([r.y,bottom]);
       }
+    }
+    for(const table of root.querySelectorAll('.bases-table')){
+      const frame=table.closest('.wiki-export-structured')||table;
+      const first=table.querySelector('tbody tr'),last=table.querySelector('tbody tr:last-child');
+      const outer=rectOf(frame,root);
+      if(first){const r=rectOf(first,root);if(r.y+r.height-outer.y+BLEED<height)
+        result.push([Math.max(0,outer.y-BLEED),r.y+r.height]);}
+      if(last){const r=rectOf(last,root);if(outer.y+outer.height-r.y+BLEED<height)
+        result.push([r.y,outer.y+outer.height+BLEED]);}
     }
     return result;
   }
@@ -95,22 +105,25 @@
     }
     return {targets,links};
   }
-  async function paint(doc,root,start,height,css,background,scale){
+  async function paint(doc,root,start,height,css,background,scale,visibleStart=start,visibleEnd=start+height){
     const width=PAGE.width-2*PAGE.margin;
     const copy=root.cloneNode(true);
     const slots=root.querySelectorAll('.wiki-pdf-media-slot'),copies=copy.querySelectorAll('.wiki-pdf-media-slot');
     slots.forEach((slot,index)=>{
       const r=rectOf(slot,root);
-      if(r.y>=start+height-.1||r.y+r.height<=start+.1)copies[index].style.setProperty('visibility','hidden','important');
+      if(r.y>=visibleEnd-.1||r.y+r.height<=visibleStart+.1)copies[index].style.setProperty('visibility','hidden','important');
     });
     copy.style.setProperty('transform','translateY(-'+start+'px)','important');
     copy.style.setProperty('transform-origin','top left','important');
     const wrapper=doc.createElement('div');
     wrapper.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
-    wrapper.style.cssText='width:'+width+'px;height:'+height+'px;overflow:hidden;background:'+background;
+    // A constant viewport prevents vh/media-query/container layout from changing
+    // between measurement and the painting of a short page fragment.
+    const viewportHeight=PAGE.height-2*PAGE.margin+2*BLEED;
+    wrapper.style.cssText='width:'+width+'px;height:'+viewportHeight+'px;overflow:hidden;background:'+background;
     const style=doc.createElement('style');style.textContent=css;wrapper.append(style,copy);
     const xml=new XMLSerializer().serializeToString(wrapper);
-    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'">'+
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+viewportHeight+'">'+
       '<foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';
     const img=new Image();
     // A data URL keeps foreignObject canvas output origin-clean on file:// too.
@@ -120,7 +133,7 @@
     canvas.width=Math.ceil(width*scale);canvas.height=Math.ceil(height*scale);
     const context=canvas.getContext('2d',{alpha:false});
     context.fillStyle=background;context.fillRect(0,0,canvas.width,canvas.height);
-    context.drawImage(img,0,0,canvas.width,canvas.height);
+    context.drawImage(img,0,0,width,height,0,0,canvas.width,canvas.height);
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
     canvas.width=0;canvas.height=0;
     if(!blob)throw new Error('PDF page could not be rendered.');
@@ -216,9 +229,20 @@
         const ratio=Math.min(1,(PAGE.width-2*PAGE.margin)/Math.max(1,width),contentHeight/Math.max(1,math.getBoundingClientRect().height));
         if(ratio<1)math.style.setProperty('font-size',parseFloat(doc.defaultView.getComputedStyle(math).fontSize)*ratio+'px','important');
       }
-      /* Each non-table attachment owns a page. Reserve its complete scaled
-         bounds in normal flow before measuring PDF insertion points. A copied
-         viewport height must never place a later PDF inside an overflowing graph. */
+      // Freeze responsive artwork before measuring complete, atomic figures.
+      // They remain in normal flow, moving to the next page only if needed.
+      for(const graph of root.querySelectorAll('.wiki-export-static-graph')){
+        const board=graph.querySelector('.wiki-export-board,.canvas-board');
+        if(board)board.style.setProperty('transform',doc.defaultView.getComputedStyle(board).transform,'important');
+        const r=graph.getBoundingClientRect();
+        graph.style.setProperty('width',r.width+'px','important');
+        graph.style.setProperty('height',r.height+'px','important');
+        graph.style.setProperty('aspect-ratio','auto','important');
+      }
+      for(const art of root.querySelectorAll('.visualization > svg,.wiki-drawio-viewer > svg,.wiki-export-image-frame > img,.wiki-attachment-embed > img')){
+        const r=art.getBoundingClientRect();
+        if(r.width&&r.height){art.style.setProperty('width',r.width+'px','important');art.style.setProperty('height',r.height+'px','important');}
+      }
       const mediaSelector='.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,.visualization';
       const media=Array.from(root.querySelectorAll(mediaSelector)).filter(el=>
         !el.querySelector('.bases-table,.wiki-export-original-pdf')&&!el.parentElement.closest(mediaSelector));
@@ -238,15 +262,15 @@
         const artwork=el.querySelector('.wiki-export-static-graph,.wiki-drawio-viewer > svg,svg,img');
         const bottom=Math.max(r.bottom,artwork?.getBoundingClientRect().bottom||r.bottom);
         const height=Math.max(1,bottom-r.top),width=Math.max(1,r.width);
-        const factor=Math.min(1,(PAGE.width-2*PAGE.margin)/width,(contentHeight-2)/height);
+        const factor=Math.min(1,(PAGE.width-2*PAGE.margin)/width,(contentHeight-2*BLEED-2)/height);
         el.style.setProperty('width',width+'px','important');
         el.style.setProperty('position','absolute','important');
         el.style.setProperty('left',((PAGE.width-2*PAGE.margin-width*factor)/2)+'px','important');
-        el.style.setProperty('top','0','important');
+        el.style.setProperty('top',BLEED+'px','important');
         el.style.setProperty('transform','scale('+factor+')','important');
         el.style.setProperty('transform-origin','top left','important');
-        slot.style.setProperty('height',height*factor+'px','important');
-        slot.style.setProperty('min-height',height*factor+'px','important');
+        slot.style.setProperty('height',(height*factor+2*BLEED)+'px','important');
+        slot.style.setProperty('min-height',(height*factor+2*BLEED)+'px','important');
       }
       for(const el of root.querySelectorAll('svg,.wiki-export-static-graph')){
         if(el.closest('.wiki-pdf-media-slot'))continue;
@@ -277,10 +301,6 @@
       const forced=Array.from(root.querySelectorAll('.page-break-after')).map(el=>{
         const r=rectOf(el,root);return {kind:'break',start:r.y+r.height};
       });
-      for(const slot of root.querySelectorAll('.wiki-pdf-media-slot')){
-        const r=rectOf(slot,root);
-        forced.push({kind:'break',start:r.y},{kind:'break',start:r.y+r.height});
-      }
       const end=Math.max(root.scrollHeight,root.getBoundingClientRect().height);
       const boundaries=[...originals,...forced,{kind:'end',start:end}].sort((a,b)=>a.start-b.start);
       const plan=[];let start=0;
@@ -314,15 +334,16 @@
           for(const page of pages)pdf.addPage(page);
           repairCopiedLinks(source,pages,lib);
         }else{
-          const bytes=await paint(doc,root,item.start,item.end-item.start,css,background,Math.max(1,Math.min(3,scale)));
+          const bytes=await paint(doc,root,item.start-BLEED,item.end-item.start+2*BLEED,css,background,
+            Math.max(1,Math.min(3,scale)),item.start,item.end);
           byteCount+=bytes.length;
           if(byteCount>MAX_BYTES)throw new Error('PDF exceeds the export size limit. Try a shorter note.');
           const image=await pdf.embedPng(bytes),page=pdf.addPage([PAGE.width*PT,PAGE.height*PT]);
           const colors=background.match(/[\d.]+/g)||[255,255,255];
           page.drawRectangle({x:0,y:0,width:PAGE.width*PT,height:PAGE.height*PT,
             color:lib.rgb(+colors[0]/255,+colors[1]/255,+colors[2]/255)});
-          page.drawImage(image,{x:PAGE.margin*PT,y:(PAGE.height-PAGE.margin-item.headerHeight-(item.end-item.start))*PT,
-            width:(PAGE.width-2*PAGE.margin)*PT,height:(item.end-item.start)*PT});
+          page.drawImage(image,{x:PAGE.margin*PT,y:(PAGE.height-PAGE.margin-item.headerHeight-(item.end-item.start)-BLEED)*PT,
+            width:(PAGE.width-2*PAGE.margin)*PT,height:(item.end-item.start+2*BLEED)*PT});
           if(item.header){
             // Repaint a table's own themed header on continuation pages.
             // The body has already reserved its height before pagination.
@@ -356,6 +377,7 @@
     doc.title=filename;doc.body.style.cssText='margin:0;height:100vh;display:flex;flex-direction:column;background:#303030';
     const actions=doc.createElement('nav');actions.style.cssText='padding:12px;background:#f5f5f5;font:14px system-ui;display:flex;gap:20px;align-items:center';
     const download=doc.createElement('a');download.href=url;download.download=filename;download.textContent='Download PDF';
+    download.style.color=getComputedStyle(document.documentElement).getPropertyValue('--accent');
     const status=doc.createElement('span');status.textContent='PDF ready · links included';
     const viewer=doc.createElement('iframe');viewer.title='Exported PDF';viewer.src=url;
     viewer.style.cssText='border:0;width:100%;flex:1';actions.append(download,status);doc.body.append(actions,viewer);

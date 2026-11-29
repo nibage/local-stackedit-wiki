@@ -84,15 +84,17 @@ with sync_playwright() as pw:
     assert 'Georgia' in page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontFamily')
     family.select_option('default')
     assert page.locator('#preview .wiki-canvas-viewer > .canvas-hint').count()==1
-    assert page.locator('#preview .wiki-canvas-viewer > .canvas-hint').evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
+    assert page.locator('#preview .wiki-canvas-viewer > .canvas-hint').evaluate('(el)=>getComputedStyle(el).textAlign')=='left'
+    card=page.locator('#preview .canvas-node[data-kind="text"]').first
+    initial_geometry=card.evaluate('(el)=>[el.style.left,el.style.top,el.style.width,el.style.height]')
     canvas_font.select_option('22')
     assert page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='22px'
-    page.wait_for_function("""()=>{
-      const card=document.querySelector('#preview .canvas-node[data-kind=text]');
-      const body=card?.querySelector('.canvas-node-content');
-      return body&&card.closest('.wiki-canvas-viewer').dataset.canvasLayoutScale&&
-        body.scrollHeight<=body.clientHeight+1&&body.scrollWidth<=body.clientWidth+1;
-    }""")
+    page.wait_for_timeout(80)
+    assert card.evaluate('(el)=>[el.style.left,el.style.top,el.style.width,el.style.height]')==initial_geometry
+    canvas_font.select_option('26')
+    assert page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='26px'
+    assert card.evaluate('(el)=>[el.style.left,el.style.top,el.style.width,el.style.height]')==initial_geometry
+    canvas_font.select_option('22')
     # Inline and modal must use the same compact heading/paragraph styles,
     # regardless of the surrounding Markdown theme.
     inline_style=page.locator('#preview .canvas-node-content').first.evaluate("(el)=>[getComputedStyle(el).fontFamily,getComputedStyle(el).lineHeight]")

@@ -10,7 +10,7 @@
   display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;
 }
 .workspace-display-check input {
-  width:14px;height:14px;margin:0;accent-color:#58a36a;cursor:pointer;
+  width:14px;height:14px;margin:0;accent-color:var(--accent);cursor:pointer;
 }
 .workspace-display-size select {
   box-sizing:border-box;min-width:76px;height:26px;padding:2px 5px;
@@ -167,8 +167,8 @@
 .attachment-dialog .bases-edit-confirm .asset-confirm-save,
 .attachment-dialog .dialog-actions .asset-exit-pending,
 .attachment-dialog .bases-edit-toolbar .asset-exit-pending {
-  border-color:#58a36a!important;
-  box-shadow:0 0 0 1px #58a36a55;
+  border-color:var(--accent)!important;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 33%,transparent);
 }
 
 /* A checked Open read-only option is an unmistakable, stable-width status. */
@@ -177,9 +177,9 @@
   padding:5px 7px;margin:0;
 }
 :root[data-theme] .topbar .readonly-option:has(#read-only-toggle:checked) {
-  color:var(--text);border-color:#58a36a;
-  background:color-mix(in srgb,#58a36a 17%,var(--panel));
-  box-shadow:inset 0 0 0 1px #58a36a44;
+  color:var(--text);border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 17%,var(--panel));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 27%,transparent);
 }
 
 

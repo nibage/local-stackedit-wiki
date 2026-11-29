@@ -22,7 +22,7 @@ test('the bundled PDF writer matches its versioned provenance',()=>{
   assert.ok(fs.existsSync(path.join(root,'vendor/pdf-lib/LICENSE.md')));
 });
 test('all six StackEdit WOFF font faces are embedded for offline export',()=>{
-  const css=fs.readFileSync(path.join(root,'assets/stackedit-fonts.css'),'utf8');
+  const css=fs.readFileSync(path.join(root,'assets/stackedit-fonts.js'),'utf8');
   const faces=[...css.matchAll(/data:font\/woff;base64,([A-Za-z0-9+/=]+)/g)];
   assert.equal(faces.length,6);
   for(const face of faces){const bytes=Buffer.from(face[1],'base64');assert.equal(bytes.subarray(0,4).toString(),'wOFF');assert.ok(bytes.length>19000);}

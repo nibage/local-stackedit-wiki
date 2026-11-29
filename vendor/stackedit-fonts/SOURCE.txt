@@ -1,6 +1,6 @@
 Unmodified WOFF font files from https://github.com/benweet/stackedit at 6dce2a5e36b755a0c244522b48a06c91a2df0f59
 Lato normal/italic: weight 400; Lato black/italic: weight 600 (upstream mapping).
 Roboto Mono Regular/Bold: weight 400/600 (upstream mapping).
-Embedded in assets/stackedit-fonts.css. Fonts retain their own licenses.
+Embedded in assets/stackedit-fonts.js. Fonts retain their own licenses.
 Styling in assets/stackedit-fidelity.css is derived from StackEdit under Apache-2.0.
 Original Roboto Mono 2015 WOFF metadata specifies Apache-2.0; Lato specifies SIL OFL 1.1.

@@ -100,7 +100,7 @@ with sync_playwright() as pw:
       outline:getComputedStyle(e).outlineStyle
     })""")
     assert inactive['shadow']=='none',inactive
-    assert inactive['border']!='rgb(84, 178, 115)',inactive
+    assert inactive['border']!=page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}"""),inactive
     assert inactive['outline']=='none',inactive
 
     # No browser confirm alert: show a branded, centered modal.

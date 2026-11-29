@@ -100,7 +100,7 @@ with sync_playwright() as pw:
     assert all(points[i+1]['x']>points[i]['x'] for i in range(3)),points
     page.locator('#rename-file').click()
     assert page.locator('#rename-file').get_attribute('aria-pressed')=='true'
-    assert page.locator('#rename-file').evaluate('(el)=>getComputedStyle(el).borderTopColor')=='rgb(84, 178, 115)'
+    assert page.locator('#rename-file').evaluate('(el)=>getComputedStyle(el).borderTopColor')==page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}""")
     assert 'Drag and drop' in page.locator('#rename-file').get_attribute('title')
     assert page.locator('.tree-row[aria-label="Recipes/Beer-notes.md"]').get_attribute('draggable')=='true'
     # Dropping in explicit Move mode must apply the move immediately, with NO
@@ -124,11 +124,11 @@ with sync_playwright() as pw:
     page.locator('#image-insert').click()
     page.wait_for_function("window.LocalWikiDebug.editor.getValue().includes('![logo](logo.png)')")
     assert page.locator('#image-dialog').evaluate('(el)=>el.open') is False
-    # Palettes and green tab border taken from user's screenshots.
+    # Palettes and theme-accent tab border taken from user's screenshots.
     page.locator('#theme-select').select_option('dark')
     assert page.locator('html').get_attribute('data-theme')=='dark'
     assert page.locator('.topbar').evaluate('(e)=>getComputedStyle(e).borderBottomColor')=='rgb(246, 166, 34)'
-    assert page.locator('.sidebar-tabs .active').evaluate('(e)=>getComputedStyle(e).borderTopColor')=='rgb(88, 163, 106)'
+    assert page.locator('.sidebar-tabs .active').evaluate('(e)=>getComputedStyle(e).borderTopColor')==page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}""")
     page.locator('#theme-select').select_option('light')
     assert page.locator('.topbar').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(89, 32, 51)'
     assert page.locator('#move-dialog').count()==1
