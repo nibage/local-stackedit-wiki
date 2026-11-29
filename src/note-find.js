@@ -78,7 +78,7 @@
     let sourceSnapshot='',queryError='',replaceExpanded=false;
     const bar=document.createElement('div');
     bar.className='note-find-bar';bar.hidden=true;bar.setAttribute('role','search');
-    bar.innerHTML='<div class="note-find-row"><div class="note-find-controls"><label class="note-find-regex-label"><input class="note-find-regex" type="checkbox" aria-label="Regex"> Regex</label><input class="note-find-query" type="search" placeholder="Find in note" aria-label="Find in note" spellcheck="false"><span class="note-find-count" role="status" aria-live="polite">0 / 0</span><button type="button" class="note-find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match">↑</button><button type="button" class="note-find-next" title="Next match (Enter)" aria-label="Next match">↓</button><label class="note-find-goto-label">Go to <input class="note-find-number" type="number" min="1" step="1" placeholder="#" aria-label="Go to match number"></label><button type="button" class="note-find-go">Go</button><button type="button" class="note-find-replace-toggle" aria-expanded="false">Replace</button></div><button type="button" class="note-find-close" title="Close search (Esc)" aria-label="Close search">×</button></div><div class="note-find-replace-row" hidden><label class="note-find-replacement-label">Replace with <input class="note-find-replacement" type="text" aria-label="Replacement text" spellcheck="false"></label><button type="button" class="note-find-replace-one" title="Replace current match">Replace</button><button type="button" class="note-find-replace-all">Replace all</button></div><span class="note-find-error" role="status" hidden></span>';
+    bar.innerHTML='<div class="note-find-row"><div class="note-find-controls"><label class="note-find-regex-label"><input class="note-find-regex" type="checkbox" aria-label="Regex"> Regex</label><input class="note-find-query" type="search" placeholder="Find in note" aria-label="Find in note" spellcheck="false"><span class="note-find-count" role="status" aria-live="polite">0 / 0</span><button type="button" class="note-find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match">↑</button><button type="button" class="note-find-next" title="Next match (Enter)" aria-label="Next match">↓</button><label class="note-find-goto-label">Go to line <input class="note-find-number" type="number" min="1" step="1" placeholder="#" aria-label="Go to line number" title="Enter a Markdown source line number"></label><button type="button" class="note-find-go">Go</button><button type="button" class="note-find-replace-toggle" aria-expanded="false">Replace</button></div><button type="button" class="note-find-close" title="Close search (Esc)" aria-label="Close search">×</button></div><div class="note-find-replace-row" hidden><label class="note-find-replacement-label">Replace with <input class="note-find-replacement" type="text" aria-label="Replacement text" spellcheck="false"></label><button type="button" class="note-find-replace-one" title="Replace current match">Replace</button><button type="button" class="note-find-replace-all">Replace all</button></div><span class="note-find-error" role="status" hidden></span>';
     const get=cls=>bar.querySelector('.note-find-'+cls);
     const field=get('query'),count=get('count'),number=get('number'),prev=get('prev'),next=get('next'),go=get('go');
     const regex=get('regex'),toggle=get('replace-toggle'),replaceRow=get('replace-row'),replacement=get('replacement'),replaceOne=get('replace-one'),replaceAll=get('replace-all'),error=get('error');
@@ -91,9 +91,11 @@
     function updateStatus(){
       count.textContent=(current+1)+' / '+matches.length;
       count.title=matches.length+' matches';
-      number.max=String(matches.length||1);
-      number.value=current>=0?String(current+1):'';
-      prev.disabled=next.disabled=go.disabled=number.disabled=!matches.length;
+      number.max=String(cm.lineCount());
+      // The line-number input is independent of the match count. Never
+      // overwrite a number being typed when search results are refreshed.
+      prev.disabled=next.disabled=!matches.length;
+      go.disabled=number.disabled=false;
       error.hidden=!queryError;error.textContent=queryError;
       field.setAttribute('aria-invalid',String(Boolean(queryError)));
       const editable=canReplace?canReplace():!cm.getOption('readOnly');
@@ -183,6 +185,10 @@
       const selected=kind==='editor'?cm.getSelection():String(global.getSelection()||'');
       field.value=selected&&!selected.includes('\n')&&selected.length<=300?selected:queries[kind];
       regex.checked=regexModes[kind];
+      number.value=String(cm.getCursor().line-cm.firstLine()+1);
+      number.setAttribute('aria-invalid','false');
+      number.setCustomValidity('');
+      number.title='Enter a Markdown source line number';
       toggle.title=kind==='preview'?'Open Find and Replace in the Markdown editor':'Show replacement controls';
       bar.hidden=false;panes[kind].prepend(bar);panes[kind].classList.add('note-find-open');
       if(kind==='editor')cm.refresh();
@@ -194,9 +200,31 @@
     }
     function step(delta){if(matches.length)select(current+delta);}
     function jump(){
-      const n=Number(number.value);
-      if(Number.isInteger(n)&&n>=1&&n<=matches.length)select(n-1);
-      else{number.value=current>=0?String(current+1):'';}
+      const n=number.valueAsNumber,max=cm.lineCount();
+      if(!Number.isInteger(n)||n<1||n>max){
+        number.setAttribute('aria-invalid','true');
+        number.setCustomValidity('Enter a line number from 1 to '+max+'.');
+        number.reportValidity();return;
+      }
+      number.setCustomValidity('');
+      number.setAttribute('aria-invalid','false');
+      // Preview has no reliable one-to-one rendered line numbering.
+      // Keep the search term and reveal the real source editor instead.
+      if(active==='preview'){
+        const term=field.value,mode=regex.checked;
+        close(false);showSource?.();open('editor');
+        field.value=term;regex.checked=mode;refresh(false);
+      }
+      beforeNavigate?.();
+      const pos={line:cm.firstLine()+n-1,ch:0};
+      cm.setCursor(pos);cm.focus();cm.scrollIntoView(pos,0);
+      const rect=cm.charCoords(pos,'local'),info=cm.getScrollInfo();
+      cm.scrollTo(null,Math.max(0,(rect.top+rect.bottom-info.clientHeight)/2));
+      number.value=String(n);
+      // Select the next search hit logically, without moving the caret
+      // away from the requested line or changing the entered line number.
+      refresh(false);
+      afterNavigate?.('editor',pos);
     }
     function setReplaceExpanded(expanded){
       replaceExpanded=expanded;replaceRow.hidden=!expanded;
@@ -242,6 +270,7 @@
     replacement.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();applyReplacement(false);}});
     cm.on('optionChange',(_cm,option)=>{if(option==='readOnly'&&active)updateStatus();});
     field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();step(e.shiftKey?-1:1);}});
+    number.addEventListener('input',()=>{number.setCustomValidity('');number.setAttribute('aria-invalid','false');});
     number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();jump();}});
     prev.addEventListener('click',()=>step(-1));next.addEventListener('click',()=>step(1));
     go.addEventListener('click',jump);get('close').addEventListener('click',()=>close());

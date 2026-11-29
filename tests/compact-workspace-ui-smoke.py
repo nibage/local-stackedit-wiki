@@ -74,19 +74,35 @@ with sync_playwright() as pw:
     page.keyboard.press('Control+f')
     bar=page.locator('.edit-pane .note-find-bar')
     assert bar.is_visible()
-    bar.locator('.note-find-query').fill('Paragraph')
-    assert bar.locator('.note-find-count').inner_text().endswith('/ 165')
-    bar.locator('.note-find-number').fill('42')
+    # Go to line must work before entering any search query and may
+    # address a line number greater than the total number of matches.
+    bar.locator('.note-find-query').fill('')
+    assert bar.locator('.note-find-number').is_enabled()
+    assert bar.locator('.note-find-go').is_enabled()
+    assert bar.locator('.note-find-goto-label').inner_text().startswith('Go to line')
+    bar.locator('.note-find-number').fill('242')
     bar.locator('.note-find-number').press('Enter')
-    assert bar.locator('.note-find-count').inner_text()=='42 / 165'
+    assert page.evaluate("window.LocalWikiDebug.editor.cm.getCursor().line")==241
+    assert bar.locator('.note-find-count').inner_text()=='0 / 0'
+    assert bar.locator('.note-find-number').input_value()=='242'
     page.wait_for_function("""()=>{
       const cm=window.LocalWikiDebug.editor.cm,info=cm.getScrollInfo(),r=cm.charCoords(cm.getCursor('from'),'local');
       return Math.abs((r.top+r.bottom)/2-info.top-info.clientHeight/2)<4;
     }""")
+    bar.locator('.note-find-query').fill('Paragraph')
+    assert bar.locator('.note-find-count').inner_text().endswith('/ 165')
+    bar.locator('.note-find-number').fill('333')
+    bar.locator('.note-find-go').click()
+    assert page.evaluate("window.LocalWikiDebug.editor.cm.getCursor().line")==332
+    current=int(bar.locator('.note-find-count').inner_text().split('/')[0])
     bar.locator('.note-find-next').click()
-    assert bar.locator('.note-find-count').inner_text()=='43 / 165'
+    assert bar.locator('.note-find-count').inner_text()==f'{current+1} / 165'
     bar.locator('.note-find-prev').click()
-    assert bar.locator('.note-find-count').inner_text()=='42 / 165'
+    assert bar.locator('.note-find-count').inner_text()==f'{current} / 165'
+    assert bar.locator('.note-find-number').input_value()=='333'
+    bar.locator('.note-find-number').fill('99999')
+    bar.locator('.note-find-go').click()
+    assert bar.locator('.note-find-number').get_attribute('aria-invalid')=='true'
     # Explicit regex mode, including invalid patterns and captures.
     original=page.evaluate("window.LocalWikiDebug.editor.getValue()")
     bar.locator('.note-find-regex').check()
@@ -95,8 +111,10 @@ with sync_playwright() as pw:
     bar.locator('.note-find-query').fill('[')
     assert bar.locator('.note-find-query').get_attribute('aria-invalid')=='true'
     bar.locator('.note-find-query').fill(r'Paragraph (4[0-9])\b')
+    # Line 1 is before all ten matching headings.
     bar.locator('.note-find-number').fill('1')
     bar.locator('.note-find-go').click()
+    assert bar.locator('.note-find-count').inner_text()=='1 / 10'
     bar.locator('.note-find-replace-toggle').click()
     bar.locator('.note-find-replacement').fill('Section $1')
     bar.locator('.note-find-replacement').press('Enter')
@@ -118,9 +136,18 @@ with sync_playwright() as pw:
     bar=page.locator('.preview-pane .note-find-bar')
     bar.locator('.note-find-query').fill('Paragraph')
     assert bar.locator('.note-find-count').inner_text().endswith('/ 165')
-    bar.locator('.note-find-number').fill('100')
+    bar.locator('.note-find-next').click()
+    assert bar.locator('.note-find-count').inner_text()=='2 / 165'
+    # Go from preview to source, then reopen preview search.
+    bar.locator('.note-find-number').fill('222')
     bar.locator('.note-find-go').click()
-    assert bar.locator('.note-find-count').inner_text()=='100 / 165'
+    assert page.locator('.edit-pane .note-find-bar').is_visible()
+    assert page.evaluate("window.LocalWikiDebug.editor.cm.getCursor().line")==221
+    page.locator('#view-preview').click()
+    page.keyboard.press('Control+f')
+    bar=page.locator('.preview-pane .note-find-bar')
+    bar.locator('.note-find-query').fill('Paragraph')
+    bar.locator('.note-find-next').click()
     assert page.evaluate("CSS.highlights.get('wiki-find-current').size")==1
     page.wait_for_function("""()=>{const p=document.querySelector('#preview'),r=[...CSS.highlights.get('wiki-find-current')][0].getBoundingClientRect(),b=p.getBoundingClientRect();return Math.abs(r.top+r.height/2-b.top-p.clientHeight/2)<4;}""")
     bar.locator('.note-find-regex').check()
