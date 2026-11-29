@@ -66,6 +66,7 @@
             </div>
           </div>
   </header>
+  <div class="toolbar-scroll-track" id="topbar-scroll-track" hidden><input type="range" min="0" max="0" step="1" value="0" aria-label="Scroll the entire top bar horizontally"></div>
   <div class="workspace">
     <aside class="sidebar">
       <div class="sidebar-head"><strong id="filename" title="No note open">No note open</strong><strong id="selected-item" hidden></strong><button id="sidebar-collapse" type="button" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button></div>
@@ -164,6 +165,7 @@
 
           </div>
         </div>
+      <div class="toolbar-scroll-track" id="format-scroll-track" hidden><input type="range" min="0" max="0" step="1" value="0" aria-label="Scroll the entire formatting toolbar horizontally"></div>
       <div class="editor-grid" id="editor-grid" data-layout="split">
         <section class="pane edit-pane" aria-label="Markdown source"><textarea id="editor" spellcheck="false" disabled placeholder="Open a note or start typing to create one in the wiki root."></textarea></section>
         <section class="pane preview-pane" aria-label="Live Markdown preview"><div id="preview" class="markdown-preview"><div class="preview-placeholder"><h2>Welcome to your local wiki</h2><p>Markdown and math will appear here when you open a note.</p><p>Mermaid and ABC notation work offline when the libraries are bundled.</p></div></div></section>

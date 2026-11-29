@@ -87,6 +87,39 @@ with sync_playwright() as pw:
       const p=cm.charCoords({line:0,ch:0},'page'),b=cm.getWrapperElement().getBoundingClientRect();
       return p.left>=b.left && p.left<b.left+b.width*.5;
     }""")
+    # The actual text column and wrapped visual rows must be identical
+    # with and without the native gutter, on wide and narrower panes.
+    def source_geometry():
+        page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r))))")
+        return page.evaluate("""()=>{
+          const cm=window.LocalWikiDebug.editor.cm;
+          cm.scrollTo(0,0);
+          const root=cm.getWrapperElement(),line=root.querySelector('.CodeMirror-line');
+          const style=getComputedStyle(line),rect=line.getBoundingClientRect();
+          return {left:cm.charCoords({line:0,ch:0},'page').left,
+            width:rect.width-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight),
+            wrapHeight:cm.charCoords({line:1,ch:4999},'local').top-cm.charCoords({line:1,ch:0},'local').top};
+        }""")
+    for viewport_width in [1880,1100]:
+        page.set_viewport_size({'width':viewport_width,'height':1000})
+        for theme,target in [('stackedit',990),('dark',920)]:
+            page.locator('#theme-select').select_option(theme)
+            page.locator('#line-wrap-toggle').uncheck()
+            page.locator('#line-numbers-toggle').uncheck()
+            no_wrap=source_geometry()
+            page.locator('#line-wrap-toggle').check()
+            no_numbers=source_geometry()
+            page.locator('#line-numbers-toggle').check()
+            numbers=source_geometry()
+            assert abs(no_numbers['left']-numbers['left'])<2,(no_numbers,numbers)
+            assert abs(no_numbers['width']-numbers['width'])<2,(no_numbers,numbers)
+            assert abs(no_numbers['wrapHeight']-numbers['wrapHeight'])<2,(no_numbers,numbers)
+            assert abs(no_wrap['left']-numbers['left'])<2,(no_wrap,numbers)
+            assert numbers['wrapHeight']>0
+            if viewport_width==1880:
+                assert abs(numbers['width']-target)<3,(theme,numbers)
+    page.set_viewport_size({'width':1880,'height':1000})
+    page.locator('#theme-select').select_option('stackedit')
     page.locator('#line-wrap-toggle').check()
     page.locator('#line-numbers-toggle').check()
     page.evaluate("()=>window.LocalWikiDebug.editor.cm.setValue(window.originalEditorSource)")
@@ -466,11 +499,21 @@ with sync_playwright() as pw:
     assert page.locator('.format-toolbar').is_visible()
     # On a narrow viewport the entire row scrolls, not its subgroups.
     page.set_viewport_size({'width':800,'height':900})
-    for selector in ('header.topbar','.main-area>.format-toolbar'):
+    for selector,track_id in [('header.topbar','#topbar-scroll-track'),('.main-area>.format-toolbar','#format-scroll-track')]:
         bar=page.locator(selector)
+        track=page.locator(track_id)
+        slider=track.locator('input')
         assert bar.evaluate("el=>getComputedStyle(el).overflowX")=='auto'
         assert bar.evaluate("el=>el.scrollWidth>el.clientWidth")
+        track.wait_for(state='visible')
+        assert track.bounding_box()['height']>=8
+        slider.focus()
+        slider.press('End')
+        page.wait_for_function("s=>{const el=document.querySelector(s);return el.scrollLeft>0&&Math.abs(el.scrollLeft-(el.scrollWidth-el.clientWidth))<2}",arg=selector)
+        slider.press('Home')
+        page.wait_for_function("s=>document.querySelector(s).scrollLeft===0",arg=selector)
         assert bar.evaluate("el=>{el.scrollLeft=el.scrollWidth;return el.scrollLeft>0}")
+        page.wait_for_function("s=>Number(document.querySelector(s+' input').value)>0",arg=track_id)
         bar.evaluate("el=>{el.scrollLeft=0;}")
     page.locator('#auto-rerender-toggle').scroll_into_view_if_needed()
     assert page.locator('.format-toolbar').evaluate("el=>el.scrollLeft>0")

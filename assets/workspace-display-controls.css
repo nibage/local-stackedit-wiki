@@ -351,3 +351,49 @@
 
 :root[data-theme] .topbar #recent-folder-options{width:max-content;min-width:min(200px,calc(100vw - 16px));}
 :root[data-theme] .topbar #preview-export-options{width:max-content;min-width:min(108px,calc(100vw - 16px));}
+
+/* One reading column for centered Editor, in every gutter/wrap state.
+   Keep the native line wrappers full-width for fixed line numbers and use
+   per-line padding on real AND offscreen measurement lines. */
+:root[data-theme][data-centered="true"] #editor-grid[data-layout="edit"] .edit-pane .CodeMirror-lines{
+  width:auto!important;max-width:none!important;margin:0!important;
+  padding:13px 0 48px!important;
+}
+:root[data-theme="stackedit"][data-centered="true"] #editor-grid[data-layout="edit"] .edit-pane .CodeMirror-lines{
+  padding:10px 0 60px!important;
+}
+:root[data-theme][data-centered="true"] #editor-grid[data-layout="edit"] .edit-pane .CodeMirror :is(pre.CodeMirror-line,pre.CodeMirror-line-like){
+  padding-left:var(--wiki-editor-inset,24px)!important;
+  padding-right:var(--wiki-editor-right-inset,24px)!important;
+}
+/* Explicit whole-row scrollbar thumbs. Retain the native overflow surface
+   for trackpad/keyboard and focus scrolling but avoid duplicate bars.
+   The separate slim track cannot clip the controls or header dropdowns. */
+:root[data-theme] :is(header.topbar,.main-area>.format-toolbar){
+  scrollbar-width:none;
+}
+:root[data-theme] :is(header.topbar,.main-area>.format-toolbar)::-webkit-scrollbar{display:none;}
+.toolbar-scroll-track{
+  box-sizing:border-box;flex:0 0 10px;height:10px;min-width:0;width:100%;
+  padding:0;background:var(--panel-alt,var(--panel));
+  border-bottom:1px solid var(--line);overflow:hidden;
+}
+.toolbar-scroll-track[hidden]{display:none!important;}
+:root[data-theme] .toolbar-scroll-track input{
+  appearance:none;-webkit-appearance:none;display:block;width:100%;height:9px;
+  min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;
+  cursor:ew-resize;box-shadow:none;
+}
+.toolbar-scroll-track input::-webkit-slider-runnable-track{height:9px;background:transparent;}
+.toolbar-scroll-track input::-moz-range-track{height:9px;background:transparent;border:0;}
+.toolbar-scroll-track input::-webkit-slider-thumb{
+  appearance:none;-webkit-appearance:none;width:var(--toolbar-scroll-thumb,40px);height:8px;
+  border:1px solid transparent;border-radius:4px;background:var(--muted);
+}
+.toolbar-scroll-track input::-moz-range-thumb{
+  width:var(--toolbar-scroll-thumb,40px);height:6px;border:1px solid transparent;
+  border-radius:4px;background:var(--muted);
+}
+.toolbar-scroll-track input:hover::-webkit-slider-thumb,.toolbar-scroll-track input:focus-visible::-webkit-slider-thumb{background:var(--accent);}
+.toolbar-scroll-track input:hover::-moz-range-thumb,.toolbar-scroll-track input:focus-visible::-moz-range-thumb{background:var(--accent);}
+.toolbar-scroll-track input:focus-visible{outline:1px solid var(--accent);outline-offset:-1px;}

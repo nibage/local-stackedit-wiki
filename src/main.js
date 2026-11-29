@@ -345,24 +345,46 @@
     linesToggle.parentElement.title=linesToggle.disabled
       ?'Line numbers are available in Editor and Side by side modes.':'Show or hide source line numbers';
   }
-  // Let CodeMirror place its gutter natively. Never move the gutter to follow
-  // text: centered or horizontally scrolled lines must NOT move line numbers.
-  // The matching CSS keeps .CodeMirror-lines at full scroller width, and uses
-  // per-line padding for the source text instead of centering the line wrapper.
+  // The centered reading column belongs to the viewport, not to the
+  // gutter or the width of the longest unwrapped source line.
+  let editorGeometryFrame=0;
   function alignLineNumberGutter(){
-    const root=editor.cm.getWrapperElement();
-    root.querySelector('.CodeMirror-gutters')?.style.removeProperty('transform');
-    // Center only the text inside the source lines. CodeMirror's gutters and
-    // line wrapper remain pinned to the scroll origin, not inside a centered
-    // 990px-wide block. Use the scroller viewport, never an unwrapped line's
-    // potentially enormous scrollWidth, to compute the reading inset.
-    const viewport=editor.cm.getScrollerElement().clientWidth;
-    const target=themeSelect.value==='stackedit'?990:960;
-    const center=centerToggle.checked && selectedMode!=='split';
-    const inset=center?Math.max(12,Math.floor((viewport-target)/2)):12;
-    root.style.setProperty('--wiki-editor-inset',inset+'px');
+    const cm=editor.cm,root=cm.getWrapperElement();
+    const gutter=root.querySelector('.CodeMirror-gutters');
+    gutter?.style.removeProperty('transform');
+    // getScrollInfo excludes CodeMirror's internal 50px scroll gap and
+    // the real vertical scrollbar. It includes the native gutter.
+    const viewport=cm.getScrollInfo().clientWidth;
+    if(viewport<=0)return;
+    const centered=centerToggle.checked&&selectedMode==='edit';
+    let left=12,right=12;
+    if(centered){
+      const stackedit=document.documentElement.dataset.theme==='stackedit';
+      const target=stackedit?990:920; // match the Preview reading widths
+      // Reserve a small symmetric margin even on a narrow pane. Base
+      // it on the number of digits and text size, not on whether the
+      // gutter is currently visible, so switching numbers is stable.
+      const digits=String(Math.max(1,cm.lineCount())).length;
+      const fontSize=parseFloat(getComputedStyle(root).fontSize)||16;
+      const reserve=Math.max(stackedit?20:24,Math.ceil(digits*fontSize*.7)+19);
+      const margin=Math.floor(Math.min(Math.max(reserve,(viewport-target)/2),
+        Math.max(0,(viewport-80)/2)));
+      left=Math.max(0,margin-(gutter?.offsetWidth||0));
+      right=margin;
+    }
+    const l=left+'px',r=right+'px';
+    if(root.style.getPropertyValue('--wiki-editor-inset')===l&&
+       root.style.getPropertyValue('--wiki-editor-right-inset')===r)return;
+    root.style.setProperty('--wiki-editor-inset',l);
+    root.style.setProperty('--wiki-editor-right-inset',r);
+    // Padding changes alter wrapped heights and coordinate caches.
+    // Refresh once after the new geometry, never on every scroll.
+    if(!editorGeometryFrame)editorGeometryFrame=requestAnimationFrame(()=>{
+      editorGeometryFrame=0;editor.refresh();
+    });
   }
   editor.cm.on('refresh',alignLineNumberGutter);
+  editor.cm.on('update',alignLineNumberGutter);
   window.addEventListener('resize',alignLineNumberGutter);
   if(window.ResizeObserver){
     new ResizeObserver(alignLineNumberGutter).observe(editor.cm.getWrapperElement());
@@ -3204,6 +3226,40 @@
       else positionHeaderMenu(menu,anchor);
     }
   }
+  // A real, always-visible overflow thumb for each whole toolbar, even
+  // when the platform hides its native overlay scrollbars. Native scroll,
+  // focus reveal and keyboard movement continue to use the same surface.
+  function bindToolbarScroll(bar,track){
+    const slider=track.querySelector('input');
+    let frame=0;
+    function update(){
+      frame=0;
+      const max=Math.max(0,bar.scrollWidth-bar.clientWidth);
+      track.hidden=max<=1;
+      slider.max=String(max);
+      slider.value=String(Math.min(max,Math.max(0,bar.scrollLeft)));
+      if(max>1){
+        const width=track.clientWidth;
+        slider.style.setProperty('--toolbar-scroll-thumb',Math.min(width,Math.max(24,width*bar.clientWidth/bar.scrollWidth))+'px');
+        slider.setAttribute('aria-valuetext',Math.round(100*bar.scrollLeft/max)+'%');
+      }
+    }
+    function queue(){if(!frame)frame=requestAnimationFrame(update);}
+    slider.addEventListener('input',()=>{bar.scrollLeft=Number(slider.value);});
+    bar.addEventListener('scroll',queue,{passive:true});
+    window.addEventListener('resize',queue,{passive:true});
+    if(window.ResizeObserver){
+      const observer=new ResizeObserver(queue);
+      observer.observe(bar);
+      for(const child of bar.children)observer.observe(child);
+    }
+    const observer=new MutationObserver(queue);
+    observer.observe(bar,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','style']});
+    document.fonts?.ready.then(queue);
+    queue();
+  }
+  bindToolbarScroll(document.querySelector('header.topbar'),$('topbar-scroll-track'));
+  bindToolbarScroll(document.querySelector('.main-area>.format-toolbar'),$('format-scroll-track'));
   document.querySelector('header.topbar').addEventListener('scroll',updateHeaderMenus,{passive:true});
   window.addEventListener('resize',updateHeaderMenus,{passive:true});
   recentToggle.addEventListener('click',()=>void showRecentFolderMenu());
