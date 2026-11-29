@@ -115,7 +115,7 @@
     }
     return out;
   }
-  function make({cm,preview,beforeNavigate,afterNavigate,canReplace,showSource}){
+  function make({cm,preview,beforeNavigate,afterNavigate,canReplace,showSource,viewportFraction=0.75}){
     const panes={editor:cm.getWrapperElement().closest('.edit-pane'),preview:preview.closest('.preview-pane')};
     let active=null,lastPane='editor',matches=[],current=-1,marks=[],timer=null,observer=null;
     const queries={editor:'',preview:''},regexModes={editor:false,preview:false};
@@ -163,7 +163,7 @@
         if(scroll){
           beforeNavigate?.();cm.setSelection(m.from,m.to);cm.scrollIntoView(m,0);
           const rect=cm.charCoords(m.from,'local'),info=cm.getScrollInfo();
-          cm.scrollTo(null,Math.max(0,(rect.top+rect.bottom-info.clientHeight)/2));
+          cm.scrollTo(null,Math.max(0,(rect.top+rect.bottom)/2-info.clientHeight*viewportFraction));
           afterNavigate?.('editor',m.from);
         }
       }else{
@@ -171,7 +171,7 @@
         if(scroll){
           beforeNavigate?.();
           const range=matches[current],rect=range.getBoundingClientRect(),bounds=preview.getBoundingClientRect();
-          preview.scrollTop+=rect.top-bounds.top-preview.clientHeight/2+rect.height/2;
+          preview.scrollTop+=rect.top-bounds.top-preview.clientHeight*viewportFraction+rect.height/2;
           afterNavigate?.('preview',range.getBoundingClientRect());
           if(!hasHighlights){const selection=global.getSelection();selection.removeAllRanges();selection.addRange(range);}
         }
@@ -261,7 +261,7 @@
       const pos={line:cm.firstLine()+n-1,ch:0};
       cm.setCursor(pos);cm.focus();cm.scrollIntoView(pos,0);
       const rect=cm.charCoords(pos,'local'),info=cm.getScrollInfo();
-      cm.scrollTo(null,Math.max(0,(rect.top+rect.bottom-info.clientHeight)/2));
+      cm.scrollTo(null,Math.max(0,(rect.top+rect.bottom)/2-info.clientHeight*viewportFraction));
       number.value=String(n);
       // Select the next search hit logically, without moving the caret
       // away from the requested line or changing the entered line number.

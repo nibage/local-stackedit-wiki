@@ -87,7 +87,7 @@ with sync_playwright() as pw:
     assert bar.locator('.note-find-number').input_value()=='242'
     page.wait_for_function("""()=>{
       const cm=window.LocalWikiDebug.editor.cm,info=cm.getScrollInfo(),r=cm.charCoords(cm.getCursor('from'),'local');
-      return Math.abs((r.top+r.bottom)/2-info.top-info.clientHeight/2)<4;
+      return Math.abs((r.top+r.bottom)/2-info.top-info.clientHeight*.75)<4;
     }""")
     bar.locator('.note-find-query').fill('Paragraph')
     assert bar.locator('.note-find-count').inner_text().endswith('/ 165')
@@ -175,7 +175,7 @@ with sync_playwright() as pw:
     bar.locator('.note-find-query').fill('Paragraph')
     bar.locator('.note-find-next').click()
     assert page.evaluate("CSS.highlights.get('wiki-find-current').size")==1
-    page.wait_for_function("""()=>{const p=document.querySelector('#preview'),r=[...CSS.highlights.get('wiki-find-current')][0].getBoundingClientRect(),b=p.getBoundingClientRect();return Math.abs(r.top+r.height/2-b.top-p.clientHeight/2)<4;}""")
+    page.wait_for_function("""()=>{const p=document.querySelector('#preview'),r=[...CSS.highlights.get('wiki-find-current')][0].getBoundingClientRect(),b=p.getBoundingClientRect();return Math.abs(r.top+r.height/2-b.top-p.clientHeight*.75)<4;}""")
     bar.locator('.note-find-regex').check()
     bar.locator('.note-find-query').fill(r'Paragraph (9[0-9])\b')
     assert bar.locator('.note-find-count').inner_text().endswith('/ 10')
@@ -346,11 +346,12 @@ with sync_playwright() as pw:
     page.locator('#view-split').click()
     page.wait_for_function("""()=>{
       const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75');
-      const r=h.getBoundingClientRect();return Math.abs(r.top+r.height/2-p.getBoundingClientRect().top-p.clientHeight/2)<5;
+      const r=h.getBoundingClientRect();return Math.abs(r.top+r.height/2-p.getBoundingClientRect().top-p.clientHeight*.75)<5;
     }""")
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_top)<2
     assert page.evaluate('window.LocalWikiDebug.editor.cm.hasFocus()')
+    assert page.evaluate("document.activeElement===window.LocalWikiDebug.editor.cm.getInputField()")
     assert page.locator('.edit-pane .CodeMirror').evaluate("el=>el.classList.contains('CodeMirror-focused')")
     # Keyboard activation should return focus to the same caret too.
     page.locator('#view-split').focus()

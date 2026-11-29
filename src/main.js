@@ -10,7 +10,7 @@
     mode: $('mode'), rootName: $('root-name'), count: $('count'), grid: $('editor-grid')
   };
   const editor = window.LocalWikiEditor.make(ui.editor);
-  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:beginCenteredNavigation,afterNavigate:syncCenteredMatch,
+  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:beginCenteredNavigation,afterNavigate:syncCenteredMatch,viewportFraction:0.75,
     canReplace:()=>Boolean(activePath)&&bridge.getMode()==='readwrite'&&!operations.isBusy()&&!editor.cm.getOption('readOnly'),
     showSource:()=>{if(selectedMode==='preview')setView('edit');}});
   const wikiIndex = window.LocalWikiIndex.createIndex(bridge);
@@ -806,6 +806,7 @@
     return null;
   }
   // Center deliberate navigation independently of continuous scroll sync.
+  const NAVIGATION_VIEWPORT_FRACTION=0.75;
   let centeredNavigationFrame=0;
   function beginCenteredNavigation(){
     stopPreviewPositionTracking();themeScrollRestore=null;
@@ -822,12 +823,12 @@
     const cm=editor.cm,pos={line:Math.max(cm.firstLine(),Math.min(cm.lastLine(),line)),ch:Math.max(0,ch)};
     cm.scrollIntoView(pos,0);
     const rect=cm.charCoords(pos,'local'),info=cm.getScrollInfo();
-    cm.scrollTo(null,Math.max(0,(rect.top+rect.bottom-info.clientHeight)/2));
+    cm.scrollTo(null,Math.max(0,(rect.top+rect.bottom)/2-info.clientHeight*NAVIGATION_VIEWPORT_FRACTION));
   }
   function centerPreviewRect(rect){
     if(!rect)return;
     const root=ui.preview,bounds=root.getBoundingClientRect();
-    root.scrollTop+=rect.top-bounds.top-root.clientTop+(rect.height-root.clientHeight)/2;
+    root.scrollTop+=rect.top-bounds.top-root.clientTop+rect.height/2-root.clientHeight*NAVIGATION_VIEWPORT_FRACTION;
   }
   function centerPreviewElement(el){if(el)centerPreviewRect(el.getBoundingClientRect());}
   function syncCenteredMatch(origin,position){
@@ -836,11 +837,11 @@
     if(points.length<2)return;
     if(origin==='editor'){
       const rect=cm.charCoords(position,'local');
-      ui.preview.scrollTop=Math.max(0,mappedScroll(points,'editor',(rect.top+rect.bottom)/2)-ui.preview.clientHeight/2);
+      ui.preview.scrollTop=Math.max(0,mappedScroll(points,'editor',(rect.top+rect.bottom)/2)-ui.preview.clientHeight*NAVIGATION_VIEWPORT_FRACTION);
     }else{
       const bounds=ui.preview.getBoundingClientRect();
       const y=ui.preview.scrollTop+position.top-bounds.top-ui.preview.clientTop+position.height/2;
-      cm.scrollTo(null,Math.max(0,mappedScroll(points,'preview',y)-info.clientHeight/2));
+      cm.scrollTo(null,Math.max(0,mappedScroll(points,'preview',y)-info.clientHeight*NAVIGATION_VIEWPORT_FRACTION));
     }
   }
   function jumpToHeading(anchor) {
@@ -2604,7 +2605,7 @@
     if(source&&cm.getLineNumber(source)===line&&block.getBoundingClientRect().height<=ui.preview.clientHeight){
       centerPreviewElement(block);return;
     }
-    const top=points.length>2?mappedScroll(points,'editor',y)-ui.preview.clientHeight/2:
+    const top=points.length>2?mappedScroll(points,'editor',y)-ui.preview.clientHeight*NAVIGATION_VIEWPORT_FRACTION:
       ui.preview.scrollTop;
     writeSyncedTop('preview',Math.max(0,Math.min(ui.preview.scrollHeight-ui.preview.clientHeight,top)));
   }
@@ -3232,19 +3233,21 @@
   // In one-shot reveal mode this is an editor command, not a layout
   // switch. Prevent the mouse press from blurring the visible caret.
   $('view-split').addEventListener('mousedown',event=>{
-    if(event.button===0&&isCaretRevealAction()&&editor.cm.hasFocus())event.preventDefault();
+    if(event.button===0&&isCaretRevealAction()){
+      event.preventDefault();
+      cancelClickCenter();
+    }
   });
   document.querySelectorAll('.view-switch button[data-view]').forEach(b => b.addEventListener('click', () => {
     if(b.dataset.view==='split'&&selectedMode==='split'&&!scrollSyncEnabled){
       if(isCaretRevealAction()){
+        cancelClickCenter();
         const cm=editor.cm,scroll=cm.getScrollInfo();
+        // Restore actual input focus even if CodeMirror still reports its
+        // cached focus flag as true during the button's pointer event.
+        cm.focus();
+        cm.scrollTo(scroll.left,scroll.top);
         revealCaretInPreview();
-        // Keyboard activation (or a click from another focused control)
-        // must also return focus without changing selection or source scroll.
-        if(!cm.hasFocus()){
-          cm.focus();
-          cm.scrollTo(scroll.left,scroll.top);
-        }
       }
       return;
     }
