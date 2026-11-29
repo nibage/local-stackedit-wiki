@@ -88,33 +88,13 @@
   }
 }
 
-/* Size math relative to the surrounding preview text, independent of theme.
-   NativeMML can apply an inline font-size correction to its wrapper; use
-   the actual reader text size as the baseline instead. Only the root
-   math element is scaled, so scripts and fractions keep native proportions. */
-.markdown-preview .MathJax_MathML {
-  font-size:100%!important;
+/* Scale the math wrapper, not KaTeX's internal glyphs or script sizes.
+   The same wrapper size is captured in static export and PDF scaling. */
+.markdown-preview .math-expression .katex{font-size:1em;}
+.markdown-preview .math-expression[data-math-display="true"]{display:block;font-size:1.5em;}
+:root[data-centered="false"] .markdown-preview .math-expression[data-math-display="true"] :is(.katex-display,.katex-display > .katex){
+  text-align:left!important;margin-left:0!important;margin-right:auto!important;
 }
-.markdown-preview .MathJax_MathML math {
-  font-size:1em;
-}
-.markdown-preview .MathJax_MathML math[display="block"],
-.markdown-preview div.MathJax_MathML math,
-.markdown-preview .math-expression[data-math-display="true"] .MathJax_MathML math {
-  font-size:1.5em;
-}
-
-/* MathJax 2 NativeMML centres display math by default. Match the user's
-   document Center preference without changing inline formula layout. */
-:root[data-centered="false"] .markdown-preview .MathJax_Display,
-:root[data-centered="false"] .markdown-preview .MathJax_MathML[display="block"],
-:root[data-centered="false"] .markdown-preview math[display="block"],
-:root[data-centered="false"] .markdown-preview mjx-container[display="true"] {
-  text-align:left!important;
-  margin-left:0!important;
-  margin-right:auto!important;
-}
-
 /* Notepad++-style source gutter.
    Centering .CodeMirror-lines with auto margins shifts CodeMirror's absolute
    line-number wrappers away from the fixed scroller gutter. The old JavaScript
@@ -315,4 +295,18 @@
   .note-find-layout .note-find-replacement-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
   .note-find-layout .note-find-replacement{grid-column:1;grid-row:3;}
   .note-find-replace-actions{grid-column:2 / 4;grid-row:3;}
+}
+
+/* Without wrapping the CodeMirror sizer grows to the longest source line.
+   Auto margins would center the reading column in that huge scroll area.
+   Use the viewport-derived inset on individual lines in BOTH gutter modes. */
+:root[data-theme][data-line-wrapping="false"] .edit-pane .CodeMirror-lines{
+  width:auto!important;max-width:none!important;margin:0!important;
+  padding:13px 0 48px!important;
+}
+:root[data-theme="stackedit"][data-line-wrapping="false"] .edit-pane .CodeMirror-lines{
+  padding:10px 0 60px!important;
+}
+:root[data-theme][data-line-wrapping="false"] .edit-pane .CodeMirror-line{
+  padding-left:var(--wiki-editor-inset,12px)!important;padding-right:12px!important;
 }

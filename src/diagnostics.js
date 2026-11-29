@@ -26,7 +26,7 @@
       libraries: {
         marked: typeof global.marked?.parse === 'function',
         codeMirror: typeof global.CodeMirror === 'function',
-        mathJax: bool(global.MathJax?.Hub),
+        katex: bool(global.katex?.renderToString&&global.LocalWikiMathStyles),
         mermaid: bool(mermaid.mermaid),
         abcjs: bool(mermaid.abc),
         smokeTest: (function () {

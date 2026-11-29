@@ -45,9 +45,8 @@
     .wiki-export-preview :is(th,td){min-width:0!important;width:auto!important;max-width:none!important;
       overflow-wrap:anywhere!important;word-break:break-word!important;white-space:normal!important;}
     .wiki-export-preview :is(.bases-table-scroll,.wiki-bases-viewer){overflow:visible!important;height:auto!important;max-height:none!important;}
-    .wiki-export-preview :is(.MathJax_Display,.MathJax_MathML[display="block"],mjx-container[display="true"]){
-      display:block!important;text-align:center!important;margin-inline:auto!important;}
-    .wiki-export-preview math[display="block"]{text-align:center!important;margin-inline:auto!important;}
+    .wiki-export-preview:not([data-centered="false"]) math[display="block"]:not(.katex-mathml math){text-align:center!important;margin-inline:auto!important;}
+    .wiki-export-preview[data-centered="false"] :is(.katex-display,.katex-display > .katex){text-align:left!important;margin-left:0!important;margin-right:auto!important;}
     .wiki-export-preview :is(.wiki-export-original-pdf,.page-break-after){break-after:page;}
     .wiki-export-original-pdf{height:0!important;min-height:0!important;margin:0!important;padding:0!important;}
     .wiki-export-preview > :first-child{margin-top:0!important;}
@@ -322,7 +321,7 @@
         const ratio=Math.min(1,(PAGE.width-2*PAGE.margin)/Math.max(1,rect.width),contentHeight/Math.max(1,rect.height));
         if(ratio<1)math.style.setProperty('font-size',parseFloat(doc.defaultView.getComputedStyle(math).fontSize)*ratio+'px','important');
       }
-      for(const math of root.querySelectorAll('math[display="block"]')){
+      for(const math of root.querySelectorAll('math[display="block"]:not(.katex-mathml math)')){
         const children=Array.from(math.children).map(child=>child.getBoundingClientRect());
         const width=children.length?Math.max(...children.map(r=>r.right))-Math.min(...children.map(r=>r.left)):0;
         const ratio=Math.min(1,(PAGE.width-2*PAGE.margin)/Math.max(1,width),contentHeight/Math.max(1,math.getBoundingClientRect().height));

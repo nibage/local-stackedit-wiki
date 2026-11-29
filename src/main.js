@@ -1071,7 +1071,7 @@
         img.style.aspectRatio = size.width+' / '+size.height;
       });
       if (previewPosition) {
-        // MathJax, Mermaid, Canvas and local assets may change the DOM after
+        // Mermaid, Canvas and local assets may change the DOM after
         // initial rendering. Coalesce these changes into one animation frame.
         previewPositionObserver = new MutationObserver(queuePreviewPositionRestore);
         previewPositionObserver.observe(ui.preview, {
@@ -2330,11 +2330,6 @@
     // A pending 3-second debounce must never produce an outdated export.
     if (renderTimer) renderPreview(true);
     await exporter.waitForReady(ui.preview,()=>$('render-status').textContent.includes('Rendering:'));
-    // MathJax typesetting is asynchronous and must be fully committed before
-    // cloning the DOM; otherwise the standalone export may contain raw TeX.
-    if (window.MathJax?.Hub?.Queue) {
-      await new Promise(resolve=>window.MathJax.Hub.Queue(resolve));
-    }
     if (!activePath || activePath!==path)
       throw new Error('The selected note changed during export. Please retry.');
     const html=await exporter.build(ui.preview,{title:basename(path),theme:'current',format:kind});
@@ -2420,7 +2415,6 @@
           await loadImages(result.imageNodes,path,null,context);
           await loadAttachments(result.attachmentNodes,path,null,context);
           await window.LocalWikiPreviewExport.waitForReady(preview);
-          if(window.MathJax?.Hub?.Queue)await new Promise(resolve=>window.MathJax.Hub.Queue(resolve));
           try{return await window.LocalWikiPreviewExport.build(preview,{title:basename(path),mapLink});}
           finally{disposeStructured(preview);preview.replaceChildren();context.imageCache.clear();context.urls.forEach(url=>URL.revokeObjectURL(url));context.urls.length=0;}
         }});
@@ -3434,7 +3428,7 @@
     const details = $('renderer-details'); details.replaceChildren();
     const items = [
       ['Markdown (marked)', !!window.marked],
-      ['Math (MathJax)', !!(window.MathJax && window.MathJax.Hub)],
+      ['Math (KaTeX)', !!(window.katex && window.LocalWikiMathStyles)],
       ['Mermaid diagrams', status.mermaid],
       ['ABC music notation', status.abc]
     ];

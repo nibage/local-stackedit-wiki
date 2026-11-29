@@ -26,19 +26,18 @@ selected CSS pixel size (18 px becomes 13.5 PDF points). Text baselines and ordi
 any immediately preceding heading. It moves to the next page only if it does
 not fit the remaining space; adjacent figures can share a page. Headings stay with the start of
 the following block. Tables wrap and repeat their own header on continuation
-pages. Display math, tables and rich graphics are centered. Large diagrams are
+pages. Display math follows the Center setting; tables and rich graphics use the export layout. Large diagrams are
 reduced to fit the available width/height. Their full bounds are reserved before
 PDF insertion points are measured, preventing a PDF from interrupting a medium.
 Long prose and Bases tables flow across
 pages. A single table row taller than a page may continue across pages.
 
-Exported mathematics uses KaTeX, the same typesetter used by upstream
+Live and exported mathematics use KaTeX, the same typesetter used by upstream
 StackEdit's [math extension](https://github.com/benweet/stackedit/blob/master/src/extensions/katexExtension.js).
 Original TeX is rendered into static HTML/accessible MathML with 20 embedded
 WOFF2 font faces. The HTML works without scripts, installed math fonts or a
 network connection. PDF paints this same typesetting, including integral sizes,
-fractions, limits and inline baselines. The editor keeps its selectable native
-MathML and MathJax context menu. KaTeX is bundled under MIT with version and
+fractions, limits and inline baselines. KaTeX provides selectable visual HTML and accessible MathML in the live preview; the MathJax-specific context menu is no longer present. KaTeX is bundled under MIT with version and
 SHA-512 provenance in `vendor/katex/SOURCE.json`.
 
 Ordinary exported tables discard captured viewport heights and vertical scroll

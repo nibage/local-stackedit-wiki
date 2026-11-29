@@ -111,13 +111,13 @@ def run(root, browser_path=None):
                 preview.querySelectorAll('.visualization-abc svg').length === 1;
         }''', timeout=15000)
         assert not page.locator('#release-preview .visualization svg script').count(), 'SVG obsahuje script'
-        # Unlike the old SVG output, native MathML contains actual selectable text.
+        # KaTeX provides accessible MathML and selectable visual HTML.
         page.wait_for_function("""() =>
-            document.querySelector('#release-preview .MathJax_MathML math mi') !== null
+            document.querySelector('#release-preview .katex-mathml math mi') !== null
         """,timeout=20000)
         # The same formula is rendered inline and as display math. Check
         # actual computed sizes at two reader sizes in every theme.
-        page.wait_for_function("document.querySelectorAll('#release-preview .MathJax_MathML math').length === 2")
+        page.wait_for_function("document.querySelectorAll('#release-preview .katex-mathml math').length === 2")
         original_theme=page.locator('html').get_attribute('data-theme')
         for theme in ('light','dark','stackedit'):
             for size in (16,20):
@@ -125,7 +125,7 @@ def run(root, browser_path=None):
                     document.documentElement.dataset.theme=theme;
                     const area=document.querySelector('#release-preview');
                     area.style.fontSize=size+'px';
-                    return [...area.querySelectorAll('.MathJax_MathML math')].map(math=>
+                    return [...area.querySelectorAll('.math-expression .katex')].map(math=>
                         parseFloat(getComputedStyle(math).fontSize));
                 }""",{'theme':theme,'size':size})
                 assert sizes==[size,size*1.5],(theme,size,sizes)
@@ -135,7 +135,7 @@ def run(root, browser_path=None):
             document.querySelector('#release-preview').style.removeProperty('font-size');
         }""",original_theme)
         selection = page.evaluate("""() => {
-            const math = document.querySelector('#release-preview .MathJax_MathML math');
+            const math = document.querySelector('#release-preview .katex-html');
             const range = document.createRange();
             range.selectNodeContents(math);
             const selection = window.getSelection();
@@ -147,7 +147,7 @@ def run(root, browser_path=None):
         normalized = unicodedata.normalize('NFKC', selection)
         assert 'E' in normalized and 'm' in normalized and 'c' in normalized, normalized
         # Real mouse drag over the formula must also select visible mathematical glyphs.
-        formula = page.locator('#release-preview .MathJax_MathML math').first
+        formula = page.locator('#release-preview .katex-html').first
         box = formula.bounding_box()
         assert box and box['width'] > 15, box
         y = box['y'] + box['height'] / 2
@@ -157,10 +157,9 @@ def run(root, browser_path=None):
         page.mouse.up()
         mouse_selection = unicodedata.normalize('NFKC',
             page.evaluate("window.getSelection().toString()"))
-        assert mouse_selection.strip(), 'MathML formula cannot be selected by mouse'
+        assert mouse_selection.strip(), 'KaTeX formula cannot be selected by mouse'
 
-        # MathJax's contextual math menu must remain registered.
-        assert page.evaluate("Boolean(window.MathJax && MathJax.Extension.MathMenu)"), 'MathMenu unavailable'
+        assert page.evaluate("Boolean(window.katex && !window.MathJax)"), 'Unexpected math engine'
 
         for kind in ('mermaid', 'abc'):
             with page.expect_download(timeout=10000) as pending:
@@ -175,13 +174,6 @@ def run(root, browser_path=None):
             if kind == 'abc':
                 assert root_svg.get('width') and root_svg.get('height'), 'ABC SVG musí mít samostatné rozměry'
                 assert any(element.tag.endswith('path') for element in root_svg.iter()), 'ABC SVG neobsahuje notové glyfy'
-        # The MathJax right-click source menu must actually open, not just load.
-        page.evaluate("window.getSelection().removeAllRanges()")
-        page.locator('#release-preview .MathJax_MathML').first.click(button='right')
-        page.wait_for_function("""() => {
-            const menu=document.querySelector('.MathJax_ContextMenu');
-            return menu && getComputedStyle(menu).display !== 'none';
-        }""",timeout=5000)
         assert not failures, json.dumps(failures, ensure_ascii=False)
         browser.close()
     return result

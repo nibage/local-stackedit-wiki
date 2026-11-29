@@ -1,4 +1,4 @@
-/* Static offline KaTeX export, matching StackEdit's math typesetter. */
+/* Shared offline KaTeX typesetting for live previews and static exports. */
 (function(global){
   'use strict';
   const base=document.currentScript?.src||document.baseURI;
@@ -15,6 +15,8 @@
     return pending;
   }
   function expression(element){
+    if(element.dataset?.mathTex!==undefined)
+      return {tex:element.dataset.mathTex,display:element.dataset.mathDisplay==='true'};
     const script=element.querySelector('script[type^="math/tex"]');
     if(script)return {tex:script.textContent,display:/mode\s*=\s*display/.test(script.type)};
     const source=element.textContent.trim();
@@ -22,17 +24,35 @@
       if(source.startsWith(open)&&source.endsWith(close))return {tex:source.slice(open.length,-close.length),display};
     return null;
   }
+  function markup(engine,item){
+    return engine.renderToString(item.tex,{displayMode:item.display,output:'htmlAndMathml',
+      throwOnError:false,trust:false,strict:'ignore',maxExpand:1000,maxSize:50});
+  }
+  function renderLive(container){
+    if(!global.katex||!global.LocalWikiMathStyles)return;
+    const doc=container.ownerDocument||document;
+    if(!doc.getElementById('local-wiki-katex-styles')){
+      const style=doc.createElement('style');style.id='local-wiki-katex-styles';
+      style.textContent=global.LocalWikiMathStyles;doc.head.append(style);
+    }
+    for(const element of container.querySelectorAll('.math-expression')){
+      const item=expression(element);if(!item)continue;
+      element.dataset.mathTex=item.tex;
+      element.dataset.mathDisplay=String(item.display);
+      element.innerHTML=markup(global.katex,item);
+    }
+  }
   async function render(source,copy){
     const originals=Array.from(source.querySelectorAll('.math-expression'));
     if(!originals.length)return '';
     const engine=await library(),copies=copy.querySelectorAll('.math-expression');
     for(const [index,element] of originals.entries()){
       const item=expression(element),target=copies[index];if(!item||!target)continue;
-      const markup=engine.renderToString(item.tex,{displayMode:item.display,output:'htmlAndMathml',
-        throwOnError:false,trust:false,strict:'ignore',maxExpand:1000,maxSize:50});
+      const rendered=markup(engine,item);
       // TeX is handled only by the bundled parser with unsafe HTML/URL commands
       // disabled. No source HTML is inserted into the exported document.
-      target.innerHTML=markup;
+      target.innerHTML=rendered;
+      delete target.dataset.mathTex;
       for(const key of ['width','height','min-width','max-width','min-height','max-height','position','left','right','top','bottom','transform','overflow-x','overflow-y'])target.style.removeProperty(key);
       target.style.display=item.display?'block':'inline';
       target.classList.add('wiki-export-math');
@@ -40,5 +60,5 @@
     }
     return global.LocalWikiMathStyles;
   }
-  global.LocalWikiMathExport={render,expression};
+  global.LocalWikiMathExport={render,expression,renderLive};
 })(window);

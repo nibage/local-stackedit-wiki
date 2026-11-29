@@ -221,22 +221,6 @@
     fragment.prepend(details);
     return true;
   }
-  // Chromium's native MathML implements mathvariant="normal", but older
-  // MathJax 2 output can rely on legacy variant fonts for blackboard bold.
-  // Emit the equivalent Unicode mathematical letters in the rendered DOM,
-  // not in the Markdown or MathJax's underlying TeX source.
-  function normalizeDoubleStruck(container){
-    const special={C:0x2102,H:0x210D,N:0x2115,P:0x2119,Q:0x211A,R:0x211D,Z:0x2124};
-    for(const node of container.querySelectorAll('math :is(mi,mn)[mathvariant="double-struck"]')){
-      const value=node.textContent;
-      if(!/^[A-Za-z0-9]+$/.test(value))continue;
-      node.textContent=Array.from(value,ch=>{
-        const cp=ch.codePointAt(0);
-        return String.fromCodePoint(special[ch]??(cp>=97?0x1D552+cp-97:cp>=65?0x1D538+cp-65:0x1D7D8+cp-48));
-      }).join('');
-      node.setAttribute('mathvariant','normal');
-    }
-  }
   // Match actual GFM task tokens to exact Markdown lines. A raw HTML
   // checkbox is never editable; ambiguous mappings fail closed.
   const TASK_LINE=/^(?:(?:[ \t]*>[ \t]*)+)?[ \t]*(?:[-+*]|\d+[.)])[ \t]+\[([ xX])\](?=[ \t]|$)/;
@@ -355,9 +339,9 @@
       }
     }
     const diagrams = global.LocalWikiDiagrams ? global.LocalWikiDiagrams.enhance(container, options.onDiagramUpdate) : { ready: 0, missing: 0 };
-    if (expressions.length && global.MathJax && global.MathJax.Hub) {
-      try { global.MathJax.Hub.Queue(['Typeset', global.MathJax.Hub, container],()=>normalizeDoubleStruck(container)); }
-      catch (err) { console.warn('MathJax:', err); }
+    if(expressions.length&&global.LocalWikiMathExport){
+      try{global.LocalWikiMathExport.renderLive(container);}
+      catch(err){console.warn('KaTeX:',err);}
     }
     return { imageNodes: Array.from(container.querySelectorAll('img[data-local-source]')), attachmentNodes, headings: idx, expressions: expressions.length, callouts, properties, diagrams };
   }

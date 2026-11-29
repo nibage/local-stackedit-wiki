@@ -24,19 +24,8 @@
   <link rel="stylesheet" href="assets/stackedit-fidelity.css">
   <link rel="stylesheet" href="vendor/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="vendor/codemirror/addon/dialog/dialog.css">
-  <script>
-    window.MathJax = {
-      jax: ['input/TeX', 'output/NativeMML'],
-      extensions: ['tex2jax.js', 'MathMenu.js'],
-      tex2jax: { inlineMath: [['\\(','\\)'], ['$', '$']], displayMath: [['\\[','\\]'], ['$$','$$']], processEscapes: true, ignoreClass: 'no-mathjax' },
-      TeX: { extensions: ['AMSmath.js', 'AMSsymbols.js'] },
-      NativeMML: { scale: 100 },
-      showMathMenu: true,
-      messageStyle: 'none',
-      skipStartupTypeset: true
-    };
-  </script>
-  <script src="vendor/MathJax/MathJax.js"></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="assets/math-export-styles.js"></script>
 </head>
 <body>
 <div class="app-shell">

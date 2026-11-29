@@ -19,3 +19,23 @@ test('math export reads original TeX and display mode instead of flattened MathM
   const raw={querySelector:()=>null,textContent:'$x_1$'};
   assert.equal(e(raw).tex,'x_1');assert.equal(e(raw).display,false);
 });
+
+test('live KaTeX keeps original TeX for exports and refuses trusted HTML',()=>{
+  const source='\\forall n\\in\\mathbb{N}';
+  const element={dataset:{mathDisplay:'true'},textContent:'$$'+source+'$$',querySelector:()=>null};
+  const calls=[],styles=[];
+  const doc={getElementById:()=>styles[0],createElement:()=>({}),head:{append:s=>styles.push(s)}};
+  const container={ownerDocument:doc,querySelectorAll:()=>[element]};
+  const window={LocalWikiMathStyles:'.katex{}',katex:{renderToString(tex,options){calls.push({tex,options});return '<span class="katex">rendered</span>';}}};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'src/math-export.js'),'utf8'),{window,document:{currentScript:{src:'file:///wiki/src/math-export.js'}}});
+  window.LocalWikiMathExport.renderLive(container);
+  element.textContent='duplicate rendered and semantic text';
+  window.LocalWikiMathExport.renderLive(container);
+  assert.equal(styles.length,1);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].tex,source);
+  assert.equal(calls[1].tex,source);
+  assert.equal(calls[0].options.trust,false);
+  assert.equal(calls[0].options.displayMode,true);
+  assert.equal(window.LocalWikiMathExport.expression(element).tex,source);
+});

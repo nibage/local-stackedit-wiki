@@ -72,6 +72,25 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#preview h2')")
     # Note-local find is shared by both panes, with exact counts and Go to.
     page.locator('#view-edit').click()
+    # Long unwrapped source lines must not push the reading column offscreen.
+    page.evaluate("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm;
+      window.originalEditorSource=cm.getValue();
+      cm.setValue('short visible line\\n'+'X'.repeat(5000));
+    }""")
+    page.locator('#center-content-toggle').check()
+    page.locator('#line-numbers-toggle').uncheck()
+    page.locator('#line-wrap-toggle').uncheck()
+    page.wait_for_function("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm;
+      cm.scrollTo(0,0);
+      const p=cm.charCoords({line:0,ch:0},'page'),b=cm.getWrapperElement().getBoundingClientRect();
+      return p.left>=b.left && p.left<b.left+b.width*.5;
+    }""")
+    page.locator('#line-wrap-toggle').check()
+    page.locator('#line-numbers-toggle').check()
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.setValue(window.originalEditorSource)")
+    page.locator('#render-now').click()
     page.evaluate("()=>window.LocalWikiDebug.editor.cm.focus()")
     page.keyboard.press('Control+f')
     bar=page.locator('.edit-pane .note-find-bar')

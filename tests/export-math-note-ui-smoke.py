@@ -1,4 +1,4 @@
-"""Real MathJax input exports through KaTeX; YAML/table/media regressions."""
+"""Shared live and exported KaTeX; YAML/table/media regressions."""
 from pathlib import Path
 from base64 import b64decode
 from playwright.sync_api import sync_playwright
@@ -15,8 +15,22 @@ with sync_playwright() as pw:
       LocalWikiRender.render(note,document.querySelector('#preview'));
       document.querySelector('#preview details').open=true;
     }""",note)
-    page.wait_for_function("document.querySelector('#preview .MathJax_MathML math')&&document.querySelectorAll('#preview .visualization svg').length===2")
-    page.evaluate('async()=>{await new Promise(resolve=>MathJax.Hub.Queue(resolve));await document.fonts.ready;}')
+    page.wait_for_function("document.querySelector('#preview .katex-html')&&document.querySelectorAll('#preview .visualization svg').length===2")
+    page.evaluate('async()=>{await document.fonts.ready;}')
+    assert page.locator('#preview .katex-html').count()==3
+    assert page.evaluate("!window.MathJax")
+    measure="""root=>{
+      const display=root.querySelector('.katex-display');
+      const art=display.querySelector('.katex-html').getBoundingClientRect();
+      return art.left-display.getBoundingClientRect().left;
+    }"""
+    page.evaluate("()=>document.documentElement.dataset.centered='true'")
+    assert page.locator('#preview').evaluate(measure)>20
+    page.evaluate("()=>document.documentElement.dataset.centered='false'")
+    assert abs(page.locator('#preview').evaluate(measure))<3
+    left_html=page.evaluate("async()=>await LocalWikiPreviewExport.build(document.querySelector('#preview'),{title:'Left aligned math'})")
+    left_pdf_html=page.evaluate("async()=>await LocalWikiPreviewExport.build(document.querySelector('#preview'),{format:'pdf'})")
+    page.evaluate("()=>document.documentElement.dataset.centered='true'")
     typography=page.evaluate("""()=>{
       const style=el=>{const c=getComputedStyle(el);return [c.fontFamily,c.fontSize,c.lineHeight,c.fontWeight]};
       return {yaml:style(document.querySelector('#preview .obsidian-properties pre')),code:style(document.querySelector('#preview pre>code')),
@@ -58,6 +72,11 @@ with sync_playwright() as pw:
       const bytes=await LocalWikiPdfWriter.build(html);let binary='';for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary);
     }""")
     (OUT/'regression.pdf').write_bytes(b64decode(result))
+    for left in (left_html,left_pdf_html):
+        target.set_content(left,wait_until='load')
+        target.evaluate('async()=>{await document.fonts.ready}')
+        assert target.locator('.wiki-export-preview').get_attribute('data-centered')=='false'
+        assert abs(target.locator('.wiki-export-preview').evaluate(measure))<3
     firefox=pw.firefox.launch(headless=True)
     ff=firefox.new_page();ff.route('http**://**/*',lambda r:(network.append(r.request.url),r.abort()))
     ff.set_content(html,wait_until='load');ff.evaluate('async()=>{await document.fonts.ready}')

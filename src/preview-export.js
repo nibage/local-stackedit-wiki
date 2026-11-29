@@ -35,6 +35,9 @@
     'display:block!important;max-width:100%!important;'+
     'margin-left:auto!important;margin-right:auto!important;}'+
     '.wiki-export-preview[data-centered="false"] :is(.visualization > svg,table:not(.bases-table)) {margin-left:0!important;margin-right:auto!important;}'+
+    '.wiki-export-preview .wiki-export-math .katex{font-size:1em;}'+
+    '.wiki-export-preview[data-centered="false"] :is(.wiki-export-math[data-math-display="true"],.katex-display,.katex-display > .katex){text-align:left!important;margin-left:0!important;margin-right:auto!important;}'+
+    '.wiki-export-preview[data-centered="false"] math[display="block"]:not(.katex-mathml math){width:max-content!important;max-width:100%!important;margin-left:0!important;margin-right:auto!important;}'+
     '.wiki-export-preview .wiki-attachment-embed > video {height:auto!important;}'+
     '.wiki-export-preview :is(.wiki-export-structured,.wiki-export-static-graph,'+
     '.wiki-export-pdf-pages) {margin-left:auto!important;margin-right:auto!important;}'+
