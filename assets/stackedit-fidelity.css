@@ -119,3 +119,16 @@
   color:var(--stackedit-source-marker);font-weight:400;
   font-style:normal;text-decoration:none;
 }
+
+/* Markdown tables are fixed-column source text, even when the rest of the
+   StackEdit editor uses proportional Lato. Keep each token the same width
+   (including links, emphasis and inline code) and keep the user's text size.
+   The rendered table and other source lines are not affected. */
+:root[data-theme="stackedit"] .edit-pane .CodeMirror pre.wiki-source-table,
+:root[data-theme="stackedit"] .edit-pane .CodeMirror pre.wiki-source-table span {
+  font-family:"Roboto Mono","Lucida Console",monospace!important;
+  font-size:inherit!important;
+  font-weight:400!important;font-style:normal!important;
+  font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0;
+  letter-spacing:normal!important;
+}

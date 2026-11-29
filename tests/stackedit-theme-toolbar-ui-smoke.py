@@ -109,6 +109,23 @@ with sync_playwright() as pw:
     page.locator('#theme-select').select_option('stackedit')
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getOption("mode").highlightFormatting') is True
     assert page.evaluate('window.LocalWikiDebug.editor.getValue()')==source
+    # Tables use a single monospaced font; body prose retains Lato.
+    table_source='Ordinary prose\n\n| Wide | **Name** |\n| ---- | -------- |\n| iii  | `code`   |\n\nAfter table'
+    page.evaluate("value=>window.LocalWikiDebug.editor.cm.setValue(value)",table_source)
+    rows=cm.locator('pre.wiki-source-table')
+    rows.first.wait_for()
+    assert rows.count()==3
+    for line in rows.all():
+        assert 'Roboto Mono' in line.evaluate('(el)=>getComputedStyle(el).fontFamily')
+        assert line.evaluate('(el)=>getComputedStyle(el).fontSize')=='18px'
+        assert line.evaluate("(el)=>[...el.querySelectorAll('span')].every(s=>{const c=getComputedStyle(s);return c.fontSize==='18px'&&c.fontWeight==='400'&&c.fontFamily.includes('Roboto Mono')})")
+    assert 'Lato' in cm.locator('pre.CodeMirror-line',has_text='Ordinary prose').evaluate('(el)=>getComputedStyle(el).fontFamily')
+    assert page.evaluate('window.LocalWikiDebug.editor.getValue()')==table_source
+    page.locator('#theme-select').select_option('dark')
+    assert rows.count()==0
+    page.locator('#theme-select').select_option('stackedit')
+    rows.first.wait_for()
+    assert rows.count()==3
     page.locator('#view-split').click()
 
     page.evaluate("""() => {

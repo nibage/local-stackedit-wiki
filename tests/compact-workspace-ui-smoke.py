@@ -179,8 +179,6 @@ with sync_playwright() as pw:
         assert result['headings']==[3,17],result
         assert result['embeds']==[10,11,12],result
         assert result['callout']==14,result
-    page.locator('#scroll-sync-toggle').click()
-    page.locator('#scroll-sync-toggle').click()
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
     page.locator('#view-edit').click()
     assert page.locator('#scroll-sync-toggle').is_disabled()

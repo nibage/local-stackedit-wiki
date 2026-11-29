@@ -54,7 +54,7 @@
     const lines = body.split('\n');
     let fence = null, mathBlock = null;
     const out = [], sourceLines=[];
-    const sourceOffset=frontmatter===null?0:frontmatter.split('\n').length+2;
+    const sourceOffset=String(source).replace(/\r\n?/g,'\n').split('\n').length-lines.length;
     let mathStart=0;
     function emit(value,sourceLine){out.push(value);sourceLines.push(sourceOffset+sourceLine);}
     for (let i=0;i<lines.length;i++) {

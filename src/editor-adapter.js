@@ -19,7 +19,48 @@
     });
     let suppressed = false;
     const listeners = new Set();
-    cm.on('change', () => { if (!suppressed) for (const listener of listeners) listener(); });
+    let tableStyling=false,tableTimer=null,tableLines=new Set();
+    const tableClass='wiki-source-table';
+    function updateTableLines(){
+      clearTimeout(tableTimer);tableTimer=null;
+      const next=new Set();
+      if(tableStyling&&global.marked?.lexer){
+        try{
+          const source=cm.getValue('\n');
+          const body=global.LocalWikiRender?.extractFrontmatter(source).body??source;
+          const normalized=body.replace(/^( *)(\t+)/gm,(_,spaces,tabs)=>spaces+'    '.repeat(tabs.length));
+          const tokens=global.marked.lexer(normalized,{gfm:true,breaks:true});
+          let offset=0,line=source.split('\n').length-body.split('\n').length;
+          for(const token of tokens){
+            const raw=token.raw||'';
+            const found=normalized.indexOf(raw,offset);
+            const start=found>=0?found:offset;
+            line+=(normalized.slice(offset,start).match(/\n/g)||[]).length;
+            if(token.type==='table'){
+              const end=line+(raw.trimEnd().match(/\n/g)||[]).length;
+              for(let n=line;n<=end&&n<=cm.lastLine();n++)
+                if(n>=cm.firstLine())next.add(cm.getLineHandle(n));
+            }
+            offset=start+raw.length;line+=(raw.match(/\n/g)||[]).length;
+          }
+        }catch(_){/* Editing remains available if tokenization fails. */}
+      }
+      cm.operation(()=>{
+        for(const handle of tableLines)
+          if(!next.has(handle)&&cm.getLineNumber(handle)!=null)cm.removeLineClass(handle,'text',tableClass);
+        for(const handle of next)
+          if(!tableLines.has(handle))cm.addLineClass(handle,'text',tableClass);
+        tableLines=next;
+      });
+    }
+    function queueTableLines(){
+      if(!tableStyling)return;
+      clearTimeout(tableTimer);tableTimer=setTimeout(updateTableLines,100);
+    }
+    cm.on('change', () => {
+      queueTableLines();
+      if (!suppressed) for (const listener of listeners) listener();
+    });
     function wrap(prefix, suffix = prefix, placeholder = 'text') {
       const content = cm.getSelection() || placeholder;
       const from = cm.getCursor('from');
@@ -84,8 +125,11 @@
       // their content. Opt in only for StackEdit; other themes keep GFM.
       setFormattingHighlight: enabled => {
         const mode=cm.getOption('mode');
-        if(Boolean(mode?.highlightFormatting)===Boolean(enabled))return;
-        cm.setOption('mode',enabled?{name:'gfm',highlightFormatting:true}:'gfm');
+        if(Boolean(mode?.highlightFormatting)!==Boolean(enabled))
+          cm.setOption('mode',enabled?{name:'gfm',highlightFormatting:true}:'gfm');
+        if(tableStyling!==Boolean(enabled)){
+          tableStyling=Boolean(enabled);updateTableLines();
+        }
       },
       onChange: fn => listeners.add(fn),
       refresh: () => cm.refresh(),
