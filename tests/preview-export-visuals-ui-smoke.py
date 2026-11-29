@@ -223,14 +223,32 @@ with sync_playwright() as pw:
     base_text=live_html.locator('.bases-table td').first
     original_canvas_font=canvas_text.evaluate('(el)=>getComputedStyle(el).fontSize')
     original_drawio_font=drawio_text.evaluate('(el)=>getComputedStyle(el).fontSize')
-    canvas_width=graph.bounding_box()['width']
+    # Proportional font changes preserve the original internal layout.
+    # Start below Fit width so a larger font can visibly enlarge the board.
+    canvas_control.select_option('50')
+    card=graph.locator('.canvas-node').first
+    initial_card=card.bounding_box()
+    initial_graph=graph.bounding_box()
+    metrics=lambda:canvas_text.evaluate('(el)=>[el.clientWidth,el.clientHeight,el.scrollWidth,el.scrollHeight]')
+    initial_metrics=metrics()
+    ref=float(original_canvas_font.removesuffix('px'))
     canvas_font.select_option('19')
-    assert canvas_text.evaluate('(el)=>getComputedStyle(el).fontSize')=='19px'
-    assert drawio_text.evaluate('(el)=>getComputedStyle(el).fontSize')==original_drawio_font
-    assert abs(graph.bounding_box()['width']-canvas_width)<1
-    canvas_font.select_option('original')
+    factor=19/ref
+    assert abs(float(graph.evaluate("el=>el.style.getPropertyValue('--export-canvas-font-scale')"))-factor)<0.001
     assert canvas_text.evaluate('(el)=>getComputedStyle(el).fontSize')==original_canvas_font
+    assert drawio_text.evaluate('(el)=>getComputedStyle(el).fontSize')==original_drawio_font
+    # Fonts, card geometry and edge coordinates are transformed together.
+    assert abs(card.bounding_box()['width']/initial_card['width']-factor)<0.02
+    assert abs(card.bounding_box()['height']/initial_card['height']-factor)<0.02
+    assert metrics()==initial_metrics
+    assert abs(graph.bounding_box()['width']/initial_graph['width']-factor)<0.02
+    canvas_font.select_option('original')
+    assert abs(card.bounding_box()['width']-initial_card['width'])<1
+    assert graph.evaluate("el=>el.style.getPropertyValue('--export-canvas-font-scale')")==''
     canvas_font.select_option('19')
+    assert metrics()==initial_metrics
+    canvas_control.select_option('fit')
+    assert abs(graph.bounding_box()['width']-live_html.locator('.wiki-canvas-viewer').bounding_box()['width'])<2
     drawio_font.select_option('23')
     assert drawio_text.evaluate('(el)=>getComputedStyle(el).fontSize')=='23px'
     bases_font.select_option('global')
@@ -247,7 +265,9 @@ with sync_playwright() as pw:
     assert downloaded.locator('.wiki-export-static-graph').get_attribute('data-export-diagram-size')=='fit'
     assert downloaded.locator('.wiki-drawio-viewer > svg').get_attribute('data-export-diagram-size')=='75'
     assert downloaded.locator('.wiki-html-diagram-size,.wiki-html-attachment-font,.wiki-html-attachment-header').count()==0
-    assert downloaded.locator('.canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='19px'
+    assert downloaded.locator('.canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')==original_canvas_font
+    assert abs(float(downloaded.locator('.wiki-export-static-graph').evaluate("el=>el.style.getPropertyValue('--export-canvas-font-scale')"))-factor)<0.001
+    assert downloaded.locator('.canvas-node-content').first.evaluate('(el)=>[el.clientWidth,el.clientHeight,el.scrollWidth,el.scrollHeight]')==initial_metrics
     assert downloaded.locator('.wiki-drawio-viewer > svg text').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='23px'
     assert downloaded.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='17px'
     assert downloaded.locator('main h1').evaluate('(el)=>getComputedStyle(el).fontSize')==original_text

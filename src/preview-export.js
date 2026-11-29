@@ -115,10 +115,10 @@
     @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
       .wiki-export-preview .wiki-canvas-viewer {container-type:inline-size;}
       .wiki-export-preview .wiki-export-static-graph {
-        --export-graph-screen-width:min(100%,calc(var(--export-graph-width) * var(--export-diagram-growth,var(--export-media-scale,1)) * var(--export-diagram-adjustment,1)));
+        --export-graph-screen-width:min(100%,calc(var(--export-graph-width) * var(--export-diagram-growth,var(--export-media-scale,1)) * var(--export-diagram-adjustment,1) * var(--export-canvas-font-scale,1)));
         --export-graph-screen-height:auto;--export-graph-overflow:hidden;
         aspect-ratio:var(--export-graph-ratio);
-        --export-responsive-scale:min(calc(var(--export-graph-scale) * var(--export-diagram-growth,var(--export-media-scale,1)) * var(--export-diagram-adjustment,1)),tan(atan2(100cqw,var(--export-board-width))));
+        --export-responsive-scale:min(calc(var(--export-graph-scale) * var(--export-diagram-growth,var(--export-media-scale,1)) * var(--export-diagram-adjustment,1) * var(--export-canvas-font-scale,1)),tan(atan2(100cqw,var(--export-board-width))));
       }
     }
     .wiki-export-preview .wiki-drawio-viewer > svg[data-export-diagram-size="fit"] {
@@ -131,25 +131,15 @@
       }
     }
     /* Export-only font overrides must take precedence over the computed
-       inline styles copied from the original viewer. Only content changes:
-       cards/shapes, attachment captions and controls retain their sizes. */
+       inline styles copied from the original viewer. Bases and draw.io
+       change text only; Canvas scales its complete graph instead. */
     .wiki-export-preview .bases-table[data-export-content-font],
     .wiki-export-preview .bases-table[data-export-content-font] :is(th,td,th *,td *) {
       font-size:var(--export-content-font)!important;line-height:1.4!important;
     }
-    .wiki-export-preview .wiki-export-static-graph[data-export-content-font] :is(
-      .canvas-node-content,.canvas-node-content *,.canvas-note-excerpt,.canvas-note-excerpt *,
-      .canvas-node-kind,.canvas-node-group-title,.canvas-edge-label) {
-      font-size:var(--export-content-font)!important;line-height:1.45!important;
-    }
-    .wiki-export-preview .wiki-export-static-graph[data-export-content-font]
-      :is(.canvas-node-content,.canvas-note-excerpt) :is(h1,h2,h3,h4,h5,h6) {
-      font-size:calc(var(--export-content-font) * 1.12)!important;line-height:1.25!important;
-    }
-    .wiki-export-preview .wiki-export-static-graph[data-export-content-font]
-      :is(.canvas-node-content,.canvas-note-excerpt) :is(pre,code,pre *,code *) {
-      font-size:calc(var(--export-content-font) * .92)!important;
-    }
+    /* Canvas deliberately retains its original internal typography and
+       layout. Font changes scale the complete coordinate system above,
+       so neither Markdown line breaks nor card scroll extents change. */
     .wiki-export-preview .wiki-drawio-viewer > svg[data-export-content-font] :is(text,tspan) {
       font-size:var(--export-content-font)!important;
     }
@@ -1013,12 +1003,24 @@
       }
     }
     function setContentFont(target,value){
+      const canvas=target.matches('.wiki-export-static-graph');
       if(value==='original'){
         target.removeAttribute('data-export-content-font');
         target.style.removeProperty('--export-content-font');
+        target.style.removeProperty('--export-canvas-font-scale');
       }else{
+        const size=value==='global'?globalFont:value+'px';
         target.setAttribute('data-export-content-font',value);
-        target.style.setProperty('--export-content-font',value==='global'?globalFont:value+'px');
+        if(canvas){
+          // The serialized card already contains the original computed font
+          // size. Use it as the reference for BOTH the visible graph and the
+          // detached downloadable HTML; repeated changes never accumulate.
+          const reference=target.querySelector('.canvas-node-content,.canvas-note-excerpt')||
+            target.querySelector('.canvas-node-group-title,.canvas-node-kind,.canvas-edge-label');
+          const original=parseFloat(reference?.style.fontSize)||12;
+          const factor=parseFloat(size)/original;
+          target.style.setProperty('--export-canvas-font-scale',String(factor));
+        }else target.style.setProperty('--export-content-font',size);
       }
     }
     function updateDownload(index,apply,value){
@@ -1050,6 +1052,7 @@
         select.className=kind==='size'?'wiki-html-diagram-size':'wiki-html-attachment-font';
         select.setAttribute('aria-label',name+' export '+(kind==='size'?'size':'font size'));
         select.title=kind==='size'?'Scale this entire diagram, or fit the available width':
+          name==='Canvas'?'Scale Canvas cards, text and connections proportionally; Fit width may limit the visible size. Original restores the exported size':
           'Change only the attachment text; Original restores the exported font sizes';
         for(const value of values){
           const option=doc.createElement('option');
