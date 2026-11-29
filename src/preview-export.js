@@ -512,20 +512,32 @@
       const h=Number.isFinite(height)&&height>0?height:400;
       return Math.min(1,maxWidth/w,maxHeight/h);
     };
+    // A selected font is in diagram coordinates. Preserve at least the
+    // current visible zoom where the exported reading column can fit it.
+    // The full diagram must remain visible; A4 keeps its previous fit.
+    function screenScale(board,fallback){
+      if(theme!=='current'||!board)return fallback;
+      try{
+        const matrix=new DOMMatrixReadOnly(board.style.transform||'none');
+        const zoom=Math.hypot(matrix.a,matrix.b);
+        return Number.isFinite(zoom)&&zoom>0?Math.max(fallback,Math.min(4,zoom)):fallback;
+      }catch(_){return fallback;}
+    }
+    const drawioZoom=new WeakMap();
     for(const viewer of cloned.querySelectorAll('.wiki-canvas-viewer')){
       const board=viewer.querySelector('.canvas-board');
       if(!board)continue;
       const w=parseFloat(board.style.width)||850,h=parseFloat(board.style.height)||500;
-      const scale=fit(w,h);
+      const scale=fit(w,h),screen=screenScale(board,scale);
       const outer=cloned.ownerDocument.createElement('div');
       outer.className='wiki-export-static-graph';
       outer.style.cssText='position:relative!important;box-sizing:border-box!important;'+
         'width:var(--export-graph-screen-width,'+Math.ceil(w*scale)+'px)!important;max-width:100%!important;'+
         'height:var(--export-graph-screen-height,'+Math.ceil(h*scale)+'px)!important;min-height:0!important;'+
         'overflow:var(--export-graph-overflow,visible)!important;display:block!important;margin:0 auto 12px!important;';
-      outer.style.setProperty('--export-graph-width',Math.ceil(w*scale)+'px');
+      outer.style.setProperty('--export-graph-width',Math.ceil(w*screen)+'px');
       outer.style.setProperty('--export-graph-ratio',w+' / '+h);
-      outer.style.setProperty('--export-graph-scale',String(scale));
+      outer.style.setProperty('--export-graph-scale',String(screen));
       outer.style.setProperty('--export-board-width',w+'px');
       board.style.setProperty('position','absolute','important');
       board.style.setProperty('top','0','important');
@@ -544,6 +556,7 @@
     for(const viewer of cloned.querySelectorAll('.wiki-drawio-viewer')){
       const svg=viewer.querySelector('.drawio-board svg');
       if(!svg)continue;
+      drawioZoom.set(svg,screenScale(svg.parentElement,0));
       viewer.replaceChildren(svg);
       viewer.style.cssText='display:block!important;max-width:100%!important;'+
         'width:100%!important;height:auto!important;overflow:visible!important;';
@@ -570,7 +583,7 @@
       svg.setAttribute('width',String(Math.ceil(w*scale)));
       svg.setAttribute('height',String(Math.ceil(h*scale)));
       svg.style.setProperty('display','block','important');
-      svg.style.setProperty('--export-natural-media-width',Math.ceil(w*scale)+'px');
+      svg.style.setProperty('--export-natural-media-width',Math.ceil(w*Math.max(scale,drawioZoom.get(svg)||0))+'px');
       svg.style.setProperty('width','var(--export-screen-media-width,'+Math.ceil(w*scale)+'px)','important');
       svg.style.setProperty('height','var(--export-screen-media-height,'+Math.ceil(h*scale)+'px)','important');
       svg.style.setProperty('max-width','100%','important');

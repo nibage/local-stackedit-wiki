@@ -225,3 +225,9 @@
   font-size:var(--viewer-content-size,12px)!important;
 }
 .wiki-bases-viewer .bases-table .bases-column-grip{font-size:12px!important;}
+
+/* Keep the font selector reachable even when several Base views or a
+   narrow sidebar leave less horizontal room for the toolbar. */
+.wiki-bases-viewer .bases-controls-row{flex-wrap:wrap;overflow-x:visible;}
+.wiki-bases-viewer .bases-controls-row .bases-toolbar{flex-wrap:wrap;max-width:100%;}
+.wiki-bases-viewer .bases-controls-row .bases-tabs{flex-wrap:wrap;}

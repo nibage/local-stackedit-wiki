@@ -185,6 +185,11 @@ with sync_playwright() as pw:
     page.locator('#workspace-text-size').select_option('default')
     normal=page.evaluate(f"""() => {exporter}{{title:'Graphs.md',theme:'current'}})""")
     page.locator('#workspace-text-size').select_option('26')
+    # Explicit viewer sizes must survive the offscreen export snapshot.
+    page.evaluate("""() => {
+      document.querySelector('#preview .wiki-canvas-viewer').style.setProperty('--viewer-content-size','19px');
+      document.querySelector('#preview .drawio-graph text').style.fontSize='21px';
+    }""")
     larger=page.evaluate(f"""() => {exporter}{{title:'Graphs.md',theme:'current'}})""")
     wide=browser.new_page(viewport={'width':2400,'height':1000})
     wide.route('**/*',lambda route:route.abort())
@@ -194,6 +199,9 @@ with sync_playwright() as pw:
     wide.set_content(larger,wait_until='load')
     assert wide.locator('main').bounding_box()['width']>original_width
     assert wide.locator('.wiki-export-static-graph').bounding_box()['width']>original_graph
+    assert wide.locator('.canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='19px'
+    assert wide.locator('.drawio-graph text').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='21px'
+    assert wide.locator('main').evaluate('(el)=>getComputedStyle(el).fontSize')=='26px'
     wide.set_viewport_size({'width':650,'height':900})
     assert wide.evaluate('document.documentElement.scrollWidth<=window.innerWidth+2')
     wide.close()
