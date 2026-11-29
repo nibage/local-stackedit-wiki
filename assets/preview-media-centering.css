@@ -208,7 +208,7 @@
 #image-dialog #image-dialog-path{
   font-family:var(--wiki-global-preview-family,Lato,system-ui,sans-serif);
   font-size:calc(var(--wiki-global-preview-size,16px) * .85);
-  font-weight:400;color:var(--muted);line-height:1.67;
+  font-weight:400;color:var(--wiki-attachment-caption-color,var(--muted));line-height:1.67;
   letter-spacing:normal;overflow-wrap:anywhere;
 }
 #attachment-dialog #attachment-dialog-path,
@@ -240,3 +240,5 @@
 
 
 #image-dialog #image-dialog-path{margin:0 0 10px;text-align:left;}
+
+:root[data-theme="stackedit"]{--wiki-attachment-caption-color:#808080;}
