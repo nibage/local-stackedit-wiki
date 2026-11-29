@@ -40,6 +40,16 @@ with sync_playwright() as pw:
     assert all(actor[1]=='18px' and actor[3]=='700' and 'trebuchet' in actor[0] for actor in typography['actors']),typography
     page.evaluate("""()=>{
       const table=document.querySelector('#preview table');table.style.cssText='height:84px;max-height:84px;overflow:auto';table.scrollTop=120;
+      const preview=document.querySelector('#preview');
+      preview.querySelector('details.obsidian-properties').open=false;
+      const callout=document.createElement('div');callout.className='obsidian-callout obsidian-callout--warning';
+      callout.style.cssText='height:30px;width:1200px;overflow:hidden';
+      callout.innerHTML='<div class="obsidian-callout-title">Export note</div><p style="width:1180px;height:20px;white-space:nowrap;overflow:hidden">'+('Readable callout text that must wrap. '.repeat(12))+'</p>';
+      preview.querySelector('.math-expression[data-math-display="true"]').closest('p').after(callout);
+      const visuals=[...preview.querySelectorAll('.visualization')];
+      const between=document.createElement('p');between.textContent='Prose between two diagrams';
+      visuals[0].after(between);
+      for(const visual of visuals)visual.style.height='30px';
       const frame=document.createElement('div');frame.className='wiki-attachment-embed';
       const label=document.createElement('span');label.className='attachment-label';label.textContent='Attachments/icon.svg';
       const img=document.createElement('img');img.width=120;img.height=60;
@@ -66,6 +76,37 @@ with sync_playwright() as pw:
     assert geometry['scroll']<=geometry['client']+1 and geometry['last']['bottom']<=geometry['table']['bottom']+1,geometry
     assert geometry['labels']==0,geometry
     assert target.locator('.katex-error').count()==0
+    flow_check="""root=>{
+      const math=root.querySelector('.wiki-export-math[data-math-display="true"]');
+      const art=math.querySelector('.katex-html .base').getBoundingClientRect();
+      const display=math.getBoundingClientRect();
+      const note=root.querySelector('.obsidian-callout'),p=note.querySelector('p');
+      const noteBox=note.getBoundingClientRect(),pBox=p.getBoundingClientRect();
+      const textRange=document.createRange();textRange.selectNodeContents(p);
+      const lines=[...textRange.getClientRects()];
+      const visuals=[...root.querySelectorAll('.visualization')];
+      return {yaml:root.querySelector('details.obsidian-properties').open,
+        marginTop:art.top-display.top,marginBottom:display.bottom-art.bottom,
+        mathCenter:art.left+art.width/2-display.left-display.width/2,
+        noteFits:pBox.right<=noteBox.right+1&&pBox.bottom<=noteBox.bottom+1&&
+          lines.every(r=>r.right<=noteBox.right+1&&r.bottom<=noteBox.bottom+1),
+        wraps:lines.length>1,visuals:visuals.every(el=>{
+          const svg=el.querySelector('svg'),r=el.getBoundingClientRect(),a=svg.getBoundingClientRect();
+          let next=el.nextElementSibling;while(next&&next.hidden)next=next.nextElementSibling;
+          return a.bottom<=r.bottom+1&&(!next||next.getBoundingClientRect().top>=a.bottom);
+        })};
+    }"""
+    for theme in ['stackedit','dark','light']:
+        page.evaluate("theme=>document.documentElement.dataset.theme=theme",theme)
+        exported=page.evaluate("async()=>LocalWikiPreviewExport.build(document.querySelector('#preview'))")
+        target.set_content(exported,wait_until='load')
+        target.evaluate('async()=>{await document.fonts.ready}')
+        flow=target.locator('main').evaluate(flow_check)
+        assert flow['yaml'] and flow['noteFits'] and flow['wraps'] and flow['visuals'],(theme,flow)
+        assert flow['marginTop']>4 and flow['marginBottom']>4 and abs(flow['mathCenter'])<3,(theme,flow)
+    page.evaluate("()=>document.documentElement.dataset.theme='stackedit'")
+    target.set_content(html,wait_until='load')
+    target.evaluate('async()=>{await document.fonts.ready}')
     target.locator('.wiki-export-math[data-math-display="true"]').screenshot(path=str(OUT/'math-html.png'))
     result=page.evaluate("""async()=>{
       const html=await LocalWikiPreviewExport.build(document.querySelector('#preview'),{format:'pdf'});
