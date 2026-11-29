@@ -15,10 +15,13 @@ prevent their inclusion in exports. Neither the live app nor standalone HTML req
 network connection. Light and Dark retain their current preview palettes.
 The Font selector offers Theme default, Lato, System, Serif and Roboto Mono.
 Existing per-attachment text sizes and diagram geometry are captured too.
-For Canvas and draw.io, PDF captures the current preview viewport, selected
-diagram page, zoom and pan. It scales that view proportionally only when needed
-to fit the printable area. It does not fit the entire board a second time.
-Content outside the chosen preview viewport stays outside that captured view.
+For Canvas and draw.io, PDF freezes the current visible preview viewport,
+selected diagram page, zoom, pan, font family, font size, card layout, frame
+and background. The viewport is scaled as a single unit only if necessary to
+fit the printable area; the board is not refitted or reflowed. Content outside
+the chosen viewport stays clipped. Editor-only export, where no visible camera
+can be measured, uses the static fitted graph fallback. HTML export retains its
+independent diagram size and font controls.
 
 Note pages use A4 with 12 mm margins. Text reflows to the page width at its
 selected CSS pixel size (18 px becomes 13.5 PDF points). Text baselines and ordinary table rows are kept intact. Each embedded medium
@@ -44,7 +47,11 @@ Ordinary exported tables discard captured viewport heights and vertical scroll
 positions and expand to their complete content. Attachment path captions remain
 visible in the live editor, including standalone images, and are omitted from
 HTML/PDF exports. YAML frontmatter uses the same code font, size and line height
-as fenced code in the StackEdit theme.
+as fenced code in the StackEdit theme. YAML is expanded by default in both
+standalone HTML and PDF exports. Quotes and callouts reflow to the exported
+column, and display equations reserve vertical space above and below their
+typeset contents. Generated PDF page images are clipped to their assigned
+content intervals, so adjacent page text does not bleed into the margins.
 
 ## Original PDF attachments
 
