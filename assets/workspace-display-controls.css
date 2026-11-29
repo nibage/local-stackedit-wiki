@@ -274,3 +274,7 @@
 .note-find-replace-row[hidden],.note-find-error[hidden]{display:none!important;}
 .note-find-error{font-size:11px;color:var(--text);border-left:2px solid #d66150;padding-left:5px;overflow-wrap:anywhere;}
 :root[data-theme] .note-find-bar .note-find-replace-toggle.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel));}
+
+.note-find-option{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;}
+:root[data-theme] .note-find-bar .note-find-option input{width:14px;height:14px;margin:0;padding:0;accent-color:var(--accent);}
+.note-find-option:has(input:disabled){opacity:.5;cursor:default;}

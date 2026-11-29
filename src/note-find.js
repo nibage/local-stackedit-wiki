@@ -2,25 +2,72 @@
  * Preview highlights use ranges, never rewrite the rendered DOM or exports. */
 (function(global){
   'use strict';
-  function parseQuery(text,regex=false){
-    if(regex){
-      // A raw pattern is the default; /pattern/i is accepted as well.
-      const re=/^\/(.*)\/([ims]*)$/.exec(text);
-      return new RegExp(re?re[1]:text,'g'+(re?re[2]:'m'));
+  function parseQuery(text,regex=false,matchCase=false,dotAll=false){
+    if(!regex)return new RegExp(text.replace(/[.*+?^\${}()|[\]\\]/g,'\\$&'),matchCase?'g':'gi');
+    const flags=new Set(['g','m']);
+    if(!matchCase)flags.add('i');
+    if(dotAll)flags.add('s');
+    const delimited=/^\/(.*)\/([ims]+)$/.exec(text);
+    if(delimited){text=delimited[1];for(const flag of delimited[2])flags.add(flag);}
+    // Support Notepad++ global modifiers at the start of the expression.
+    let prefix;
+    while((prefix=/^\(\?([ims]*)(?:-([ims]+))?\)/.exec(text))&&(prefix[1]||prefix[2])){
+      for(const flag of prefix[1])flags.add(flag);
+      for(const flag of prefix[2]||'')flags.delete(flag);
+      text=text.slice(prefix[0].length);
     }
-    return new RegExp(text.replace(/[.*+?^\${}()|[\]\\]/g,'\\$&'),'gi');
+    let pattern='',inClass=false;
+    for(let i=0;i<text.length;i++){
+      const ch=text[i];
+      if(ch==='\\'&&i+1<text.length){
+        const next=text[++i];
+        // CodeMirror stores line endings as LF even in CRLF files.
+        if(!inClass&&next==='r'&&text.slice(i+1,i+3)==='\\n'){pattern+='\\n';i+=2;continue;}
+        const horizontal='\\t\\x20\\xA0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000';
+        const vertical='\\n\\r\\x0B\\f\\x85\\u2028\\u2029';
+        if(next==='h'||next==='v'){
+          const chars=next==='h'?horizontal:vertical;
+          pattern+=inClass?chars:'['+chars+']';continue;
+        }
+        if(!inClass&&next==='R'){pattern+='(?:\\r\\n|['+vertical+'])';continue;}
+        if(!inClass&&next==='H'){pattern+='[^'+horizontal+']';continue;}
+        if(!inClass&&next==='V'){pattern+='[^'+vertical+']';continue;}
+        if(!inClass&&next==='A'){pattern+='(?<![\\s\\S])';continue;}
+        if(!inClass&&next==='z'){pattern+='(?![\\s\\S])';continue;}
+        if(!inClass&&/[KGCXZQEpP]/.test(next))throw new Error('Unsupported Boost escape: \\' + next);
+        pattern+='\\'+next;continue;
+      }
+      if(ch==='[')inClass=true;
+      if(ch===']')inClass=false;
+      pattern+=ch;
+    }
+    return new RegExp(pattern,[...flags].join(''));
   }
   function sourceMatches(source,query){
-    // Use the same exact JavaScript matches for highlighting and editing,
-    // including capture groups, lookarounds and multiline expressions.
-    // Zero-length matches are deliberately excluded in both panes.
-    return Array.from(source.matchAll(query)).filter(m=>m[0].length);
+    // matchAll advances after empty matches (including at end of file).
+    // Avoid a redundant empty match immediately after a nonempty one,
+    // e.g. the end-of-line match after .* already consumed the line.
+    const out=[];
+    let consumedEnd=-1;
+    for(const match of source.matchAll(query)){
+      if(!match[0].length&&match.index===consumedEnd)continue;
+      out.push(match);
+      consumedEnd=match[0].length?match.index+match[0].length:-1;
+    }
+    return out;
   }
   function replacementFor(match,source,value,regex){
     if(!regex)return value;
-    return value.replace(/\$(\$|&|`|'|<[^>]*>|\d{1,2})/g,(token,key)=>{
+    // Notepad++ backreferences/escapes alongside existing $ substitutions.
+    return value.replace(/\\(\\|[nrtfav]|[0-9]{1,2})|\$(\$|&|`|'|<[^>]*>|\d{1,2})/g,(token,escape,key)=>{
+      if(escape!==undefined){
+        const controls={'\\':'\\',n:'\n',r:'\r',t:'\t',f:'\f',a:'\x07',v:'\v'};
+        if(Object.prototype.hasOwnProperty.call(controls,escape))return controls[escape];
+        const n=Number(escape);
+        return n<match.length?(match[n]??''):token;
+      }
       if(key==='$')return '$';
-      if(key==='&')return match[0];
+      if(key==='&'||key==='0')return match[0];
       if(key==='`')return source.slice(0,match.index);
       if(key==="'")return source.slice(match.index+match[0].length);
       if(key[0]==='<')return match.groups?(match.groups[key.slice(1,-1)]??''):token;
@@ -55,13 +102,10 @@
   function previewMatches(root,query){
     const out=[];
     for(const group of previewGroups(root)){
-      query.lastIndex=0;
-      let match;
-      while((match=query.exec(group.text))){
-        if(!match[0].length){query.lastIndex++;continue;}
+      for(const match of sourceMatches(group.text,query)){
         const start=match.index,end=start+match[0].length;
-        const first=group.nodes.find(n=>n.start<=start&&n.end>start);
-        const last=group.nodes.find(n=>n.start<end&&n.end>=end);
+        const first=group.nodes.find(n=>n.start<=start&&n.end>start)||(start===group.text.length?group.nodes.at(-1):null);
+        const last=start===end?first:group.nodes.find(n=>n.start<end&&n.end>=end);
         if(first&&last){
           const range=document.createRange();
           range.setStart(first.node,start-first.start);range.setEnd(last.node,end-last.start);
@@ -75,13 +119,14 @@
     const panes={editor:cm.getWrapperElement().closest('.edit-pane'),preview:preview.closest('.preview-pane')};
     let active=null,lastPane='editor',matches=[],current=-1,marks=[],timer=null,observer=null;
     const queries={editor:'',preview:''},regexModes={editor:false,preview:false};
+    const caseModes={editor:false,preview:false},dotModes={editor:false,preview:false};
     let sourceSnapshot='',queryError='',replaceExpanded=false;
     const bar=document.createElement('div');
     bar.className='note-find-bar';bar.hidden=true;bar.setAttribute('role','search');
-    bar.innerHTML='<div class="note-find-row"><div class="note-find-controls"><label class="note-find-regex-label"><input class="note-find-regex" type="checkbox" aria-label="Regex"> Regex</label><input class="note-find-query" type="search" placeholder="Find in note" aria-label="Find in note" spellcheck="false"><span class="note-find-count" role="status" aria-live="polite">0 / 0</span><button type="button" class="note-find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match">↑</button><button type="button" class="note-find-next" title="Next match (Enter)" aria-label="Next match">↓</button><label class="note-find-goto-label">Go to line <input class="note-find-number" type="number" min="1" step="1" placeholder="#" aria-label="Go to line number" title="Enter a Markdown source line number"></label><button type="button" class="note-find-go">Go</button><button type="button" class="note-find-replace-toggle" aria-expanded="false">Replace</button></div><button type="button" class="note-find-close" title="Close search (Esc)" aria-label="Close search">×</button></div><div class="note-find-replace-row" hidden><label class="note-find-replacement-label">Replace with <input class="note-find-replacement" type="text" aria-label="Replacement text" spellcheck="false"></label><button type="button" class="note-find-replace-one" title="Replace current match">Replace</button><button type="button" class="note-find-replace-all">Replace all</button></div><span class="note-find-error" role="status" hidden></span>';
+    bar.innerHTML='<div class="note-find-row"><div class="note-find-controls"><label class="note-find-regex-label"><input class="note-find-regex" type="checkbox" aria-label="Regex"> Regex</label><label class="note-find-option"><input class="note-find-case" type="checkbox" aria-label="Match case"> Match case</label><label class="note-find-option"><input class="note-find-dot" type="checkbox" aria-label=". matches newline"> . matches newline</label><input class="note-find-query" type="search" placeholder="Find in note" aria-label="Find in note" spellcheck="false"><span class="note-find-count" role="status" aria-live="polite">0 / 0</span><button type="button" class="note-find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match">↑</button><button type="button" class="note-find-next" title="Next match (Enter)" aria-label="Next match">↓</button><label class="note-find-goto-label">Go to line <input class="note-find-number" type="number" min="1" step="1" placeholder="#" aria-label="Go to line number" title="Enter a Markdown source line number"></label><button type="button" class="note-find-go">Go</button><button type="button" class="note-find-replace-toggle" aria-expanded="false">Replace</button></div><button type="button" class="note-find-close" title="Close search (Esc)" aria-label="Close search">×</button></div><div class="note-find-replace-row" hidden><label class="note-find-replacement-label">Replace with <input class="note-find-replacement" type="text" aria-label="Replacement text" spellcheck="false"></label><button type="button" class="note-find-replace-one" title="Replace current match">Replace</button><button type="button" class="note-find-replace-all">Replace all</button></div><span class="note-find-error" role="status" hidden></span>';
     const get=cls=>bar.querySelector('.note-find-'+cls);
     const field=get('query'),count=get('count'),number=get('number'),prev=get('prev'),next=get('next'),go=get('go');
-    const regex=get('regex'),toggle=get('replace-toggle'),replaceRow=get('replace-row'),replacement=get('replacement'),replaceOne=get('replace-one'),replaceAll=get('replace-all'),error=get('error');
+    const regex=get('regex'),matchCase=get('case'),dotAll=get('dot'),toggle=get('replace-toggle'),replaceRow=get('replace-row'),replacement=get('replacement'),replaceOne=get('replace-one'),replaceAll=get('replace-all'),error=get('error');
     const hasHighlights=Boolean(global.CSS?.highlights&&global.Highlight);
     function clearMarks(){
       if(marks.length)cm.operation(()=>{for(const mark of marks)mark.clear();});
@@ -98,13 +143,14 @@
       go.disabled=number.disabled=false;
       error.hidden=!queryError;error.textContent=queryError;
       field.setAttribute('aria-invalid',String(Boolean(queryError)));
+      dotAll.disabled=!regex.checked;
       const editable=canReplace?canReplace():!cm.getOption('readOnly');
       toggle.disabled=!editable;
       replaceOne.disabled=replaceAll.disabled=active!=='editor'||!editable||!matches.length||Boolean(queryError);
     }
     function paint(){
       if(active==='preview'&&hasHighlights){
-        CSS.highlights.set('wiki-find-all',new Highlight(...matches));
+        CSS.highlights.set('wiki-find-all',new Highlight(...matches.filter(range=>!range.collapsed)));
         if(current>=0)CSS.highlights.set('wiki-find-current',new Highlight(matches[current]));
       }
     }
@@ -137,15 +183,15 @@
       const previous=current;
       clearMarks();matches=[];current=-1;
       const value=field.value;queries[active]=value;
-      regexModes[active]=regex.checked;queryError='';
+      regexModes[active]=regex.checked;caseModes[active]=matchCase.checked;dotModes[active]=dotAll.checked;queryError='';
       if(value){
         let query;
-        try{query=parseQuery(value,regex.checked);}catch(e){queryError='Invalid regular expression: '+e.message;updateStatus();return;}
+        try{query=parseQuery(value,regex.checked,matchCase.checked,dotAll.checked);}catch(e){queryError='Invalid regular expression: '+e.message;updateStatus();return;}
         if(active==='editor'){
           sourceSnapshot=cm.getValue('\n');
           matches=sourceMatches(sourceSnapshot,query).map(match=>({match,
             from:cm.posFromIndex(match.index),to:cm.posFromIndex(match.index+match[0].length)}));
-          cm.operation(()=>{for(const m of matches)marks.push(cm.markText(m.from,m.to,{className:'wiki-find-hit'}));});
+          cm.operation(()=>{for(const m of matches)if(m.match[0].length)marks.push(cm.markText(m.from,m.to,{className:'wiki-find-hit'}));});
         }else matches=previewMatches(preview,query);
       }
       if(matches.length){
@@ -164,10 +210,10 @@
     }
     function close(focus=true,forget=false){
       const old=active;
-      if(!old){if(forget){queries.editor=queries.preview='';regexModes.editor=regexModes.preview=false;replacement.value='';}return;}
+      if(!old){if(forget){queries.editor=queries.preview='';regexModes.editor=regexModes.preview=false;caseModes.editor=caseModes.preview=dotModes.editor=dotModes.preview=false;replacement.value='';}return;}
       clearTimeout(timer);timer=null;observer?.disconnect();observer=null;
       clearMarks();matches=[];current=-1;
-      if(forget){queries.editor=queries.preview='';regexModes.editor=regexModes.preview=false;replacement.value='';}
+      if(forget){queries.editor=queries.preview='';regexModes.editor=regexModes.preview=false;caseModes.editor=caseModes.preview=dotModes.editor=dotModes.preview=false;replacement.value='';}
       setReplaceExpanded(false);queryError='';
       active=null;bar.hidden=true;panes[old].classList.remove('note-find-open');bar.remove();
       if(old==='editor'){
@@ -184,7 +230,7 @@
       active=lastPane=kind;
       const selected=kind==='editor'?cm.getSelection():String(global.getSelection()||'');
       field.value=selected&&!selected.includes('\n')&&selected.length<=300?selected:queries[kind];
-      regex.checked=regexModes[kind];
+      regex.checked=regexModes[kind];matchCase.checked=caseModes[kind];dotAll.checked=dotModes[kind];
       number.value=String(cm.getCursor().line-cm.firstLine()+1);
       number.setAttribute('aria-invalid','false');
       number.setCustomValidity('');
@@ -201,19 +247,15 @@
     function step(delta){if(matches.length)select(current+delta);}
     function jump(){
       const n=number.valueAsNumber,max=cm.lineCount();
-      if(!Number.isInteger(n)||n<1||n>max){
-        number.setAttribute('aria-invalid','true');
-        number.setCustomValidity('Enter a line number from 1 to '+max+'.');
-        number.reportValidity();return;
-      }
+      if(!Number.isInteger(n)||n<1||n>max)return;
       number.setCustomValidity('');
       number.setAttribute('aria-invalid','false');
       // Preview has no reliable one-to-one rendered line numbering.
       // Keep the search term and reveal the real source editor instead.
       if(active==='preview'){
-        const term=field.value,mode=regex.checked;
+        const term=field.value,mode=regex.checked,caseMode=matchCase.checked,dotMode=dotAll.checked;
         close(false);showSource?.();open('editor');
-        field.value=term;regex.checked=mode;refresh(false);
+        field.value=term;regex.checked=mode;matchCase.checked=caseMode;dotAll.checked=dotMode;refresh(false);
       }
       beforeNavigate?.();
       const pos={line:cm.firstLine()+n-1,ch:0};
@@ -235,9 +277,9 @@
     function openReplace(){
       if(!(canReplace?canReplace():!cm.getOption('readOnly')))return;
       if(active==='preview'){
-        const term=field.value,mode=regex.checked;
+        const term=field.value,mode=regex.checked,caseMode=matchCase.checked,dotMode=dotAll.checked;
         close(false);showSource?.();open('editor');
-        field.value=term;regex.checked=mode;refresh(true);
+        field.value=term;regex.checked=mode;matchCase.checked=caseMode;dotAll.checked=dotMode;refresh(true);
       }
       setReplaceExpanded(!replaceExpanded);
       if(replaceExpanded)replacement.focus();
@@ -260,10 +302,17 @@
       });
       // Recount from the changed source; keep navigation at the next match.
       current=index;refresh(false,true);
-      if(!all&&matches.length)select(Math.min(index,matches.length-1));
+      if(!all&&matches.length){
+        const item=chosen[0];
+        const advance=cm.indexFromPos(item.from)+replacementFor(item.match,source,value,mode).length;
+        const nextIndex=matches.findIndex(m=>m.match.index>=advance&&!(m.match.index===advance&&!item.match[0].length&&!m.match[0].length));
+        select(nextIndex>=0?nextIndex:0);
+      }
     }
     field.addEventListener('input',()=>refresh(true));
     regex.addEventListener('change',()=>refresh(true));
+    matchCase.addEventListener('change',()=>refresh(true));
+    dotAll.addEventListener('change',()=>refresh(true));
     toggle.addEventListener('click',openReplace);
     replaceOne.addEventListener('click',()=>applyReplacement(false));
     replaceAll.addEventListener('click',()=>applyReplacement(true));
