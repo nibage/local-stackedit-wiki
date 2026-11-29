@@ -43,6 +43,58 @@
     '.wiki-export-pdf-pages) {margin-left:auto!important;margin-right:auto!important;}'+
     '.wiki-export-preview :is(.canvas-viewport,.drawio-viewport,.bases-table-scroll) {'+
     'margin-left:auto!important;margin-right:auto!important;}';
+  // Flow layout must be intrinsic to the exported column, not the live
+  // scroller. These rules also apply inside the offline PDF compositor.
+  const DOCUMENT_FLOW_STYLES = `
+    .wiki-export-preview .visualization {
+      display:flow-root!important;position:relative!important;box-sizing:border-box!important;
+      width:100%!important;min-width:0!important;max-width:100%!important;
+      height:auto!important;min-height:0!important;max-height:none!important;
+      margin:16px 0!important;overflow:visible!important;
+    }
+    .wiki-export-preview .visualization > svg {
+      display:block!important;height:auto!important;min-height:0!important;max-height:none!important;
+    }
+    .wiki-export-preview :is(blockquote,.obsidian-callout):not(.canvas-node *) {
+      box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:100%!important;
+      height:auto!important;min-height:0!important;max-height:none!important;
+      white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;
+    }
+    .wiki-export-preview :is(blockquote,.obsidian-callout) :is(p,summary,.obsidian-callout-title):not(.canvas-node *) {
+      box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:100%!important;
+      height:auto!important;min-height:0!important;max-height:none!important;
+      white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;
+    }
+    .wiki-export-preview .wiki-export-math[data-math-display="true"] {
+      display:block!important;box-sizing:border-box!important;width:100%!important;
+      height:auto!important;min-height:0!important;max-height:none!important;
+      padding:.8em 0!important;margin:0!important;overflow:visible!important;
+      text-align:center!important;
+    }
+    .wiki-export-preview .wiki-export-math[data-math-display="true"] > .katex-display {
+      display:block!important;margin:0!important;text-align:center!important;
+    }
+    .wiki-export-preview .wiki-export-math[data-math-display="true"] .katex-display > .katex {
+      text-align:center!important;
+    }
+    .wiki-export-preview[data-centered="false"] .wiki-export-math[data-math-display="true"],
+    .wiki-export-preview[data-centered="false"] .wiki-export-math[data-math-display="true"] :is(.katex-display,.katex-display > .katex) {
+      text-align:left!important;
+    }
+    .wiki-export-preview .wiki-export-structured:has(.bases-table) {
+      display:flow-root!important;min-height:0!important;max-height:none!important;
+      height:auto!important;margin-block:16px!important;overflow:visible!important;
+    }
+    .wiki-export-preview[data-export-theme="dark"] .visualization-mermaid :is(.messageText,.loopText) {
+      fill:#e7edf5!important;stroke:none!important;
+    }
+    .wiki-export-preview[data-export-theme="dark"] .visualization-mermaid :is(.actor-line,.messageLine0,.messageLine1,.loopLine) {
+      stroke:#aab6c5!important;
+    }
+    .wiki-export-preview[data-export-theme="dark"] .visualization-mermaid marker :is(path,polygon) {
+      fill:#aab6c5!important;stroke:#aab6c5!important;
+    }
+  `;
   // A standalone screen document must use its own responsive reading
   // column, not the live preview's captured pixel dimensions.
   const SCREEN_STYLES = `@media screen {
@@ -427,6 +479,9 @@
       const wrapper=doc.createElement('section');
       wrapper.className='pane preview-pane';
       const light=doc.importNode(preview,true);
+      // Measure YAML in the expanded state used by every export, not the
+      // closed live disclosure's zero-height descendants.
+      for(const properties of light.querySelectorAll('details.obsidian-properties'))properties.open=true;
       // PDF plug-ins are unnecessary in a measurement copy and can keep its
       // load/font-ready lifecycle pending indefinitely, especially on file://.
       for(const object of light.querySelectorAll('object'))object.type='application/x-wiki-export-placeholder';
@@ -674,6 +729,11 @@
       svg.style.setProperty('width','var(--export-screen-media-width,'+Math.ceil(w*scale)+'px)','important');
       svg.style.setProperty('height','var(--export-screen-media-height,'+Math.ceil(h*scale)+'px)','important');
       svg.style.setProperty('max-width','100%','important');
+      svg.style.setProperty('min-height','0','important');
+      svg.style.setProperty('max-height','none','important');
+      if(box.length===4&&box[2]>0&&box[3]>0)
+        svg.style.setProperty('aspect-ratio',box[2]+' / '+box[3],'important');
+      else svg.style.setProperty('aspect-ratio',w+' / '+h,'important');
       svg.style.setProperty('overflow','visible','important');
       svg.style.setProperty('margin','0 auto 12px','important');
     }
@@ -688,9 +748,11 @@
         viewer.style.setProperty('max-height','none','important');
         viewer.style.setProperty('overflow','visible','important');
       }
-      area.style.cssText='display:block!important;width:100%!important;'+
-        'max-width:100%!important;height:auto!important;max-height:none!important;'+
-        'overflow:var(--export-base-overflow,visible)!important;';
+      for(const [key,value] of Object.entries({
+        display:'block',width:'100%','min-width':'0','max-width':'100%',
+        height:'auto','min-height':'0','max-height':'none',
+        overflow:'var(--export-base-overflow,visible)'
+      }))area.style.setProperty(key,value,'important');
       for(const table of area.querySelectorAll('.bases-table')){
         const font=table.style.fontSize;
         table.style.cssText='width:100%!important;min-width:0!important;'+
@@ -854,9 +916,10 @@
         paragraph.prepend(label);
       }
     }
-    // Browsers may snapshot the closed <details> at zero intrinsic height.
-    // Restore native disclosure behavior so YAML expands correctly offline.
+    // YAML is visible by default in both HTML and PDF. Native disclosure
+    // remains interactive in the exported HTML; the live note is unchanged.
     for(const details of cloned.querySelectorAll('details.obsidian-properties')){
+      details.open=true;
       for(const key of ['height','max-height','min-height','overflow','overflow-x','overflow-y'])
         details.style.removeProperty(key);
       details.style.setProperty('height','auto','important');
@@ -917,6 +980,38 @@
     cloned.querySelectorAll(REMOVE+',.drawio-tabs,.drawio-controls,.drawio-summary,'+
       '.bases-tabs,.bases-intro,.bases-status,.structured-embed-header,'+
       '.canvas-controls,.canvas-summary,.canvas-hint,.drawio-hint,.bases-controls-row,.bases-column-grip').forEach(node=>node.remove());
+    // Drop captured widths/heights from normal document blocks, including
+    // nested prose inside quotes, callouts and list items. Retain the
+    // exact geometry of SVG internals, Canvas cards and media viewports.
+    for(const el of cloned.querySelectorAll('p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,details,summary,nav,hr,section,div')){
+      if(el.hidden||el.namespaceURI!=='http://www.w3.org/1999/xhtml'||
+        el.closest('svg,.katex,.wiki-export-static-graph,.wiki-export-camera,.wiki-canvas-viewer,.wiki-drawio-viewer,.wiki-attachment-embed,.wiki-export-image-frame'))continue;
+      for(const key of ['width','height','min-width','max-width','min-height','max-height','overflow','overflow-x','overflow-y'])
+        el.style.removeProperty(key);
+      // Explicitly allow wrapping of prose that was measured at a wider
+      // viewport; keep the whitespace semantics of fenced code.
+      if(el.matches('p,li,blockquote,summary,.obsidian-callout,.obsidian-callout-title')){
+        el.style.setProperty('white-space','normal','important');
+        el.style.setProperty('overflow-wrap','anywhere','important');
+      }
+    }
+    for(const table of cloned.querySelectorAll('table')){
+      if(table.closest('.canvas-node'))continue;
+      for(const el of [table,...table.querySelectorAll('thead,tbody,tfoot,tr,th,td')]){
+        for(const key of ['width','min-width','max-width','height','min-height','max-height','overflow','overflow-x','overflow-y','top','bottom','left','right'])
+          el.style.removeProperty(key);
+        el.style.setProperty('position','static','important');
+        el.style.setProperty('overflow','visible','important');
+        if(el.matches('th,td')){
+          el.style.setProperty('white-space','normal','important');
+          el.style.setProperty('overflow-wrap','anywhere','important');
+        }
+      }
+      // Tables may use the responsive CSS below rather than the live
+      // block/scroll layout. Preserve all rows and native table semantics.
+      table.style.removeProperty('display');
+      table.querySelectorAll('col').forEach(col=>col.removeAttribute('style'));
+    }
     // Reject remaining references that would require an external resource, while
     // preserving anchors, gradient markers and SVG clip-path IDs.
     for (const element of cloned.querySelectorAll('*')) {
@@ -1002,9 +1097,10 @@
       'img,svg{max-width:100%;}'+
       CENTER_MEDIA_STYLES+
       SCREEN_STYLES+
+      DOCUMENT_FLOW_STYLES+
       PRINT_STYLES+
       '</style></head><body>\n'+
-      '<main class="wiki-export-preview markdown-preview" data-centered="'+centered+'" style="'+escapeHtml(cloned.style.cssText)+'">'+cloned.innerHTML+
+      '<main class="wiki-export-preview markdown-preview" data-export-theme="'+escapeHtml(sourceRoot.dataset.theme||'light')+'" data-centered="'+centered+'" style="'+escapeHtml(cloned.style.cssText)+'">'+cloned.innerHTML+
       '</main>\n</body></html>';
     return html;
     } finally {snapshot.frame.remove();}
