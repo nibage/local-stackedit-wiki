@@ -108,6 +108,9 @@ with sync_playwright() as pw:
     page.evaluate("document.querySelector('#preview p').style.minHeight='1100px'")
     page.wait_for_timeout(200)
     assert page.locator('#preview').evaluate('(el)=>el.scrollTop')<2
+    # Remove the artificial delayed-height fixture before comparing raw
+    # scroll offsets in a subsequent render of unchanged source.
+    page.evaluate("document.querySelector('#preview p').style.removeProperty('min-height')")
     # Repeat in Side by side with synchronization on: render-induced
     # scroll events may not drag the editor away from its own position.
     page.locator('#view-split').click()
