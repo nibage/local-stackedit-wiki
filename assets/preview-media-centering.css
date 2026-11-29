@@ -139,7 +139,8 @@
 .canvas-reading-layout .canvas-note-excerpt{min-height:0;max-height:none;flex:1 1 auto;}
 .canvas-reading-layout .canvas-node-image{min-height:0;flex:1 1 auto;max-height:80%;object-fit:contain;}
 /* Compact, consistent read-only attachment chrome. */
-.markdown-preview :is(.canvas-summary,.drawio-summary){margin:0 0 6px!important;padding:0!important;font-size:12px!important;line-height:1.3!important;}
+/* Keep attachment summaries compact even inside a large Markdown document. */
+.markdown-preview :is(.canvas-summary,.drawio-summary){margin:0 0 6px!important;padding:0!important;}
 .markdown-preview .structured-embed-header{margin-bottom:6px!important;}
 :is(.canvas-controls,.drawio-controls) > .viewer-font-controls{margin-left:auto;}
 .wiki-canvas-viewer > .canvas-hint,.wiki-drawio-viewer > .drawio-hint{display:block;text-align:left;margin:5px 0 0;font:11px/1.3 system-ui,sans-serif;color:var(--muted);}
@@ -159,3 +160,14 @@
 :root[data-theme="stackedit"]{--accent:#0c93e4;--accent-strong:#0873b4;}
 
 :root[data-theme]{--wiki-back-color:var(--accent);}
+
+/* One unobtrusive helper-text treatment across attachment viewers.
+   This intentionally does not follow the content font-size combobox. */
+:is(.wiki-canvas-viewer,.wiki-drawio-viewer,.wiki-bases-viewer)
+  :is(.canvas-summary,.drawio-summary,.canvas-hint,.drawio-hint,.bases-filter-note),
+#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-note,
+.markdown-preview .wiki-bases-viewer .bases-filter-footer .bases-filter-note {
+  font:400 11px/1.3 system-ui,sans-serif!important;
+  color:var(--muted)!important;letter-spacing:normal!important;
+  text-transform:none!important;
+}

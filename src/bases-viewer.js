@@ -254,7 +254,6 @@
     resetButton.type='button';
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'bases','global',options.fontIdentity);
     if(fontControl)toolbar.append(fontControl.element);
-    toolbar.append(resetButton);
     resetButton.addEventListener('click',()=>{
       const state=viewStates[active];
       state.rules=[];state.mode='and';state.negate=false;state.sort=null;
@@ -325,7 +324,7 @@
       checkbox.addEventListener('change',()=>{state.negate=checkbox.checked;renderView(active);});
       negate.append(checkbox,text('span','','NOT'));
       footer.append(add,combination,negate);
-      footer.append(help);filterPanel.prepend(footer);
+      footer.append(help,resetButton);filterPanel.prepend(footer);
       ruleList.hidden=!state.rules.length;
       ruleList.scrollTop=scrollToNew?ruleList.scrollHeight:previousTop;
       if(scrollToNew)ruleList.lastElementChild?.querySelector('select')?.focus({preventScroll:true});

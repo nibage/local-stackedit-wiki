@@ -64,6 +64,9 @@ with sync_playwright() as pw:
     status=page.locator('#attachment-dialog .dialog-actions .bases-status')
     assert status.inner_text()=='Showing 3 of 3 matching Markdown notes (scanned 3).'
     assert page.locator('#attachment-dialog .bases-filter-footer .bases-filter-note').is_visible()
+    assert filter_panel.locator('.bases-filter-footer > .bases-reset').count()==1
+    assert page.locator('#attachment-dialog .bases-toolbar .bases-reset').count()==0
+    assert filter_panel.locator('.bases-filter-note').evaluate('(el)=>getComputedStyle(el).fontSize')=='11px'
     assert status.bounding_box()['y']>page.locator('#attachment-dialog .bases-table-scroll').bounding_box()['y']
     assert status.bounding_box()['x']<page.locator('#attachment-edit-base').bounding_box()['x']
     negate=page.locator('#attachment-dialog .bases-filter-negate')
@@ -138,11 +141,18 @@ with sync_playwright() as pw:
         borderColor:cs.borderBottomColor,shadow:cs.boxShadow};
     }""")
     assert opaque['background']=='rgb(246, 246, 246)',opaque
-    assert opaque['border']=='2px',opaque
-    assert opaque['shadow']!='none',opaque
+    assert opaque['border']=='0px',opaque
+    assert 'inset' in opaque['shadow'],opaque
+    separator=header.evaluate("""el=>{const s=getComputedStyle(el,'::after');return [s.height,s.backgroundColor,s.position,s.bottom]}""")
+    assert separator==['2px','rgb(188, 188, 188)','absolute','0px'],separator
+    area.evaluate('(el)=>el.scrollTop=0')
+    assert header.evaluate("el=>getComputedStyle(el,'::after').backgroundColor")==separator[1]
+    area.evaluate('(el)=>el.scrollTop=56')
+    assert header.evaluate("el=>getComputedStyle(el,'::after').backgroundColor")==separator[1]
     page.locator('#theme-select').select_option('light')
     light=header.evaluate('el=>({bg:getComputedStyle(el).backgroundColor,border:getComputedStyle(el).borderBottomWidth})')
-    assert light['bg']=='rgb(238, 243, 248)' and light['border']=='2px',light
+    assert light['bg']=='rgb(238, 243, 248)' and light['border']=='0px',light
+    assert header.evaluate("el=>getComputedStyle(el,'::after').backgroundColor")=='rgb(174, 187, 200)'
     page.locator('#attachment-close').click()
     page.evaluate("""() => {
       const note=window.mockWiki.entries.get('Three.md');
@@ -156,6 +166,9 @@ with sync_playwright() as pw:
     assert inline_view.locator('.bases-intro,.bases-filter-toggle').count()==0
     assert inline_view.locator('.bases-filter-panel').is_visible()
     assert inline_view.locator('.bases-filter-footer .bases-filter-note').is_visible()
+    assert inline_view.locator('.bases-filter-footer > .bases-reset').count()==1
+    assert inline_view.locator('.bases-toolbar .bases-reset').count()==0
+    assert inline_view.locator('.bases-filter-note').evaluate('(el)=>getComputedStyle(el).fontSize')=='11px'
     assert not inline_view.locator('.bases-filter-list').is_visible()
     assert inline_view.locator('.bases-status').bounding_box()['y']>=inline_view.locator('.bases-table-scroll').bounding_box()['y']
     inline_view.locator('.bases-add-filter').click()
@@ -230,10 +243,12 @@ with sync_playwright() as pw:
     assert abs(inline_scroll.bounding_box()['width']-inline_view.bounding_box()['width'])<=1
     inline_scroll.evaluate("(el)=>{el.style.maxHeight='60px';el.scrollTop=45;}")
     assert inline.evaluate("(el)=>getComputedStyle(el).backgroundColor")=='rgb(238, 243, 248)'
-    assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='2px'
+    assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='0px'
     page.locator('#theme-select').select_option('stackedit')
     assert inline.evaluate("(el)=>getComputedStyle(el).backgroundColor")=='rgb(246, 246, 246)'
-    assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='2px'
+    assert inline.evaluate("el=>getComputedStyle(el,'::after').backgroundColor")=='rgb(188, 188, 188)'
+    assert inline.evaluate("el=>getComputedStyle(el,'::after').height")=='2px'
+    assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='0px'
     assert not errors,errors
     browser.close()
     print('PASS: Bases temporary filters, sort, widths, multi-view and no source writes')
