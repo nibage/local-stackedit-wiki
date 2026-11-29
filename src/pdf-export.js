@@ -374,11 +374,16 @@
         const ratio=Math.min(1,available/width);
         camera.style.setProperty('width',width*ratio+'px','important');
         camera.style.setProperty('height',height*ratio+'px','important');
-        camera.firstElementChild.style.setProperty('transform','scale('+ratio+') '+camera.dataset.cameraTransform,'important');
+        // Scale the frozen viewport, not just its board: the frame, grid,
+        // crop, pan, zoom and font sizes all retain their relative positions.
+        const viewport=camera.querySelector(':scope > .wiki-export-camera-viewport');
+        if(viewport)viewport.style.setProperty('transform','scale('+ratio+')','important');
+        else camera.firstElementChild.style.setProperty('transform','scale('+ratio+') '+camera.dataset.cameraTransform,'important');
       }
       for(const graph of root.querySelectorAll('.wiki-export-static-graph')){
         const board=graph.querySelector('.wiki-export-board,.canvas-board');
-        if(board)board.style.setProperty('transform',doc.defaultView.getComputedStyle(board).transform,'important');
+        if(board&&!graph.classList.contains('wiki-export-camera'))
+          board.style.setProperty('transform',doc.defaultView.getComputedStyle(board).transform,'important');
         const r=graph.getBoundingClientRect();
         graph.style.setProperty('width',r.width+'px','important');
         graph.style.setProperty('height',r.height+'px','important');
