@@ -176,6 +176,7 @@
         if (pos) replace.appendChild(document.createTextNode(rest.slice(0, pos)));
         const math = document.createElement('span');
         math.className = 'math-expression'; math.textContent = earliest.formula;
+        math.dataset.mathDisplay=String(/^(?:\$\$|\\\[)/.test(earliest.formula.trim()));
         replace.appendChild(math);
         rest = rest.slice(pos + earliest.name.length);
       }

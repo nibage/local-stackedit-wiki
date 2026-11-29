@@ -32,6 +32,21 @@ PDF insertion points are measured, preventing a PDF from interrupting a medium.
 Long prose and Bases tables flow across
 pages. A single table row taller than a page may continue across pages.
 
+Exported mathematics uses KaTeX, the same typesetter used by upstream
+StackEdit's [math extension](https://github.com/benweet/stackedit/blob/master/src/extensions/katexExtension.js).
+Original TeX is rendered into static HTML/accessible MathML with 20 embedded
+WOFF2 font faces. The HTML works without scripts, installed math fonts or a
+network connection. PDF paints this same typesetting, including integral sizes,
+fractions, limits and inline baselines. The editor keeps its selectable native
+MathML and MathJax context menu. KaTeX is bundled under MIT with version and
+SHA-512 provenance in `vendor/katex/SOURCE.json`.
+
+Ordinary exported tables discard captured viewport heights and vertical scroll
+positions and expand to their complete content. Attachment path captions remain
+visible in the live editor, including standalone images, and are omitted from
+HTML/PDF exports. YAML frontmatter uses the same code font, size and line height
+as fenced code in the StackEdit theme.
+
 ## Original PDF attachments
 
 Each local PDF appears at the attachment's position in the note. Its actual
@@ -52,7 +67,7 @@ and document-level forms are not imported.
 
 The local compositor paints note pages through Chromium's SVG/foreignObject
 renderer at **288 dpi**, then assembles them with bundled MIT-licensed
-`pdf-lib` 1.17.1. This keeps browser typography, MathML, SVG, Canvas cards and
+`pdf-lib` 1.17.1. This keeps browser typography, KaTeX math, SVG, Canvas cards and
 theme colors consistent without relying on a remote PDF renderer. It does not
 reproduce StackEdit's server-side wkhtmltopdf engine byte for byte.
 

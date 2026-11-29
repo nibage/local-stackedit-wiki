@@ -97,7 +97,7 @@ def run(root, browser_path=None):
 
         # Exercise the real preview pipeline and adapter, not just the libraries.
         markdown = ('# Ověření\n\n```mermaid\ngraph TD\n  A[První] --> B[Druhý]\n```\n\n'
-                    '```abc\nX:1\nT:Ověření\nM:4/4\nL:1/4\nK:C\nC D E F | G4 |\n```\n\nSelect this formula: $E=mc^2$\n\n$\nE=mc^2\n$\n')
+                    '```abc\nX:1\nT:Ověření\nM:4/4\nL:1/4\nK:C\nC D E F | G4 |\n```\n\nSelect this formula: $E=mc^2$\n\n$$\nE=mc^2\n$$\n')
         page.evaluate('''(md) => {
             const area = document.createElement('div');
             area.id = 'release-preview';

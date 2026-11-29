@@ -95,6 +95,7 @@ with sync_playwright() as pw:
         assert 'JSON Canvas (read-only)' in summary.inner_text()
         a,b,z=summary.bounding_box(),toolbar.bounding_box(),toolbar.locator('.canvas-control').first.bounding_box()
         assert abs(a['x']+a['width']/2-b['x']-b['width']/2)<2
+        assert summary.evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
         assert abs(a['y']+a['height']/2-z['y']-z['height']/2)<2
     centered_canvas_summary(page.locator('#preview .wiki-canvas-viewer'))
     inline_zoom=page.locator('#preview input.canvas-zoom-status')

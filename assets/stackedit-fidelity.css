@@ -158,3 +158,12 @@
   font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math;
   font-style:normal;
 }
+
+/* Match the actual fenced-code font, weight, size and line height while
+   retaining the collapsible metadata panel and its summary. */
+:root[data-theme="stackedit"] #preview.markdown-preview .obsidian-properties{font-size:inherit;}
+:root[data-theme="stackedit"] #preview.markdown-preview .obsidian-properties summary{font-size:12px;}
+:root[data-theme="stackedit"] #preview.markdown-preview .obsidian-properties pre{
+  background:rgba(0,0,0,.05);padding:.5em;border-radius:3px;
+  font-weight:400;
+}

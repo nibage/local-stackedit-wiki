@@ -14,7 +14,9 @@ def serve(route):
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox'])
-    page=browser.new_page(viewport={'width':1520,'height':960})
+    # The toolbar deliberately clips overflow rather than scrolling. Use a
+    # sufficiently wide desktop viewport when exercising every control.
+    page=browser.new_page(viewport={'width':2048,'height':960})
     page.set_default_timeout(13000)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
@@ -85,19 +87,19 @@ with sync_playwright() as pw:
     # caret, even while the layout above it grows after the redraw.
     page.evaluate(r"""() => {
       const cm=window.LocalWikiDebug.editor.cm;
-      const text=Array.from({length:100},(_,i)=>'## Section '+i+'\\n\\nParagraph '+i+' with sample content.').join('\\n\\n');
+      const text=Array.from({length:100},(_,i)=>'## Section '+i+'\n\nParagraph '+i+' with sample content.').join('\n\n');
       cm.setValue(text);cm.setCursor(0,0);
     }""")
     page.locator('#render-now').click()
     page.locator('#view-preview').click()
     page.wait_for_function("document.querySelectorAll('#preview h2').length===100")
     position=page.evaluate("""() => {
-      const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')][62];
+      const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Section 62');
       p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-24;
       return h.getBoundingClientRect().top-p.getBoundingClientRect().top;
     }""")
     page.locator('#render-now').click()
-    offset="()=>{const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')][62];return h.getBoundingClientRect().top-p.getBoundingClientRect().top}"
+    offset="()=>{const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Section 62');return h.getBoundingClientRect().top-p.getBoundingClientRect().top}"
     page.wait_for_function("target=>Math.abs(("+offset+")()-target)<2",arg=position)
     # Simulate a delayed image/diagram gaining height above the reading anchor.
     page.evaluate("document.querySelector('#preview p').style.minHeight='900px'")
@@ -144,7 +146,7 @@ with sync_playwright() as pw:
       const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
       cm.setCursor(0,0);
       cm.scrollTo(null,cm.heightAtLine(100,'local'));
-      const h=[...p.querySelectorAll('h2')][62];
+      const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Section 62');
       p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-24;
       cm.replaceRange('Updated ',{line:0,ch:0});
     }""")

@@ -146,6 +146,7 @@ with sync_playwright() as pw:
     assert html_page.locator('.visualization svg').count()==2
     assert html_page.locator('.wiki-export-static-graph .canvas-node').count()==2
     assert html_page.locator('.wiki-attachment-embed').count()==0
+    assert html_page.locator('.attachment-label,.wiki-export-attachment-label').count()==0
     disclosure=html_page.locator('details.obsidian-properties')
     assert not disclosure.evaluate('(el)=>el.open')
     disclosure.locator('summary').click()
@@ -200,7 +201,7 @@ with sync_playwright() as pw:
     for kind in ('canvas','drawio'):
         header=live_html.locator('.wiki-export-structured:has(.wiki-'+kind+'-viewer) .wiki-html-attachment-header')
         title=header.locator('.wiki-export-attachment-label')
-        assert title.inner_text()=='Attachments/example.'+kind
+        assert title.inner_text()==('Canvas' if kind=='canvas' else 'draw.io')
         center=lambda loc:loc.bounding_box()['y']+loc.bounding_box()['height']/2
         for select in header.locator('select').all():
             assert abs(center(title)-center(select))<2

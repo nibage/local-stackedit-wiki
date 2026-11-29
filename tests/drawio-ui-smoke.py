@@ -106,6 +106,7 @@ with sync_playwright() as pw:
         assert abs(center_y(summary)-center_y(toolbar.locator('.drawio-control').first))<2
         a,b=summary.bounding_box(),toolbar.bounding_box()
         assert abs(a['x']+a['width']/2-b['x']-b['width']/2)<2
+        assert summary.evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
     centered_summary(page.locator('#attachment-dialog'))
     external.click()
     assert page.evaluate("window.externalEdit[0].startsWith('https://app.diagrams.net/#R')")

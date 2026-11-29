@@ -118,6 +118,7 @@
     .wiki-export-preview .bases-column-grip {display:none!important;}
     .wiki-export-preview table:not(.bases-table) {
       display:block!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;
+      height:auto!important;min-height:0!important;max-height:none!important;overflow-y:visible!important;
     }
     @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
       .wiki-export-preview .wiki-canvas-viewer {container-type:inline-size;}
@@ -775,6 +776,18 @@
         copy.replaceWith(img);
       }catch(_){ /* Keep the non-raster canvas fallback if extraction is blocked. */ }
     }
+    const mathStyles=global.LocalWikiMathExport?await global.LocalWikiMathExport.render(source,cloned):'';
+    // Snapshot height constraints from the live scroller must not clip
+    // ordinary document tables. Keep the captured Canvas camera intact.
+    for(const table of cloned.querySelectorAll('table')){
+      if(table.closest('.canvas-node'))continue;
+      for(const element of [table,...table.querySelectorAll('thead,tbody,tfoot,tr,th,td')]){
+        element.style.setProperty('height','auto','important');
+        element.style.setProperty('min-height','0','important');
+        element.style.setProperty('max-height','none','important');
+        element.style.setProperty('overflow-y','visible','important');
+      }
+    }
     flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible,cameras);
     if(global.LocalWikiPdfExport)
       await global.LocalWikiPdfExport.render(cloned,budget,{maxBytes:MAX_TOTAL_BYTES,originalPages:format==='pdf'});
@@ -886,6 +899,8 @@
     for(const warnings of cloned.querySelectorAll('.bases-warnings')){
       if(!warnings.children.length)warnings.remove();
     }
+    // Attachment path captions are live-only, not document content.
+    cloned.querySelectorAll('.attachment-label,.wiki-export-attachment-label').forEach(node=>node.remove());
     // Task controls are interactive only in the live wiki. Preserve the
     // current state as static text before removing form controls in exports.
     for(const box of cloned.querySelectorAll('.wiki-task-checkbox')){
@@ -960,7 +975,7 @@
       '<meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<meta name="referrer" content="no-referrer">'+
       '<title>'+escapeHtml(name)+'</title>\n<style>'+
-      fontStyles+headingRules+
+      fontStyles+mathStyles+headingRules+
       'html{--export-accent:'+(rootStyle.getPropertyValue('--accent').trim()||'#bd3c39')+';background:'+background+';color:'+color+';-webkit-text-size-adjust:100%;text-size-adjust:100%;}'+
       'body{margin:0;padding:0;background:'+background+';color:'+color+';'+
       'font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;-webkit-font-smoothing:'+renderedStyle.getPropertyValue('-webkit-font-smoothing')+';}'+
@@ -1175,14 +1190,12 @@
         value=>({original:'Original',global:'Global',lato:'Lato',system:'System',serif:'Serif',mono:'Roboto Mono'})[value],
         'data-export-content-family',setContentFamily);
 
-      // Real exported attachments have a caption at the top of their
-      // frame. Keep the controls next to that caption, not inside a graph
-      // viewport or table scroller. The fallback handles bare test/legacy
-      // viewers without an attachment filename.
+      // Add a generic attachment type beside the preview-only controls.
+      // No filename is included in the exported document or download.
       const holder=frame||target.parentElement;
       const header=doc.createElement('div');header.className='wiki-html-attachment-header';
-      const title=frame?.querySelector(':scope > .wiki-export-attachment-label')||doc.createElement('span');
-      if(!title.textContent.trim())title.textContent=name;
+      const title=doc.createElement('span');
+      title.textContent=name;
       title.classList.add('wiki-export-attachment-label');
       header.append(title,controls);
       if(frame)holder.prepend(header);

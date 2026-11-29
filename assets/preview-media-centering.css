@@ -29,6 +29,7 @@
   box-sizing:border-box;width:100%;padding:12px;border:1px solid var(--line);
   border-radius:9px;background:var(--panel-alt);
 }
+.markdown-preview p.wiki-image-frame > .attachment-label{display:block;margin:0 0 8px;}
 .markdown-preview table:not(.bases-table) {
   width:max-content;
   max-width:100%;
@@ -180,7 +181,7 @@
 }
 .viewer-reading-toolbar .viewer-reading-font{justify-content:flex-end;}
 .viewer-reading-toolbar :is(.canvas-summary,.drawio-summary){
-  margin:0!important;padding:0!important;text-align:center;min-width:0;
+  margin:0!important;padding:0!important;text-align:right;min-width:0;
 }
 .viewer-reading-toolbar .viewer-font-controls{flex-wrap:wrap;justify-content:flex-end;min-width:0;}
 .wiki-drawio-viewer,.canvas-reading-layout{container-type:inline-size;}
@@ -207,7 +208,7 @@
 #image-dialog #image-dialog-path{
   font-family:var(--wiki-global-preview-family,Lato,system-ui,sans-serif);
   font-size:calc(var(--wiki-global-preview-size,16px) * .85);
-  font-weight:400;color:var(--muted);line-height:1.67;
+  font-weight:400;color:var(--wiki-attachment-caption-color,var(--muted));line-height:1.67;
   letter-spacing:normal;overflow-wrap:anywhere;
 }
 #attachment-dialog #attachment-dialog-path,
@@ -239,3 +240,5 @@
 
 
 #image-dialog #image-dialog-path{margin:0 0 10px;text-align:left;}
+
+:root[data-theme="stackedit"]{--wiki-attachment-caption-color:#808080;}
