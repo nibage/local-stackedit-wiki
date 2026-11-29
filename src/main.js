@@ -3226,9 +3226,27 @@
   ui.search.addEventListener('input', renderTree);
   $('expand-all').addEventListener('click', () => setExpandedAll(true));
   $('collapse-all').addEventListener('click', () => setExpandedAll(false));
+  function isCaretRevealAction(){
+    return Boolean(activePath)&&selectedMode==='split'&&!scrollSyncEnabled;
+  }
+  // In one-shot reveal mode this is an editor command, not a layout
+  // switch. Prevent the mouse press from blurring the visible caret.
+  $('view-split').addEventListener('mousedown',event=>{
+    if(event.button===0&&isCaretRevealAction()&&editor.cm.hasFocus())event.preventDefault();
+  });
   document.querySelectorAll('.view-switch button[data-view]').forEach(b => b.addEventListener('click', () => {
     if(b.dataset.view==='split'&&selectedMode==='split'&&!scrollSyncEnabled){
-      revealCaretInPreview();return;
+      if(isCaretRevealAction()){
+        const cm=editor.cm,scroll=cm.getScrollInfo();
+        revealCaretInPreview();
+        // Keyboard activation (or a click from another focused control)
+        // must also return focus without changing selection or source scroll.
+        if(!cm.hasFocus()){
+          cm.focus();
+          cm.scrollTo(scroll.left,scroll.top);
+        }
+      }
+      return;
     }
     setView(b.dataset.view);
   }));

@@ -338,6 +338,7 @@ with sync_playwright() as pw:
       const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
       const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75');
       cm.setCursor(Number(h.dataset.sourceLine),3);
+      cm.focus();
       p.scrollTop=0;
     }""")
     caret=page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')
@@ -347,6 +348,14 @@ with sync_playwright() as pw:
       const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75');
       const r=h.getBoundingClientRect();return Math.abs(r.top+r.height/2-p.getBoundingClientRect().top-p.clientHeight/2)<5;
     }""")
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
+    assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_top)<2
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.hasFocus()')
+    assert page.locator('.edit-pane .CodeMirror').evaluate("el=>el.classList.contains('CodeMirror-focused')")
+    # Keyboard activation should return focus to the same caret too.
+    page.locator('#view-split').focus()
+    page.keyboard.press('Enter')
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.hasFocus()')
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_top)<2
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
