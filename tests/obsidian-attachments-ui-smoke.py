@@ -81,6 +81,7 @@ with sync_playwright() as pw:
         assert all(item[1:]==pdf_style for item in styles),styles
     page.locator('#theme-select').select_option('light')
     assert not page.evaluate('Boolean(window.svgExecuted)'), 'SVG script executed in image context'
+    page.locator('#view-preview').click()
     # Embedded Canvas and Bases are real inline viewers, not open-preview links.
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .wiki-canvas-viewer .canvas-node')!==null")
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .bases-table tbody tr')!==null")
@@ -88,6 +89,19 @@ with sync_playwright() as pw:
     assert page.locator('#preview .wiki-structured-embed .structured-embed-open').count()==2
     assert page.locator('#preview .canvas-node[data-kind="text"] .canvas-inert-link').count()==2
     assert not page.locator('#preview .canvas-node[data-kind="text"] a, #preview .canvas-node[data-kind="text"] img').count()
+    def centered_canvas_summary(scope):
+        toolbar=scope.locator('.canvas-controls')
+        summary=toolbar.locator('.canvas-summary')
+        assert 'JSON Canvas (read-only)' in summary.inner_text()
+        a,b,z=summary.bounding_box(),toolbar.bounding_box(),toolbar.locator('.canvas-control').first.bounding_box()
+        assert abs(a['x']+a['width']/2-b['x']-b['width']/2)<2
+        assert abs(a['y']+a['height']/2-z['y']-z['height']/2)<2
+    centered_canvas_summary(page.locator('#preview .wiki-canvas-viewer'))
+    style_expression="el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}"
+    def path_matches_inline(path):
+        caption=page.locator('#preview .attachment-label').filter(has_text=path)
+        assert page.locator('#attachment-dialog-path').inner_text()==path
+        assert page.locator('#attachment-dialog-path').evaluate(style_expression)==caption.evaluate(style_expression)
     canvas_font=page.locator('#preview .wiki-canvas-viewer .viewer-font-size')
     family=page.locator('#preview .wiki-canvas-viewer .viewer-font-family')
     family.select_option('serif')
@@ -136,12 +150,15 @@ with sync_playwright() as pw:
     page.locator('#preview a[href^="wiki:"]',has_text='query.base').click()
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .bases-table tbody tr')!==null")
     shown_item('query.base')
+    path_matches_inline('query.base')
     page.locator('#attachment-close').click()
     restored_note()
     page.locator('#preview .wiki-structured-embed .structured-embed-open').first.click()
     page.wait_for_function("document.querySelector('#attachment-dialog').open")
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .canvas-node')!==null")
     shown_item('board.canvas')
+    centered_canvas_summary(page.locator('#attachment-dialog'))
+    path_matches_inline('board.canvas')
     assert page.locator('#attachment-dialog .viewer-font-size').input_value()=='22'
     assert page.locator('#attachment-dialog .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='22px'
     assert page.locator('#attachment-dialog .canvas-node-content').first.evaluate("(el)=>[getComputedStyle(el).fontFamily,getComputedStyle(el).lineHeight]")==inline_style

@@ -659,6 +659,7 @@
             disposeStructured(content); return;
           }
           body.replaceChildren(content);
+          content.querySelector('.wiki-drawio-viewer')?.mountExternalBefore?.(open);
           delete placeholder.dataset.exportPending;
           continue;
         }
@@ -903,6 +904,7 @@
         if(sequence!==renderSequence||!embed.isConnected){disposeStructured(content);return;}
         disposeStructured(body);
         body.replaceChildren(content);
+        content.querySelector('.wiki-drawio-viewer')?.mountExternalBefore?.(embed.querySelector('.structured-embed-open'));
       }
     }catch(error){notice('Attachment saved, but refreshing its inline preview failed: '+error.message,'error');}
   }
@@ -1078,6 +1080,7 @@
             const display=await attachmentTextPreview(file,path);
             if(dialog.open&&$('attachment-dialog-path').textContent===path){
               viewer.replaceChildren(display);
+              display.querySelector('.wiki-drawio-viewer')?.mountExternalBefore?.($('attachment-close'));
               editCanvas.hidden=kind!=='canvas';
               editCanvasSource.hidden=kind!=='canvas';
               editDrawioSource.hidden=kind!=='drawio';
@@ -1213,6 +1216,7 @@
         const node = await attachmentTextPreview(file, path, {expanded:true});
         if (dialog.open && $('attachment-dialog-path').textContent === path) {
           viewer.replaceChildren(node);
+          node.querySelector('.wiki-drawio-viewer')?.mountExternalBefore?.($('attachment-close'));
           node.querySelector('.bases-expanded-viewer')?.mountStatus?.(dialog.querySelector('.dialog-actions'));
         } else {
           node.querySelector('.wiki-canvas-viewer')?.dispose?.();

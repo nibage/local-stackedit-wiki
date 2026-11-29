@@ -83,3 +83,25 @@
 #attachment-dialog.canvas-dialog-open:has(.canvas-editor-meta) .canvas-preview-exit{
   margin-left:auto;flex:none;
 }
+
+/* The external draw.io action shares the existing top-right close group.
+   Other attachment types keep their original Close positioning/order. */
+#attachment-dialog .attachment-header-actions{display:contents;}
+#attachment-dialog.drawio-dialog-open .attachment-header-actions{
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  position:absolute;top:18px;right:22px;z-index:5;
+}
+#attachment-dialog.drawio-dialog-open .attachment-header-actions #attachment-close{
+  position:static;flex:none;margin:0;
+}
+#attachment-dialog.drawio-dialog-open .attachment-header-actions .drawio-external-edit{
+  flex:none;margin:0;white-space:nowrap;min-width:0;
+}
+#attachment-dialog.drawio-dialog-open:has(.attachment-header-actions .drawio-external-edit) > h2{
+  padding-right:300px;
+}
+@media(max-width:560px){
+  #attachment-dialog.drawio-dialog-open:has(.attachment-header-actions .drawio-external-edit) > h2{
+    padding-right:0;padding-top:42px;
+  }
+}

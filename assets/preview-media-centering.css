@@ -140,7 +140,7 @@
 .canvas-reading-layout .canvas-node-image{min-height:0;flex:1 1 auto;max-height:80%;object-fit:contain;}
 /* Compact, consistent read-only attachment chrome. */
 /* Keep attachment summaries compact even inside a large Markdown document. */
-.markdown-preview :is(.canvas-summary,.drawio-summary){margin:0 0 6px!important;padding:0!important;}
+.markdown-preview :is(.canvas-summary,.drawio-summary){margin:0!important;padding:0!important;}
 .markdown-preview .structured-embed-header{margin-bottom:6px!important;}
 :is(.canvas-controls,.drawio-controls) > .viewer-font-controls{margin-left:auto;}
 .wiki-canvas-viewer > .canvas-hint,.wiki-drawio-viewer > .drawio-hint{display:block;text-align:left;margin:5px 0 0;font:11px/1.3 system-ui,sans-serif;color:var(--muted);}
@@ -168,4 +168,49 @@
   font:400 11px/1.3 system-ui,sans-serif!important;
   color:var(--muted)!important;letter-spacing:normal!important;
   text-transform:none!important;
+}
+
+/* Center the read-only status across the complete toolbar, independently
+   of the widths of the zoom and font control groups. */
+:is(.canvas-controls,.drawio-controls).viewer-reading-toolbar{
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;gap:6px 10px;
+}
+.viewer-reading-toolbar :is(.viewer-reading-zoom,.viewer-reading-font){
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;
+}
+.viewer-reading-toolbar .viewer-reading-font{justify-content:flex-end;}
+.viewer-reading-toolbar :is(.canvas-summary,.drawio-summary){
+  margin:0!important;padding:0!important;text-align:center;min-width:0;
+}
+.viewer-reading-toolbar .viewer-font-controls{flex-wrap:wrap;justify-content:flex-end;min-width:0;}
+.wiki-drawio-viewer,.canvas-reading-layout{container-type:inline-size;}
+/* In a narrow split pane the status can use a second centered row instead
+   of colliding with the controls. */
+@container (max-width:620px){
+  :is(.canvas-controls,.drawio-controls).viewer-reading-toolbar{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  }
+  .viewer-reading-toolbar :is(.canvas-summary,.drawio-summary){grid-column:1/-1;grid-row:2;}
+  .viewer-reading-toolbar .viewer-reading-font{grid-column:2;grid-row:1;}
+}
+.structured-embed-header .drawio-external-edit{
+  flex:0 0 auto;padding:5px 10px;font-size:11px;min-width:0;
+  white-space:nowrap;border:1px solid var(--line);background:var(--panel);
+  color:var(--text);border-radius:6px;
+}
+.wiki-drawio-viewer > .drawio-external-status:empty{display:none;}
+
+/* Use the same reader-relative caption typography in both contexts.
+   Do not derive the expanded path size from the dialog's control font. */
+.markdown-preview :is(.wiki-attachment-embed,.wiki-image-frame) .attachment-label,
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) #attachment-dialog-path{
+  font-family:var(--wiki-global-preview-family,Lato,system-ui,sans-serif);
+  font-size:calc(var(--wiki-global-preview-size,16px) * .85);
+  font-weight:400;color:var(--muted);line-height:1.67;
+  letter-spacing:normal;overflow-wrap:anywhere;
+}
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) #attachment-dialog-path{
+  flex:0 1 auto;min-width:0;max-width:100%;
+  white-space:normal;overflow:visible;text-overflow:clip;
 }

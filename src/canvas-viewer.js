@@ -122,12 +122,17 @@
   function render(input, options = {}) {
     const model = cleanGraph(input);
     const root = create('div','wiki-canvas-viewer');
-    const info = create('p','canvas-summary',
+    const info = create('span','canvas-summary',
       'JSON Canvas (read-only): '+model.originals.nodes+' nodes, '+model.originals.edges+' edges.');
-    root.append(info);
     if (model.skipped) root.append(create('p','canvas-warning',
       model.skipped+' invalid or dangling elements were skipped without changing the file.'));
     const bar = create('div','canvas-controls');
+    const zoomGroup=options.editable?bar:create('div','viewer-reading-zoom');
+    const fontGroup=options.editable?bar:create('div','viewer-reading-font');
+    if(!options.editable){
+      bar.classList.add('viewer-reading-toolbar');
+      bar.append(zoomGroup,info,fontGroup);
+    }
     const viewport = create('div','canvas-viewport');
     viewport.tabIndex = 0;
     viewport.setAttribute('role','region');
@@ -312,7 +317,7 @@
     }
     function button(label,desc,action) {
       const el=create('button','canvas-control',label);el.type='button';el.title=desc;
-      el.addEventListener('click',action);bar.append(el);return el;
+      el.addEventListener('click',action);zoomGroup.append(el);return el;
     }
     button('−','Zoom out',()=>zoom(1/1.25));
     button('+','Zoom in',()=>zoom(1.25));
@@ -321,9 +326,9 @@
       autoFit=false;
       state.scale=1;state.x=18;state.y=18;apply();
     });
-    const percent=create('span','canvas-zoom-status','100%');bar.append(percent);
+    const percent=create('span','canvas-zoom-status','100%');zoomGroup.append(percent);
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'canvas','default',options.fontIdentity);
-    if(fontControl)bar.append(fontControl.element);
+    if(fontControl)fontGroup.append(fontControl.element);
     if(!options.editable){
       // Preferences can be changed by another instance of this attachment.
       // Asynchronous note excerpts and changes to Global also need reflow.

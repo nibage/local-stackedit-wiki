@@ -304,17 +304,20 @@
     const pages=parseFile(source);
     const root=html('div','wiki-drawio-viewer');
     const tabs=html('div','drawio-tabs');
-    const summary=html('p','drawio-summary','diagrams.net · '+pages.length+' page'+(pages.length===1?'':'s')+' · read-only');
+    const summary=html('span','drawio-summary','diagrams.net · '+pages.length+' page'+(pages.length===1?'':'s')+' · read-only');
     const warning=html('p','drawio-warning');
     warning.hidden=true;
-    const controls=html('div','drawio-controls');
+    const controls=html('div','drawio-controls viewer-reading-toolbar');
+    const zoomGroup=html('div','viewer-reading-zoom');
+    const fontGroup=html('div','viewer-reading-font');
+    controls.append(zoomGroup,summary,fontGroup);
     const viewport=html('div','drawio-viewport');
     viewport.setAttribute('role','region');
     viewport.setAttribute('aria-label','Read-only draw.io page; drag empty space to pan');
     viewport.tabIndex=0;
     const board=html('div','drawio-board');
     viewport.append(board,warning);
-    root.append(summary,tabs,controls,viewport);
+    root.append(tabs,controls,viewport);
     const buttons=[],state={scale:1,x:0,y:0,width:600,height:400};
     let disposed=false,sequence=0,drag=null,autoFit=true;
     const viewportObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
@@ -341,22 +344,23 @@
     }
     function button(text,label,callback){
       const el=html('button','drawio-control',text);el.type='button';el.title=label;
-      el.addEventListener('click',callback);controls.append(el);return el;
+      el.addEventListener('click',callback);zoomGroup.append(el);return el;
     }
     button('−','Zoom out',()=>zoom(1/1.25));
     button('+','Zoom in',()=>zoom(1.25));
     button('Fit','Fit diagram to viewport',fit);
     button('100%','Show actual diagram size',()=>{autoFit=false;state.scale=1;state.x=20;state.y=20;apply();});
-    const zoomLabel=html('span','drawio-zoom','100%');controls.append(zoomLabel);
+    const zoomLabel=html('span','drawio-zoom','100%');zoomGroup.append(zoomLabel);
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'drawio','default',options.fontIdentity);
-    if(fontControl)controls.append(fontControl.element);
+    if(fontControl)fontGroup.append(fontControl.element);
     // draw.io supports raw URI-encoded XML (or compressed XML) in #R.
     // The fragment is not part of the HTTP request. The external editor
     // receives a copy only after an explicit user click; no wiki writeback.
     const externalBase='https://app.diagrams.net/';
     const encoded=encodeURIComponent(source.replace(/^\uFEFF/,'').trim());
     let externalUrl=externalBase+'#R'+encoded;
-    const externalStatus=html('span','drawio-hint');
+    const externalStatus=html('span','drawio-hint drawio-external-status');
+    externalStatus.setAttribute('role','status');
     const external=button('Edit with external app ↗','Open a copy of the current diagram in the online editor; save the edited file locally',()=>{
       if(externalUrl.length>1800000){
         externalStatus.textContent='Diagram too large for a direct link. Open the local file manually in diagrams.net.';
@@ -365,7 +369,14 @@
       global.open(externalUrl,'_blank','noopener,noreferrer');
     });
     external.classList.add('drawio-external-edit');
-    controls.append(externalStatus);
+    root.append(externalStatus);
+    // Move the existing button, preserving its URL and compression state.
+    root.mountExternalBefore=anchor=>{
+      if(!disposed&&anchor?.parentElement){
+        external.classList.remove('drawio-control');
+        anchor.before(external);
+      }
+    };
     // Prepare a smaller URL for unusually large diagrams, before the click
     // so the eventual window.open remains inside a user gesture.
     if(encoded.length>200000&&typeof global.CompressionStream==='function'){
@@ -382,7 +393,6 @@
         finally{external.disabled=false;}
       })();
     }
-    if(fontControl)controls.append(fontControl.element);
     root.append(html('span','drawio-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
     async function selectPage(index) {
       const seq=++sequence;
@@ -441,7 +451,7 @@
       else if(e.key==='-'){e.preventDefault();zoom(1/1.25);}
       else if(e.key==='f'||e.key==='0'){e.preventDefault();fit();}
     });
-    root.dispose=()=>{disposed=true;sequence++;viewportObserver?.disconnect();fontControl?.dispose();};
+    root.dispose=()=>{disposed=true;sequence++;external.remove();viewportObserver?.disconnect();fontControl?.dispose();};
     void selectPage(0);
     return root;
   }

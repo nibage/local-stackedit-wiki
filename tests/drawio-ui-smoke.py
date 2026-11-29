@@ -90,7 +90,21 @@ with sync_playwright() as pw:
     font.select_option('default')
     assert label.evaluate('(el)=>getComputedStyle(el).fontSize')==native_size
     page.evaluate("window.open=(...args)=>{window.externalEdit=args;return null;}")
-    page.locator('.drawio-external-edit').click()
+    external=page.locator('#attachment-dialog .attachment-header-actions .drawio-external-edit')
+    close=page.locator('#attachment-close')
+    center_y=lambda loc:loc.bounding_box()['y']+loc.bounding_box()['height']/2
+    assert abs(center_y(external)-center_y(close))<2
+    assert external.bounding_box()['x']+external.bounding_box()['width']<=close.bounding_box()['x']
+    assert page.locator('#attachment-dialog .drawio-controls .drawio-external-edit').count()==0
+    def centered_summary(scope):
+        toolbar=scope.locator('.drawio-controls')
+        summary=toolbar.locator('.drawio-summary')
+        assert summary.inner_text()=='diagrams.net · 2 pages · read-only'
+        assert abs(center_y(summary)-center_y(toolbar.locator('.drawio-control').first))<2
+        a,b=summary.bounding_box(),toolbar.bounding_box()
+        assert abs(a['x']+a['width']/2-b['x']-b['width']/2)<2
+    centered_summary(page.locator('#attachment-dialog'))
+    external.click()
     assert page.evaluate("window.externalEdit[0].startsWith('https://app.diagrams.net/#R')")
     assert page.evaluate("window.externalEdit.slice(1)")==['_blank','noopener,noreferrer']
     assert page.evaluate("decodeURIComponent(window.externalEdit[0].split('#R')[1]).includes('mxGraphModel')")
@@ -138,13 +152,28 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="Notes.md"]').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Notes.md'")
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .drawio-graph')!==null")
+    page.locator('#view-preview').click()
     assert page.locator('#preview .wiki-structured-embed .drawio-tab').count()==2
+    inline=page.locator('#preview .wiki-structured-embed')
+    header=inline.locator('.structured-embed-header')
+    external=header.locator('.drawio-external-edit')
+    larger=header.locator('.structured-embed-open')
+    assert external.count()==1
+    assert abs(center_y(external)-center_y(larger))<2
+    assert external.bounding_box()['x']+external.bounding_box()['width']<=larger.bounding_box()['x']
+    centered_summary(inline)
+    external.click()
+    assert page.evaluate("decodeURIComponent(window.externalEdit[0].split('#R')[1]).includes('mxGraphModel')")
+    caption_style=header.locator('.attachment-label').evaluate("el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}")
     page.locator('#preview .wiki-structured-embed .drawio-tab').nth(1).click()
     page.wait_for_function("document.querySelector('#preview .drawio-graph')?.textContent.includes('Database')")
     # The ordinary Markdown hyperlink still opens the larger read-only dialog.
     page.locator('#preview a', has_text='Open graph').click()
     page.wait_for_function("document.querySelector('#attachment-dialog .drawio-tab')!==null")
+    assert page.locator('#attachment-dialog-path').evaluate("el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}")==caption_style
+    centered_summary(page.locator('#attachment-dialog'))
     page.locator('#attachment-close').click()
+    page.wait_for_function("!document.querySelector('#attachment-dialog .drawio-external-edit')")
     assert not unexpected, unexpected
     assert not errors, errors
     print('PASS: draw.io multi-page XML, raw DEFLATE, core shapes/edges, zoom, inert XML and wiki links')
