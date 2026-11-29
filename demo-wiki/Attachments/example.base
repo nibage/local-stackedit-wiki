@@ -31,4 +31,5 @@ views:
       - note.category
       - note.priority
       - note.reviewed
+      - note.note
       - note.tags
