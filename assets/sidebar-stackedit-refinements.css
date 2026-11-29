@@ -237,6 +237,7 @@
 }
 .sidebar .sidebar-tabs {padding-top:2px;padding-bottom:12px;}
 .sidebar #side-files .file-actions {margin-top:0;margin-bottom:8px;}
+.sidebar #side-files .file-actions {container-type:inline-size;container-name:wiki-file-actions;}
 .sidebar .sidebar-tabs > button,
 .sidebar #side-files .file-actions > button {
   width:100%;min-width:0;max-width:100%;height:34px;
@@ -250,4 +251,7 @@
 @media(max-width:650px){
   .sidebar .sidebar-tabs,.sidebar #side-files .file-actions{gap:2px;padding-inline:5px;}
   .sidebar .sidebar-tabs > button,.sidebar #side-files .file-actions > button{font-size:10px;}
+}
+@container wiki-file-actions (max-width:210px){
+  .sidebar #side-files .file-actions > button {font-size:9px;padding-inline:0;letter-spacing:-.15px;}
 }

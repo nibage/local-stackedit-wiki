@@ -103,7 +103,7 @@ with sync_playwright() as pw:
     assert not confirm.is_visible()
     page.locator('.tree-row[aria-label="sample.base"]').click()
     page.locator('#attachment-edit-base').click()
-    area.fill(area.input_value()+'# backdrop save\\n')
+    area.fill(area.input_value()+'# backdrop save\n')
     page.mouse.click(2,2)
     assert confirm.is_visible()
     page.keyboard.press('Escape')
@@ -119,12 +119,12 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="sample.base"]').click()
     page.locator('#attachment-edit-base').click()
     area=page.locator('#attachment-dialog .bases-edit-text')
-    area.fill(area.input_value()+'unsafe: !execute\\n')
+    area.fill(area.input_value()+'unsafe: !execute\n')
     page.locator('#attachment-dialog .dialog-actions .asset-footer-save').click()
     page.wait_for_function("document.querySelector('.bases-edit-message')?.textContent.includes('Save failed')")
     assert 'unsafe: !execute' not in page.evaluate("window.mockWiki.entries.get('sample.base').body")
     # Repair YAML but detect a new external version.
-    area.fill(area.input_value().replace('unsafe: !execute\\n','').replace('New view','Attempted view'))
+    area.fill(area.input_value().replace('unsafe: !execute\n','').replace('New view','Attempted view'))
     page.evaluate("""() => {
       const file=window.mockWiki.entries.get('sample.base');
       file.body=file.body+'# external revision\\n';

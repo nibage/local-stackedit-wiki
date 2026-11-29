@@ -179,6 +179,8 @@ with sync_playwright() as pw:
     # A local override follows the same attachment into its full preview.
     inline_view.locator('.viewer-font-all').uncheck()
     inline_view.locator('.viewer-font-size').select_option('15')
+    inline_view.locator('.viewer-font-family').select_option('serif')
+    assert 'Georgia' in inline_view.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontFamily')
     assert inline_view.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='15px'
     page.locator('.tree-row[aria-label="second.base"]').click()
     second=page.locator('#attachment-dialog .wiki-bases-viewer')
@@ -195,6 +197,7 @@ with sync_playwright() as pw:
     modal=page.locator('#attachment-dialog .wiki-bases-viewer')
     modal.locator('.bases-table td').first.wait_for()
     assert modal.locator('.viewer-font-size').input_value()=='15'
+    assert modal.locator('.viewer-font-family').input_value()=='default'
     assert not modal.locator('.viewer-font-all').is_checked()
     page.locator('#attachment-close').click()
     # Screen export preserves the chosen cell and note-name font sizes.
@@ -215,7 +218,7 @@ with sync_playwright() as pw:
     html_preview=base_popup.value
     header=html_preview.locator('.wiki-export-structured:has(.wiki-bases-viewer) .wiki-html-attachment-header').first
     assert header.locator('.wiki-export-attachment-label').inner_text()=='example.base'
-    assert header.locator('select').count()==1
+    assert header.locator('select').count()==2
     font=header.get_by_role('combobox',name='Bases export font size')
     font.select_option('21')
     assert html_preview.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='21px'

@@ -8,8 +8,8 @@ const source=file=>fs.readFileSync(path.join(ROOT,file),'utf8');
 
 test('toolbar groups line numbers, Center and wrapping before rendering controls',()=>{
   const html=source('index.html');
-  const ids=['line-numbers-toggle','center-content-toggle','line-wrap-toggle',
-    'auto-rerender-toggle','render-now','scroll-sync-toggle','workspace-text-size'];
+  const ids=['workspace-text-size','workspace-font','line-numbers-toggle','center-content-toggle','line-wrap-toggle',
+    'auto-rerender-toggle','render-now','scroll-sync-toggle'];
   const positions=ids.map(id=>html.indexOf('id="'+id+'"'));
   assert.ok(positions.every(x=>x>0),positions);
   assert.deepEqual([...positions].sort((a,b)=>a-b),positions);
@@ -27,7 +27,7 @@ test('PDF export is deliberately user-triggered and pages do not clip',()=>{
   assert.match(exporter, /overflow-wrap:anywhere!important/);
   assert.match(exporter, /function showPdfPreview\(html,popup\)/);
   assert.match(exporter, /print\.textContent='Print \/ Save PDF'/);
-  assert.match(main, /await exporter\.showPdfPreview\(html,popup\)/);
+  assert.match(main, /await window\.LocalWikiPdfWriter\.show\(html,popup,/);
   assert.doesNotMatch(main, /await exporter\.printHtml\(html,popup\)/);
   assert.match(main, /requestAnimationFrame\(\(\) => \{\s*if \(!element\.isConnected\) return;\s*element\.data = url/);
 });
@@ -57,11 +57,10 @@ test('structured asset editing keeps footer save/exit guards and hides insert',(
   assert.match(main, /attachment-insert'\)\.hidden = false/);
   assert.match(main, /attachment-insert'\)\.hidden=true/);
   assert.match(main, /attachment-insert'\)\.hidden=false/);
-  assert.match(canvas, /options\.confirmHost\) options\.confirmHost\.insertBefore\(warning/);
-  assert.match(canvas, /make\('button','canvas-control canvas-confirm-save','Save'\)/);
-  assert.match(base, /asset-confirm-save','Save'/);
-  assert.match(raw, /saveExit\.textContent='Save'/);
+  assert.match(canvas, /options\.confirmExit\(\{trigger,save:persist,discard:.*draft\.discard\(\),action\}\)/);
+  assert.match(base, /options\.confirmExit\(\{trigger,save:persist,discard:discardDraft,action\}\)/);
+  assert.match(raw, /confirmExit\(\{trigger,save:persist,discard:discardDraft,action\}\)/);
   const style=source('assets/attachment-dialog-actions.css');
-  assert.match(style, /order:-1;flex:0 0 100%/);
+  assert.match(style, /order:-1;flex:1 1 220px/);
   assert.match(style, /\.canvas-editor-save-stack button:not\(:disabled\)/);
 });

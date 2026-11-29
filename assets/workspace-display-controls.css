@@ -38,6 +38,10 @@
 :root[data-wiki-text-size]:not([data-wiki-text-size="default"]) .edit-pane .CodeMirror {
   font-size:var(--wiki-user-text-size)!important;
 }
+:root[data-wiki-font]:not([data-wiki-font="default"]) #preview.markdown-preview,
+:root[data-wiki-font]:not([data-wiki-font="default"]) .edit-pane .CodeMirror {
+  font-family:var(--wiki-user-font-family)!important;
+}
 @media(max-width:970px) {
   .main-area>.format-toolbar>.workspace-display-controls {gap:5px;padding:0 5px;}
   .workspace-display-check,.workspace-display-size {font-size:10px;}

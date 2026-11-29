@@ -137,6 +137,7 @@
   themeSelect.value = ['light', 'dark', 'system', 'stackedit'].includes(initialTheme) ? initialTheme : 'system';
   function updateGlobalViewerSize(){
     document.documentElement.style.setProperty('--wiki-global-preview-size',getComputedStyle(ui.preview).fontSize);
+    document.documentElement.style.setProperty('--wiki-global-preview-family',getComputedStyle(ui.preview).fontFamily);
   }
   function applyTheme() {
     document.documentElement.dataset.theme = themeSelect.value === 'system'
@@ -152,6 +153,12 @@
   const linesToggle=$('line-numbers-toggle');
   const wrapToggle=$('line-wrap-toggle');
   const sizeSelect=$('workspace-text-size');
+  const fontSelect=$('workspace-font');
+  const readerFonts={default:'',lato:'Lato,"Helvetica Neue",Helvetica,sans-serif',
+    system:'system-ui,-apple-system,"Segoe UI",Arial,sans-serif',
+    serif:'Georgia,"Times New Roman",serif',mono:'"Roboto Mono",monospace'};
+  const initialFont=safeStored('local-wiki-font','default');
+  fontSelect.value=Object.hasOwn(readerFonts,initialFont)?initialFont:'default';
   const autoRerenderToggle=$('auto-rerender-toggle');
   autoRerenderToggle.checked=safeStored('local-wiki-auto-rerender','on')!=='off';
   function updateRerenderUI() {
@@ -218,6 +225,8 @@
     document.documentElement.dataset.lineNumbers=String(linesToggle.checked);
     document.documentElement.dataset.lineWrapping=String(wrapToggle.checked);
     document.documentElement.dataset.wikiTextSize=sizeSelect.value;
+    document.documentElement.dataset.wikiFont=fontSelect.value;
+    document.documentElement.style.setProperty('--wiki-user-font-family',readerFonts[fontSelect.value]);
     if(sizeSelect.value==='default')
       document.documentElement.style.removeProperty('--wiki-user-text-size');
     else document.documentElement.style.setProperty('--wiki-user-text-size',sizeSelect.value+'px');
@@ -243,6 +252,10 @@
   });
   sizeSelect.addEventListener('change',()=>{
     safeStore('local-wiki-text-size',sizeSelect.value);
+    applyDisplaySettings();
+  });
+  fontSelect.addEventListener('change',()=>{
+    safeStore('local-wiki-font',fontSelect.value);
     applyDisplaySettings();
   });
   applyDisplaySettings();
@@ -1924,7 +1937,7 @@
     }
     if (!activePath || activePath!==path)
       throw new Error('The selected note changed during export. Please retry.');
-    const html=await exporter.build(ui.preview,{title:basename(path),theme:kind==='pdf'?'light':'current'});
+    const html=await exporter.build(ui.preview,{title:basename(path),theme:'current',format:kind});
     if (kind==='html') {
       exporter.showHtmlPreview(html,popup,exporter.fileName(path,'html'),async href=>{
         // A live export preview can navigate the currently opened local wiki.
@@ -1947,8 +1960,8 @@
       });
       notice('HTML opened in a new tab. Use Download HTML there to save the standalone file.','success');
     } else {
-      await exporter.showPdfPreview(html,popup);
-      notice('PDF preview opened in a separate tab. Click Print / Save PDF there when ready; the editor remains available.','success');
+      await window.LocalWikiPdfWriter.show(html,popup,exporter.fileName(path,'pdf'));
+      notice('PDF ready in a separate tab. Use Download PDF to save it.','success');
     }
   }
   function startPreviewExport(kind) {
