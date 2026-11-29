@@ -241,6 +241,7 @@ with sync_playwright() as pw:
     inline_view.locator('.viewer-font-all').check()
     inline_view.locator('.viewer-font-size').select_option('global')
     inline_scroll=page.locator('#preview .bases-table-scroll')
+    assert inline_scroll.evaluate('(el)=>getComputedStyle(el).maxHeight')=='525px'
     assert abs(inline_scroll.bounding_box()['width']-inline_view.bounding_box()['width'])<=1
     inline_scroll.evaluate("(el)=>{el.style.maxHeight='60px';el.scrollTop=45;}")
     assert inline.evaluate("(el)=>getComputedStyle(el).backgroundColor")=='rgb(238, 243, 248)'

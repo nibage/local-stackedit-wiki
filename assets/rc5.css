@@ -180,7 +180,7 @@
 .structured-embed-body {width:100%;min-width:0;overflow:hidden;}
 .wiki-structured-embed .canvas-viewport,
 .wiki-structured-embed .drawio-viewport {height:clamp(285px,43vh,475px);min-height:285px;}
-.wiki-structured-embed .bases-table-scroll {max-height:350px;overflow:auto;}
+.wiki-structured-embed .bases-table-scroll {max-height:525px;overflow:auto;}
 .wiki-structured-embed .bases-table {display:table;}
 @media(max-width:620px) {
   .wiki-structured-embed .canvas-viewport,
