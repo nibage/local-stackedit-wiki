@@ -105,3 +105,32 @@
   vertical-align:middle;
 }
 .viewer-font-controls .viewer-font-scope > span {display:block;line-height:1;}
+
+/* A Canvas card is a separate document surface. Prevent the surrounding
+   Markdown theme (especially StackEdit headings and prose margins) from
+   making the inline card larger than the same card in the attachment dialog. */
+.wiki-canvas-viewer .canvas-node{
+  box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:12px;line-height:1.45;letter-spacing:normal;
+}
+.wiki-canvas-viewer .canvas-node :is(.canvas-node-content,.canvas-note-excerpt){
+  line-height:1.45;min-width:0;white-space:pre-wrap;
+}
+.wiki-canvas-viewer .canvas-node :is(.canvas-node-content,.canvas-note-excerpt) :is(p,ul,ol){
+  font-size:inherit!important;line-height:1.45!important;margin:.2em 0 .45em!important;
+}
+.wiki-canvas-viewer .canvas-node :is(.canvas-node-content,.canvas-note-excerpt) :is(h1,h2,h3,h4,h5,h6){
+  font-family:inherit!important;font-size:1.12em!important;font-weight:700!important;
+  line-height:1.2!important;margin:.2em 0 .45em!important;padding:0!important;
+  border:0!important;color:var(--text)!important;
+}
+.wiki-canvas-viewer .canvas-node :is(.canvas-node-content,.canvas-note-excerpt) > :first-child{margin-top:0!important;}
+.wiki-canvas-viewer .canvas-node :is(.canvas-node-content,.canvas-note-excerpt) > :last-child{margin-bottom:0!important;}
+.wiki-canvas-viewer .canvas-node :is(.canvas-node-content,.canvas-note-excerpt) :is(pre,blockquote){
+  margin:.25em 0!important;padding:.35em .5em!important;line-height:1.4!important;
+}
+.wiki-canvas-viewer .canvas-node :is(.canvas-node-content,.canvas-note-excerpt) :is(ul,ol){padding-left:1.4em!important;}
+.wiki-canvas-viewer .canvas-node-kind{line-height:1.25;overflow-wrap:anywhere;}
+.canvas-reading-layout .canvas-node[data-kind="file"] .canvas-node-content{max-height:none;flex:0 0 auto;}
+.canvas-reading-layout .canvas-note-excerpt{min-height:0;max-height:none;flex:1 1 auto;}
+.canvas-reading-layout .canvas-node-image{min-height:0;flex:1 1 auto;max-height:80%;object-fit:contain;}

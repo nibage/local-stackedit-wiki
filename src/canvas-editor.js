@@ -471,7 +471,7 @@
       activeViewer?.dispose?.();
       const data=draft.data;
       const viewer=global.LocalWikiCanvas.render(data, {
-        readImage:options.readImage,readNote:options.readNote,camera,fontIdentity:options.fontIdentity
+        readImage:options.readImage,readNote:options.readNote,camera,fontIdentity:options.fontIdentity,editable:true
       });
       activeViewer=viewer;
       // Put all explanatory text alongside "Attachments/example.canvas", not

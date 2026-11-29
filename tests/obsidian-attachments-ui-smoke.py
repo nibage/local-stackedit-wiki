@@ -81,6 +81,15 @@ with sync_playwright() as pw:
     canvas_font=page.locator('#preview .wiki-canvas-viewer .viewer-font-size')
     canvas_font.select_option('22')
     assert page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='22px'
+    page.wait_for_function("""()=>{
+      const card=document.querySelector('#preview .canvas-node[data-kind=text]');
+      const body=card?.querySelector('.canvas-node-content');
+      return body&&card.closest('.wiki-canvas-viewer').dataset.canvasLayoutScale&&
+        body.scrollHeight<=body.clientHeight+1&&body.scrollWidth<=body.clientWidth+1;
+    }""")
+    # Inline and modal must use the same compact heading/paragraph styles,
+    # regardless of the surrounding Markdown theme.
+    inline_style=page.locator('#preview .canvas-node-content').first.evaluate("(el)=>[getComputedStyle(el).fontFamily,getComputedStyle(el).lineHeight]")
     page.locator('#workspace-text-size').select_option('20')
     canvas_font.select_option('global')
     assert page.locator('#preview .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='20px'
@@ -117,6 +126,7 @@ with sync_playwright() as pw:
     shown_item('board.canvas')
     assert page.locator('#attachment-dialog .viewer-font-size').input_value()=='22'
     assert page.locator('#attachment-dialog .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='22px'
+    assert page.locator('#attachment-dialog .canvas-node-content').first.evaluate("(el)=>[getComputedStyle(el).fontFamily,getComputedStyle(el).lineHeight]")==inline_style
     page.mouse.click(2,2)
     restored_note()
     page.locator('.tree-row[aria-label="board.canvas"]').click()

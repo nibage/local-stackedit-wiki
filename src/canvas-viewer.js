@@ -148,6 +148,8 @@
     const maxY = model.nodes.length ? Math.max(...model.nodes.map(n=>n.y+n.height)) : 370;
     const width = Math.max(300, maxX-smallestX+2*PAD);
     const height = Math.max(220, maxY-smallestY+2*PAD);
+    let displayWidth=width,displayHeight=height,layoutFactor=1;
+    if(!options.editable)root.classList.add('canvas-reading-layout');
     const dx = PAD-smallestX, dy = PAD-smallestY;
     const lookup = new Map();
     model.nodes.forEach(node => lookup.set(node.id,{...node,x:node.x+dx,y:node.y+dy}));
@@ -275,6 +277,7 @@
       });
     };
     const state = {scale:1, x:0, y:0};
+    let readingFrame=0,readingObserver=null,viewportObserver=null,globalObserver=null,readingReady=false;
     function apply() {
       board.style.transform='translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
       percent.textContent=Math.round(state.scale*100)+'%';
@@ -287,8 +290,77 @@
     }
     function fit() {
       const vw=viewport.clientWidth||800,vh=viewport.clientHeight||440;
-      state.scale=Math.max(.15,Math.min(2,Math.min((vw-28)/width,(vh-28)/height)));
-      state.x=(vw-width*state.scale)/2;state.y=(vh-height*state.scale)/2;apply();
+      state.scale=Math.max(.05,Math.min(2,Math.min((vw-28)/displayWidth,(vh-28)/displayHeight)));
+      state.x=(vw-displayWidth*state.scale)/2;state.y=(vh-displayHeight*state.scale)/2;apply();
+    }
+    // Only read-only views may grow a presentation layout. The editor must
+    // keep the exact saved coordinate system for pointer movement and resize.
+    // Scale ALL nodes/groups and the spacing between them uniformly, then
+    // recompute connections. Never change the source document or its draft.
+    function setReadingGeometry(factor){
+      layoutFactor=factor;displayWidth=width*factor;displayHeight=height*factor;
+      board.style.width=displayWidth+'px';board.style.height=displayHeight+'px';
+      connections.setAttribute('width',String(displayWidth));
+      connections.setAttribute('height',String(displayHeight));
+      connections.setAttribute('viewBox','0 0 '+displayWidth+' '+displayHeight);
+      for(const original of model.nodes){
+        const node=lookup.get(original.id),card=cardLookup.get(original.id);
+        Object.assign(node,{x:(original.x+dx)*factor,y:(original.y+dy)*factor,
+          width:original.width*factor,height:original.height*factor});
+        card.style.left=node.x+'px';card.style.top=node.y+'px';
+        card.style.width=node.width+'px';card.style.height=node.height+'px';
+      }
+      for(const binding of edgeBindings){
+        const next=geometry(binding.edge);
+        binding.path.setAttribute('d',next.d);
+        if(binding.label){
+          binding.label.setAttribute('x',(next.from.x+next.to.x)/2);
+          binding.label.setAttribute('y',(next.from.y+next.to.y)/2-9);
+        }
+      }
+    }
+    function readingOverflow(){
+      let ratio=1;
+      for(const card of cardLookup.values()){
+        if(card.dataset.kind==='group')continue;
+        // A file path, excerpt and Markdown code/table can each be the
+        // actual scrolling element, rather than the outer card itself.
+        for(const el of [card,...card.querySelectorAll('.canvas-node-content,.canvas-note-excerpt,pre')]){
+          if(el.clientHeight>0&&el.scrollHeight>el.clientHeight+1)
+            ratio=Math.max(ratio,el.scrollHeight/el.clientHeight);
+          if(el.clientWidth>0&&el.scrollWidth>el.clientWidth+1)
+            ratio=Math.max(ratio,el.scrollWidth/el.clientWidth);
+        }
+      }
+      return ratio;
+    }
+    function reflowReadingLayout(){
+      readingFrame=0;
+      if(disposed||options.editable||!root.isConnected||!viewport.clientWidth||!viewport.clientHeight)return;
+      const previous=layoutFactor;
+      setReadingGeometry(1);
+      // Start from the saved sizes every time; already adequately sized
+      // cards are left alone. Bound the work and keep genuine oversized
+      // content scrollable rather than clipping or hanging the browser.
+      for(let attempt=0;attempt<5;attempt++){
+        const overflow=readingOverflow();
+        if(overflow<=1||layoutFactor>=4)break;
+        setReadingGeometry(Math.min(4,layoutFactor*Math.max(1.12,Math.min(2,Math.sqrt(overflow)*1.12))));
+      }
+      root.dataset.canvasLayoutScale=String(layoutFactor);
+      if(!readingReady){readingReady=true;fit();}
+      else if(Math.abs(layoutFactor-previous)>.001){
+        // Keep the current zoom and the same logical point at the center.
+        // Fit is still available explicitly when the graph grows.
+        const cx=viewport.clientWidth/2,cy=viewport.clientHeight/2;
+        state.x=cx-(cx-state.x)*layoutFactor/previous;
+        state.y=cy-(cy-state.y)*layoutFactor/previous;
+        apply();
+      }
+    }
+    function queueReadingLayout(){
+      if(disposed||options.editable||readingFrame)return;
+      readingFrame=requestAnimationFrame(reflowReadingLayout);
     }
     function button(label,desc,action) {
       const el=create('button','canvas-control',label);el.type='button';el.title=desc;
@@ -303,6 +375,19 @@
     const percent=create('span','canvas-zoom-status','100%');bar.append(percent);
     const fontControl=global.LocalWikiViewerTypography?.mount(root,'canvas','default',options.fontIdentity);
     if(fontControl)bar.append(fontControl.element);
+    if(!options.editable){
+      // Preferences can be changed by another instance of this attachment.
+      // Asynchronous note excerpts and changes to Global also need reflow.
+      readingObserver=new MutationObserver(queueReadingLayout);
+      readingObserver.observe(root,{attributes:true,attributeFilter:['style']});
+      readingObserver.observe(layers,{childList:true,subtree:true,characterData:true});
+      globalObserver=new MutationObserver(queueReadingLayout);
+      globalObserver.observe(root.ownerDocument.documentElement,{attributes:true,attributeFilter:['style','data-theme','data-wiki-text-size']});
+      if(typeof ResizeObserver==='function'){
+        viewportObserver=new ResizeObserver(queueReadingLayout);viewportObserver.observe(viewport);
+      }
+      layers.addEventListener('load',queueReadingLayout,true);
+    }
     bar.append(create('span','canvas-hint','Drag empty space to pan · Ctrl+wheel to zoom · read-only'));
     let drag=null;
     viewport.addEventListener('pointerdown',e=>{
@@ -343,8 +428,9 @@
       state.y=options.camera.y+state.scale*(options.camera.offsetY-dy);
       apply();
     }
-    root.dispose=()=>{disposed=true;fontControl?.dispose();urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;};
-    if (!options.camera) requestAnimationFrame(()=>{if (!disposed && root.isConnected) fit();});
+    root.dispose=()=>{disposed=true;cancelAnimationFrame(readingFrame);readingObserver?.disconnect();globalObserver?.disconnect();viewportObserver?.disconnect();fontControl?.dispose();urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;};
+    if(!options.editable)queueReadingLayout();
+    else if (!options.camera) requestAnimationFrame(()=>{if (!disposed && root.isConnected) fit();});
     return root;
   }
   global.LocalWikiCanvas={render,cleanGraph,canonicalPath,safeColor};

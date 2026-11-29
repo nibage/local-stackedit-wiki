@@ -862,6 +862,31 @@
     }
     return element || null;
   }
+  // A saved attachment must replace the corresponding live inline viewer;
+  // do not redraw the Markdown note, reset unrelated filters or lose scroll.
+  async function refreshStructuredEmbeds(path){
+    const sequence=renderSequence;
+    const matches=Array.from(ui.preview.querySelectorAll('.wiki-structured-embed')).filter(embed=>
+      embed.querySelector('.structured-embed-header .attachment-label')?.textContent===path);
+    if(!matches.length)return;
+    try{
+      const file=await bridge.readAsset(path);
+      for(const embed of matches){
+        if(sequence!==renderSequence||!embed.isConnected)return;
+        const body=embed.querySelector('.structured-embed-body');
+        if(!body)continue;
+        const content=await attachmentTextPreview(file,path);
+        if(sequence!==renderSequence||!embed.isConnected){disposeStructured(content);return;}
+        disposeStructured(body);
+        body.replaceChildren(content);
+      }
+    }catch(error){notice('Attachment saved, but refreshing its inline preview failed: '+error.message,'error');}
+  }
+  async function writeStructuredAsset(path,content,expected){
+    const result=await bridge.writeAsset(path,content,expected);
+    await refreshStructuredEmbeds(path);
+    return result;
+  }
   function viewerFontIdentity(path){return JSON.stringify([bridge.getTree().name,path]);}
   async function attachmentTextPreview(file, path, {expanded=false}={}) {
     const fontIdentity=viewerFontIdentity(path);
@@ -1021,7 +1046,7 @@
           onSave:async(body,expected)=>{
             if(operations.isBusy())throw new Error('Finish the current wiki operation before saving source.');
             const content=(snapshot.hasBOM?'\uFEFF':'')+body.replace(/\n/g,lineEnding);
-            return bridge.writeAsset(path,content,expected);
+            return writeStructuredAsset(path,content,expected);
           },
           onPreview:async()=>{
             activeAssetSourceEditor?.dispose?.();activeAssetSourceEditor=null;
@@ -1077,7 +1102,7 @@
           onSave:async (data,expected) => {
             if (operations.isBusy()) throw new Error('Finish the current wiki file operation before saving Canvas.');
             const content=(snapshot.hasBOM ? '\uFEFF' : '')+JSON.stringify(data,null,2)+'\n';
-            return bridge.writeAsset(path,content,expected);
+            return writeStructuredAsset(path,content,expected);
           },
           onPreview:async () => {
             activeCanvasEditor?.dispose?.();
@@ -1126,7 +1151,7 @@
           onSave:async (content,expected) => {
             if (operations.isBusy()) throw new Error('Finish the current wiki operation before saving Bases.');
             const bytes=(snapshot.hasBOM ? '\uFEFF' : '')+content.replace(/\n/g,lineEnding);
-            return bridge.writeAsset(path,bytes,expected);
+            return writeStructuredAsset(path,bytes,expected);
           },
           onPreview:async () => {
             activeBaseEditor?.dispose?.();
