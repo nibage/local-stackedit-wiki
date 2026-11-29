@@ -78,7 +78,9 @@ with sync_playwright() as pw:
     assert target.locator('.katex-error').count()==0
     flow_check="""root=>{
       const math=root.querySelector('.wiki-export-math[data-math-display="true"]');
-      const art=math.querySelector('.katex-html .base').getBoundingClientRect();
+      const bases=[...math.querySelectorAll('.katex-html .base')].map(el=>el.getBoundingClientRect());
+      const left=Math.min(...bases.map(r=>r.left)),right=Math.max(...bases.map(r=>r.right));
+      const art={left,width:right-left,top:Math.min(...bases.map(r=>r.top)),bottom:Math.max(...bases.map(r=>r.bottom))};
       const display=math.getBoundingClientRect();
       const note=root.querySelector('.obsidian-callout'),p=note.querySelector('p');
       const noteBox=note.getBoundingClientRect(),pBox=p.getBoundingClientRect();
