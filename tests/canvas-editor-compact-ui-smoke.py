@@ -58,13 +58,14 @@ with sync_playwright() as pw:
     zoom=toolbar.locator('.canvas-editor-zoom')
     buttons=toolbar.locator('.canvas-editor-actions')
     save=toolbar.locator('.canvas-editor-save-stack')
-    meta=page.locator('.canvas-editor>.canvas-editor-meta')
+    meta=page.locator('#attachment-dialog .dialog-actions > .canvas-editor-meta')
     assert meta.is_visible()
     assert meta.locator('.canvas-editor-info-summary').count()==1
     assert 'JSON Canvas editor · 2 cards · 1 connections' in meta.inner_text()
     assert 'Drag cards to move' in meta.inner_text()
     assert meta.bounding_box()['y']>page.locator('.canvas-editor-inspector').bounding_box()['y']
-    assert meta.locator('.canvas-editor-info-hint').evaluate('(e)=>getComputedStyle(e).borderLeftWidth')=='1px'
+    assert meta.locator('.canvas-editor-info-hint').evaluate('(e)=>getComputedStyle(e).borderLeftWidth')=='0px'
+    assert page.locator('#attachment-dialog-viewer').evaluate('(el)=>el.scrollHeight<=el.clientHeight+1')
     assert 'Canvas: saved' in save.inner_text()
     assert 'select a card to edit' in meta.inner_text()
     assert save.bounding_box()['x']>zoom.bounding_box()['x']
@@ -83,6 +84,8 @@ with sync_playwright() as pw:
     insert=page.locator('#attachment-insert')
     close=page.locator('#attachment-close')
     assert preview_exit.inner_text()=='Back to preview'
+    assert meta.bounding_box()['x']<preview_exit.bounding_box()['x']
+    assert abs(meta.bounding_box()['y']+meta.bounding_box()['height']/2-preview_exit.bounding_box()['y']-preview_exit.bounding_box()['height']/2)<6
     assert not insert.is_visible()
     assert preview_exit.bounding_box()['y']>close.bounding_box()['y']
     assert 'asset-exit-pending' not in (close.get_attribute('class') or '')
@@ -192,7 +195,7 @@ with sync_playwright() as pw:
     assert 'canvas-editor-connect-active' not in (connect.get_attribute('class') or '')
     assert page.locator('.canvas-editor-save-stack').bounding_box()['x']>zoom.bounding_box()['x']
     assert page.locator('#attachment-dialog .dialog-actions .canvas-preview-exit').count()==1
-    assert page.locator('.canvas-editor>.canvas-editor-meta').bounding_box()['y']>inspector.bounding_box()['y']
+    assert page.locator('#attachment-dialog .dialog-actions > .canvas-editor-meta').bounding_box()['y']>inspector.bounding_box()['y']
 
     toolbar.locator('button',has_text='+ Group').click()
     assert 'unsaved changes' in save.inner_text()

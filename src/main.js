@@ -1100,6 +1100,7 @@
         canvasInfo.replaceChildren();
         canvasInfo.hidden=true;
         $('attachment-insert').before(canvasEditor.previewButton);
+        canvasEditor.mountStatus(dialog.querySelector('.dialog-actions'));
         editCanvas.hidden=true;
         editCanvasSource.hidden=true;
         $('attachment-insert').hidden=true;

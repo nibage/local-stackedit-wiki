@@ -634,10 +634,11 @@
     return {
       root,
       meta,
+      mountStatus(host){if(!disposed&&host)host.prepend(meta);},
       previewButton,
       get isDirty() {return draft.dirty;},
       requestClose:askClose,
-      dispose(){disposed=true;activeViewer?.dispose?.();previewButton.remove();}
+      dispose(){disposed=true;activeViewer?.dispose?.();previewButton.remove();meta.remove();}
     };
   }
   global.LocalWikiCanvasEditor={createDraft,validate,mount};

@@ -205,6 +205,22 @@ with sync_playwright() as pw:
     wide.set_viewport_size({'width':650,'height':900})
     assert wide.evaluate('document.documentElement.scrollWidth<=window.innerWidth+2')
     wide.close()
+    # With a visible preview, preserve the actual board zoom instead of
+    # multiplying it by the global font expansion a second time.
+    page.evaluate("""() => {
+      const preview=document.querySelector('#preview');
+      preview.style.setProperty('display','block','important');
+      preview.style.setProperty('width','1200px','important');
+      preview.style.setProperty('height','700px','important');
+      const pane=preview.closest('.preview-pane');
+      pane.style.setProperty('display','block','important');
+      preview.querySelector('.canvas-board').style.transform='scale(0.35)';
+    }""")
+    visible=page.evaluate(f"""() => {exporter}{{title:'Graphs.md',theme:'current'}})""")
+    wide=browser.new_page(viewport={'width':2400,'height':1000})
+    wide.set_content(visible,wait_until='load')
+    assert abs(wide.locator('.wiki-export-board').evaluate("el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).a")-0.35)<0.01
+    wide.close()
     page.locator('#workspace-text-size').select_option('default')
 
     printed=browser.new_page(viewport={'width':1440,'height':960})

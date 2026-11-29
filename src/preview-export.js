@@ -78,7 +78,7 @@
     }
     .wiki-export-preview .wiki-drawio-viewer > svg {margin:0 auto!important;}
     .wiki-export-preview :is(.visualization > svg,.wiki-drawio-viewer > svg) {
-      --export-screen-media-width:min(100%,calc(var(--export-natural-media-width,100%) * var(--export-media-scale,1)));
+      --export-screen-media-width:min(100%,calc(var(--export-natural-media-width,100%) * var(--export-diagram-growth,var(--export-media-scale,1))));
       --export-screen-media-height:auto;
     }
     .wiki-export-preview :is(.wiki-export-image-frame > img,.wiki-attachment-embed > img,.wiki-attachment-embed > video,.wiki-attachment-embed > audio){
@@ -115,10 +115,10 @@
     @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
       .wiki-export-preview .wiki-canvas-viewer {container-type:inline-size;}
       .wiki-export-preview .wiki-export-static-graph {
-        --export-graph-screen-width:min(100%,calc(var(--export-graph-width) * var(--export-media-scale,1)));
+        --export-graph-screen-width:min(100%,calc(var(--export-graph-width) * var(--export-diagram-growth,var(--export-media-scale,1))));
         --export-graph-screen-height:auto;--export-graph-overflow:hidden;
         aspect-ratio:var(--export-graph-ratio);
-        --export-responsive-scale:min(calc(var(--export-graph-scale) * var(--export-media-scale,1)),tan(atan2(100cqw,var(--export-board-width))));
+        --export-responsive-scale:min(calc(var(--export-graph-scale) * var(--export-diagram-growth,var(--export-media-scale,1))),tan(atan2(100cqw,var(--export-board-width))));
       }
     }
     @media(max-width:550px){.wiki-export-preview{padding-inline:12px!important;}}
@@ -501,7 +501,7 @@
     }
   }
 
-  function flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics) {
+  function flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible=false) {
     // Existing preview viewers are interactive panning/zooming widgets. A
     // serialized HTML/PDF needs static geometry without the user's pan/zoom.
     // For HTML, use the actual preview width; for A4, fit the printable column.
@@ -512,15 +512,15 @@
       const h=Number.isFinite(height)&&height>0?height:400;
       return Math.min(1,maxWidth/w,maxHeight/h);
     };
-    // A selected font is in diagram coordinates. Preserve at least the
-    // current visible zoom where the exported reading column can fit it.
-    // The full diagram must remain visible; A4 keeps its previous fit.
+    // Preserve the actual onscreen scale, not a second automatic fit.
+    // Hidden Editor-only previews use a natural document fit instead.
+    // Narrow standalone windows can still shrink to show the full graph.
     function screenScale(board,fallback){
-      if(theme!=='current'||!board)return fallback;
+      if(theme!=='current'||!liveVisible||!board)return fallback;
       try{
         const matrix=new DOMMatrixReadOnly(board.style.transform||'none');
         const zoom=Math.hypot(matrix.a,matrix.b);
-        return Number.isFinite(zoom)&&zoom>0?Math.max(fallback,Math.min(4,zoom)):fallback;
+        return Number.isFinite(zoom)&&zoom>0?Math.min(4,zoom):fallback;
       }catch(_){return fallback;}
     }
     const drawioZoom=new WeakMap();
@@ -536,6 +536,7 @@
         'height:var(--export-graph-screen-height,'+Math.ceil(h*scale)+'px)!important;min-height:0!important;'+
         'overflow:var(--export-graph-overflow,visible)!important;display:block!important;margin:0 auto 12px!important;';
       outer.style.setProperty('--export-graph-width',Math.ceil(w*screen)+'px');
+      if(liveVisible&&theme==='current')outer.style.setProperty('--export-diagram-growth','1');
       outer.style.setProperty('--export-graph-ratio',w+' / '+h);
       outer.style.setProperty('--export-graph-scale',String(screen));
       outer.style.setProperty('--export-board-width',w+'px');
@@ -583,7 +584,8 @@
       svg.setAttribute('width',String(Math.ceil(w*scale)));
       svg.setAttribute('height',String(Math.ceil(h*scale)));
       svg.style.setProperty('display','block','important');
-      svg.style.setProperty('--export-natural-media-width',Math.ceil(w*Math.max(scale,drawioZoom.get(svg)||0))+'px');
+      svg.style.setProperty('--export-natural-media-width',Math.ceil(w*(drawioZoom.get(svg)||scale))+'px');
+      if(drawioZoom.has(svg)&&liveVisible&&theme==='current')svg.style.setProperty('--export-diagram-growth','1');
       svg.style.setProperty('width','var(--export-screen-media-width,'+Math.ceil(w*scale)+'px)','important');
       svg.style.setProperty('height','var(--export-screen-media-height,'+Math.ceil(h*scale)+'px)','important');
       svg.style.setProperty('max-width','100%','important');
@@ -618,6 +620,20 @@
     // Always copy from a genuinely laid-out offscreen document, even in
     // Editor-only mode where the onscreen preview's width/height are zero.
     // This also avoids inheriting clipped scroll/viewport geometry.
+    // Capture the live typography synchronously, before offscreen styles
+    // load or the user can change the font/selection. Export screen CSS
+    // sizes as actual pixels; print retains its independent typography.
+    const live=[preview,...preview.querySelectorAll('*')];
+    const typography=['font-family','font-size','font-weight','font-style','font-variant','font-variant-ligatures','line-height','letter-spacing','word-spacing'];
+    const liveVisible=preview.getBoundingClientRect().width>0&&preview.getBoundingClientRect().height>0;
+    const liveStyles=theme==='current'?live.map(el=>{
+      const style=el.ownerDocument.defaultView.getComputedStyle(el);
+      return {tag:el.localName,values:typography.map(key=>style.getPropertyValue(key)),
+        transform:el.matches('.canvas-board,.drawio-board')?style.transform:null};
+    }):[];
+    const livePreviewStyle=preview.ownerDocument.defaultView.getComputedStyle(preview);
+    const liveWidth=preview.clientWidth;
+    const liveInnerWidth=liveWidth-(parseFloat(livePreviewStyle.paddingLeft)||0)-(parseFloat(livePreviewStyle.paddingRight)||0);
     const snapshot=await themeSnapshot(preview,theme);
     const source=snapshot.node;
     try {
@@ -630,8 +646,6 @@
     normalizeDocumentLinks(cloned,title);
     const originals=[source,...source.querySelectorAll('*')];
     const copies=[cloned,...cloned.querySelectorAll('*')];
-    const live=[preview,...preview.querySelectorAll('*')];
-    const typography=['font-family','font-size','font-weight','font-style','font-variant','line-height','letter-spacing','word-spacing'];
     const budget={bytes:0},cache=new Map();
     for(let i=0;i<originals.length;i++){
       const original=originals[i],copy=copies[i];
@@ -642,13 +656,12 @@
         copyStyle(original,copy);
         // The offscreen snapshot has a different viewport width and may
         // resolve responsive font sizes differently from the visible app.
-        const visible=live[i];
-        if(theme==='current'&&visible?.localName===original.localName&&live.length===originals.length){
-          const actual=visible.ownerDocument.defaultView.getComputedStyle(visible);
-          for(const key of typography){
-            const value=actual.getPropertyValue(key);
-            if(value)copy.style.setProperty(key,value);
-          }
+        const actual=liveStyles[i];
+        if(actual?.tag===original.localName&&liveStyles.length===originals.length){
+          typography.forEach((key,j)=>{
+            if(actual.values[j])copy.style.setProperty(key,actual.values[j]);
+          });
+          if(liveVisible&&actual.transform)copy.style.setProperty('transform',actual.transform);
         }
       }
       await inlineMedia(original,copy,budget,cache);
@@ -672,7 +685,7 @@
         copy.replaceWith(img);
       }catch(_){ /* Keep the non-raster canvas fallback if extraction is blocked. */ }
     }
-    flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics);
+    flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible);
     if(global.LocalWikiPdfExport)
       await global.LocalWikiPdfExport.render(cloned,budget,{maxBytes:MAX_TOTAL_BYTES});
     // The live Markdown renderer nests structured attachment <span>s inside
@@ -796,10 +809,11 @@
     const color=renderedStyle.color || '#222';
     const background=renderedStyle.backgroundColor || '#fff';
     const width=Math.max(760,Math.round(source.clientWidth || source.getBoundingClientRect().width || 900));
-    const innerWidth=Math.max(1,width-(parseFloat(renderedStyle.paddingLeft)||0)-(parseFloat(renderedStyle.paddingRight)||0));
+    const innerWidth=theme==='current'&&liveVisible&&liveInnerWidth>0?liveInnerWidth:
+      Math.max(1,width-(parseFloat(renderedStyle.paddingLeft)||0)-(parseFloat(renderedStyle.paddingRight)||0));
     // Scale the reading column relative to the selected theme's normal size.
     // Measure default in the offscreen snapshot; never change live settings.
-    const selectedSize=parseFloat(theme==='current'?preview.ownerDocument.defaultView.getComputedStyle(preview).fontSize:renderedStyle.fontSize)||14;
+    const selectedSize=parseFloat(theme==='current'?liveStyles[0]?.values[1]:renderedStyle.fontSize)||14;
     const sourceRoot=source.ownerDocument.documentElement;
     const previousSize=sourceRoot.dataset.wikiTextSize;
     sourceRoot.dataset.wikiTextSize='default';
@@ -824,7 +838,7 @@
       '<meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<meta name="referrer" content="no-referrer">'+
       '<title>'+escapeHtml(name)+'</title>\n<style>'+
-      'html{background:'+background+';color:'+color+';}'+
+      'html{background:'+background+';color:'+color+';-webkit-text-size-adjust:100%;text-size-adjust:100%;}'+
       'body{margin:0;padding:0;background:'+background+';color:'+color+';'+
       'font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;}'+
       '.wiki-export-preview{margin:0 auto;max-width:100%;width:'+width+'px;'+
@@ -902,6 +916,18 @@
     // This toolbar exists only in the preview tab, not in the downloadable
     // standalone HTML. Download is a user-triggered link to a local Blob.
     const doc=popup.document;
+    // Chromium can assign a different browser zoom to an about:blank tab
+    // than to the local file:// application. Match apparent CSS-pixel size
+    // in the live preview only; the downloaded file keeps true CSS pixels.
+    const main=doc.querySelector('main.wiki-export-preview');
+    function matchPreviewZoom(){
+      if(!main||popup.closed)return;
+      const ratio=global.devicePixelRatio/popup.devicePixelRatio;
+      if(Number.isFinite(ratio)&&ratio>=0.25&&ratio<=5)
+        main.style.zoom=String(ratio);
+    }
+    matchPreviewZoom();
+    // A deliberate later zoom in the export tab remains under user control.
     const toolbar=doc.createElement('nav');
     toolbar.setAttribute('aria-label','HTML preview actions');
     toolbar.className='wiki-html-preview-toolbar';

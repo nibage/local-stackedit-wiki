@@ -92,6 +92,8 @@ with sync_playwright() as pw:
     assert not page.locator('#preview-export-options').is_visible()
     assert page.locator('.preview-pane').bounding_box()['height']==pane_height_before
 
+    page.locator('#workspace-text-size').select_option('22')
+    live_sizes=page.locator('#preview').evaluate("el=>[el,...el.querySelectorAll('h1,p,strong')].map(n=>getComputedStyle(n).fontSize)")
     page.locator('#preview-export-toggle').click()
     # HTML no longer downloads immediately. A user can inspect the rendered
     # standalone document in a new tab, then explicitly download from there.
@@ -100,6 +102,9 @@ with sync_playwright() as pw:
     html_tab=new_html_tab.value
     html_tab.wait_for_function("document.querySelector('.wiki-html-preview-toolbar a[download]') !== null")
     assert html_tab.locator('main h1').first.inner_text()=='Preview export heading'
+    assert html_tab.locator('main').evaluate("el=>[el,...el.querySelectorAll('h1,p,strong')].map(n=>getComputedStyle(n).fontSize)")==live_sizes
+    source_dpr=page.evaluate('devicePixelRatio')
+    assert abs(html_tab.locator('main').evaluate('el=>parseFloat(getComputedStyle(el).zoom)*devicePixelRatio')-source_dpr)<0.01
     assert html_tab.locator('.wiki-html-preview-toolbar a').inner_text()=='Download HTML'
     with html_tab.expect_download() as capture:
         html_tab.locator('.wiki-html-preview-toolbar a[download]').click()
@@ -136,6 +141,8 @@ with sync_playwright() as pw:
     offline.route('**/*',lambda route:(standalone_requests.append(route.request.url),route.abort()))
     offline.set_content(exported,wait_until='load')
     assert offline.locator('h1').first.inner_text()=='Preview export heading'
+    assert offline.locator('main').evaluate("el=>[el,...el.querySelectorAll('h1,p,strong')].map(n=>getComputedStyle(n).fontSize)")==live_sizes
+    assert offline.locator('main').evaluate('el=>getComputedStyle(el).zoom')=='1'
     assert offline.locator('img').first.evaluate("(el)=>el.complete && el.naturalWidth>0")
     assert offline.locator('table td').count()==2
     assert offline.locator('a',has_text='Jump to details').get_attribute('href')=='#wiki-heading-1'
