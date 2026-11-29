@@ -85,7 +85,9 @@ with sync_playwright() as pw:
     assert label.evaluate('(el)=>getComputedStyle(el).fontSize')==native_size
     page.evaluate("window.open=(...args)=>{window.externalEdit=args;return null;}")
     page.locator('.drawio-external-edit').click()
-    assert page.evaluate('window.externalEdit')==['https://app.diagrams.net/','_blank','noopener,noreferrer']
+    assert page.evaluate("window.externalEdit[0].startsWith('https://app.diagrams.net/#R')")
+    assert page.evaluate("window.externalEdit.slice(1)")==['_blank','noopener,noreferrer']
+    assert page.evaluate("decodeURIComponent(window.externalEdit[0].split('#R')[1]).includes('mxGraphModel')")
     assert page.locator('.drawio-graph .drawio-edges path').count()==2
     assert page.locator('.drawio-graph polygon').count()==1
     assert not page.locator('.drawio-graph script, .drawio-graph foreignObject, .drawio-graph img').count()

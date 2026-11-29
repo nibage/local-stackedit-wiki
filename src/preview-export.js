@@ -6,7 +6,7 @@
   const RESOURCE_ATTRS = ['src','data','poster','href','xlink:href'];
   const REMOVE = [
     'script','iframe','frame','frameset','form','input','textarea','select',
-    'button','link','meta','base','.diagram-export','.structured-embed-open',
+    'button','link','meta','base','.diagram-export','.structured-embed-open','.viewer-font-controls',
     '.bases-toolbar','.bases-filter-panel'
   ].join(',');
   // The standalone exported HTML cannot refer back to assets/ CSS.
@@ -85,6 +85,7 @@
       width:min(100%,calc(var(--export-natural-media-width,100%) * var(--export-media-scale,1)))!important;
     }
     .wiki-export-preview .wiki-attachment-embed > video{height:auto!important;}
+    .wiki-export-preview .wiki-export-base-note {font-size:inherit;}
     .wiki-export-preview .wiki-bases-viewer,.wiki-export-preview .bases-table-scroll {
       display:block!important;box-sizing:border-box!important;width:100%!important;
       max-width:100%!important;min-width:0!important;height:auto!important;
@@ -591,8 +592,10 @@
         'max-width:100%!important;height:auto!important;max-height:none!important;'+
         'overflow:var(--export-base-overflow,visible)!important;';
       for(const table of area.querySelectorAll('.bases-table')){
+        const font=table.style.fontSize;
         table.style.cssText='width:100%!important;min-width:0!important;'+
           'max-width:100%!important;table-layout:var(--export-base-layout,auto)!important;';
+        if(font)table.style.fontSize=font;
         table.querySelectorAll('col').forEach(col=>col.removeAttribute('style'));
       }
     }
@@ -614,13 +617,27 @@
     normalizeDocumentLinks(cloned,title);
     const originals=[source,...source.querySelectorAll('*')];
     const copies=[cloned,...cloned.querySelectorAll('*')];
+    const live=[preview,...preview.querySelectorAll('*')];
+    const typography=['font-family','font-size','font-weight','font-style','font-variant','line-height','letter-spacing','word-spacing'];
     const budget={bytes:0},cache=new Map();
     for(let i=0;i<originals.length;i++){
       const original=originals[i],copy=copies[i];
       if (!original || !copy || original.nodeType!==1 || copy.nodeType!==1) continue;
       cleanUrls(copy);
       // Do not clone an untrusted stylesheet into a standalone HTML document.
-      if (copy.localName!=='style') copyStyle(original,copy);
+      if (copy.localName!=='style'){
+        copyStyle(original,copy);
+        // The offscreen snapshot has a different viewport width and may
+        // resolve responsive font sizes differently from the visible app.
+        const visible=live[i];
+        if(theme==='current'&&visible?.localName===original.localName&&live.length===originals.length){
+          const actual=visible.ownerDocument.defaultView.getComputedStyle(visible);
+          for(const key of typography){
+            const value=actual.getPropertyValue(key);
+            if(value)copy.style.setProperty(key,value);
+          }
+        }
+      }
       await inlineMedia(original,copy,budget,cache);
       if(original.matches('img,audio,video')&&!original.closest('.wiki-canvas-viewer,.wiki-export-pdf-pages')){
         const natural=parseFloat(original.ownerDocument.defaultView.getComputedStyle(original).width);
@@ -729,6 +746,10 @@
       const label=cloned.ownerDocument.createElement('span');
       label.className='wiki-export-base-note';
       label.textContent=button.textContent;
+      for(const key of typography){
+        const value=button.style.getPropertyValue(key);
+        if(value)label.style.setProperty(key,value);
+      }
       button.replaceWith(label);
     }
     if (theme==='light') {
@@ -765,7 +786,7 @@
     const innerWidth=Math.max(1,width-(parseFloat(renderedStyle.paddingLeft)||0)-(parseFloat(renderedStyle.paddingRight)||0));
     // Scale the reading column relative to the selected theme's normal size.
     // Measure default in the offscreen snapshot; never change live settings.
-    const selectedSize=parseFloat(renderedStyle.fontSize)||14;
+    const selectedSize=parseFloat(theme==='current'?preview.ownerDocument.defaultView.getComputedStyle(preview).fontSize:renderedStyle.fontSize)||14;
     const sourceRoot=source.ownerDocument.documentElement;
     const previousSize=sourceRoot.dataset.wikiTextSize;
     sourceRoot.dataset.wikiTextSize='default';
@@ -777,6 +798,7 @@
     const rootStyle=source.ownerDocument.defaultView.getComputedStyle(source.ownerDocument.documentElement);
     for(const key of ['width','min-width','max-width','margin-left','margin-right','padding-left','padding-right'])
       cloned.style.removeProperty(key);
+    if(theme==='current')cloned.style.setProperty('font-size',selectedSize+'px');
     cloned.style.setProperty('--export-column-width',Math.round(innerWidth*expansion+48)+'px');
     cloned.style.setProperty('--export-media-scale',String(expansion));
     cloned.style.setProperty('--export-frame-line',rootStyle.getPropertyValue('--line').trim()||'#d9dde2');

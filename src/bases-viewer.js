@@ -252,8 +252,8 @@
     let disposed=false,active=0;
     const resetButton=text('button','bases-reset','Reset filters and sort');
     resetButton.type='button';
-    const fontControl=global.LocalWikiViewerTypography?.mount(root,'bases','global');
-    if(fontControl)toolbar.append(fontControl.select);
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'bases','global',options.fontIdentity);
+    if(fontControl)toolbar.append(fontControl.element);
     toolbar.append(resetButton);
     resetButton.addEventListener('click',()=>{
       const state=viewStates[active];

@@ -31,6 +31,7 @@ with sync_playwright() as pw:
       const base='views:\\n  - type: table\\n    name: All\\n    order:\\n      - file.name\\n      - status\\n      - score\\n  - type: table\\n    name: Again\\n    order:\\n      - file.name\\n      - status\\n';
       const entries=new Map([
         file('example.base',base),
+        file('second.base',base),
         file('One.md','---\\nstatus: done\\nscore: 8\\n---\\n# One'),
         file('Two.md','---\\nstatus: planned\\nscore: 3\\n---\\n# Two'),
         file('Three.md','---\\nstatus: done\\nscore: 6\\n---\\n# Three')
@@ -175,6 +176,37 @@ with sync_playwright() as pw:
     inline_view.locator('.viewer-font-size').select_option('global')
     assert inline_view.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='20px'
     page.locator('#workspace-text-size').select_option('default')
+    # A local override follows the same attachment into its full preview.
+    inline_view.locator('.viewer-font-all').uncheck()
+    inline_view.locator('.viewer-font-size').select_option('15')
+    assert inline_view.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='15px'
+    page.locator('.tree-row[aria-label="second.base"]').click()
+    second=page.locator('#attachment-dialog .wiki-bases-viewer')
+    second.locator('.bases-table td').first.wait_for()
+    assert second.locator('.viewer-font-size').input_value()=='global'
+    assert second.locator('.viewer-font-all').is_checked()
+    second.locator('.viewer-font-size').select_option('17')
+    assert inline_view.locator('.viewer-font-size').input_value()=='17'
+    assert inline_view.locator('.viewer-font-all').is_checked()
+    page.locator('#attachment-close').click()
+    inline_view.locator('.viewer-font-all').uncheck()
+    inline_view.locator('.viewer-font-size').select_option('15')
+    page.locator('.tree-row[aria-label="example.base"]').click()
+    modal=page.locator('#attachment-dialog .wiki-bases-viewer')
+    modal.locator('.bases-table td').first.wait_for()
+    assert modal.locator('.viewer-font-size').input_value()=='15'
+    assert not modal.locator('.viewer-font-all').is_checked()
+    page.locator('#attachment-close').click()
+    # Screen export preserves the chosen cell and note-name font sizes.
+    exported=page.evaluate("() => window.LocalWikiPreviewExport.build(document.querySelector('#preview'),{theme:'current'})")
+    standalone=browser.new_page(viewport={'width':1400,'height':900})
+    standalone.set_content(exported,wait_until='load')
+    for selector in ('.bases-table td','.wiki-export-base-note','.bases-heading-label'):
+        assert standalone.locator(selector).first.evaluate('(el)=>getComputedStyle(el).fontSize')=='15px',selector
+    assert standalone.locator('.viewer-font-controls').count()==0
+    standalone.close()
+    inline_view.locator('.viewer-font-all').check()
+    inline_view.locator('.viewer-font-size').select_option('global')
     inline_scroll=page.locator('#preview .bases-table-scroll')
     assert abs(inline_scroll.bounding_box()['width']-inline_view.bounding_box()['width'])<=1
     inline_scroll.evaluate("(el)=>{el.style.maxHeight='60px';el.scrollTop=45;}")

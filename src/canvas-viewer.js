@@ -301,8 +301,8 @@
       state.scale=1;state.x=18;state.y=18;apply();
     });
     const percent=create('span','canvas-zoom-status','100%');bar.append(percent);
-    const fontControl=global.LocalWikiViewerTypography?.mount(root,'canvas','default');
-    if(fontControl)bar.append(fontControl.select);
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'canvas','default',options.fontIdentity);
+    if(fontControl)bar.append(fontControl.element);
     bar.append(create('span','canvas-hint','Drag empty space to pan · Ctrl+wheel to zoom · read-only'));
     let drag=null;
     viewport.addEventListener('pointerdown',e=>{

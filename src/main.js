@@ -862,7 +862,9 @@
     }
     return element || null;
   }
+  function viewerFontIdentity(path){return JSON.stringify([bridge.getTree().name,path]);}
   async function attachmentTextPreview(file, path, {expanded=false}={}) {
+    const fontIdentity=viewerFontIdentity(path);
     const output = document.createElement('div');
     if (file.size > 2 * 1024 * 1024) {
       output.textContent = 'This structured attachment is larger than 2 MB. Use Obsidian or another local viewer.';
@@ -873,6 +875,7 @@
       try {
         const canvas = JSON.parse(text);
         const graph = window.LocalWikiCanvas.render(canvas, {
+          fontIdentity,
           readImage: async target => {
             // JSON Canvas file paths are wiki-root-relative.
             // Never load external files or allow image thumbnails above 8 MB.
@@ -893,7 +896,7 @@
       }
     } else if (types.kind(path) === 'drawio') {
       try {
-        output.append(window.LocalWikiDrawio.render(text));
+        output.append(window.LocalWikiDrawio.render(text,{fontIdentity}));
       } catch (error) {
         output.textContent = 'Cannot preview draw.io: ' + error.message + ' The file was not modified.';
       }
@@ -913,7 +916,7 @@
           }
         }));
         const table = window.LocalWikiBases.render(text, rows.filter(Boolean), {
-          totalFiles: allPaths.length, failedFiles: failed, expanded,
+          totalFiles: allPaths.length, failedFiles: failed, expanded, fontIdentity,
           onOpen: notePath => {
             const dialog = $('attachment-dialog');
             if (dialog.open) dialog.close();
@@ -1057,6 +1060,7 @@
         if (!dialog.open || $('attachment-dialog-path').textContent !== path) return;
         const raw = JSON.parse(snapshot.text.replace(/^\uFEFF/,''));
         const canvasEditor = window.LocalWikiCanvasEditor.mount(raw, {
+          fontIdentity:viewerFontIdentity(path),
           fingerprint:snapshot.fingerprint,
           confirmExit:confirmAttachmentExit,
           closeButton:$('attachment-close'),

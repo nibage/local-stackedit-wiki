@@ -300,7 +300,7 @@
     }
     return {element:root,width,height};
   }
-  function render(source) {
+  function render(source,options={}) {
     const pages=parseFile(source);
     const root=html('div','wiki-drawio-viewer');
     const tabs=html('div','drawio-tabs');
@@ -342,11 +342,40 @@
     button('Fit','Fit diagram to viewport',fit);
     button('100%','Show actual diagram size',()=>{state.scale=1;state.x=20;state.y=20;apply();});
     const zoomLabel=html('span','drawio-zoom','100%');controls.append(zoomLabel);
-    const fontControl=global.LocalWikiViewerTypography?.mount(root,'drawio','default');
-    if(fontControl)controls.append(fontControl.select);
-    button('Edit with external app ↗','Open diagrams.net in a new tab; open your local file there manually',()=>{
-      global.open('https://app.diagrams.net/','_blank','noopener,noreferrer');
-    }).classList.add('drawio-external-edit');
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'drawio','default',options.fontIdentity);
+    if(fontControl)controls.append(fontControl.element);
+    // draw.io supports raw URI-encoded XML (or compressed XML) in #R.
+    // The fragment is not part of the HTTP request. The external editor
+    // receives a copy only after an explicit user click; no wiki writeback.
+    const externalBase='https://app.diagrams.net/';
+    const encoded=encodeURIComponent(source.replace(/^\uFEFF/,'').trim());
+    let externalUrl=externalBase+'#R'+encoded;
+    const externalStatus=html('span','drawio-hint');
+    const external=button('Edit with external app ↗','Open a copy of the current diagram in the online editor; save the edited file locally',()=>{
+      if(externalUrl.length>1800000){
+        externalStatus.textContent='Diagram too large for a direct link. Open the local file manually in diagrams.net.';
+        global.open(externalBase,'_blank','noopener,noreferrer');return;
+      }
+      global.open(externalUrl,'_blank','noopener,noreferrer');
+    });
+    external.classList.add('drawio-external-edit');
+    controls.append(externalStatus);
+    // Prepare a smaller URL for unusually large diagrams, before the click
+    // so the eventual window.open remains inside a user gesture.
+    if(encoded.length>200000&&typeof global.CompressionStream==='function'){
+      external.disabled=true;
+      (async()=>{
+        try{
+          const stream=new Blob([encoded]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+          const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+          let binary='';
+          for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+          const compressed=externalBase+'#R'+encodeURIComponent(btoa(binary));
+          if(compressed.length<externalUrl.length)externalUrl=compressed;
+        }catch(_){/* Raw URL remains available when compression is unsupported. */}
+        finally{external.disabled=false;}
+      })();
+    }
     controls.append(html('span','drawio-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
     async function selectPage(index) {
       const seq=++sequence;
