@@ -204,13 +204,15 @@
 /* Use the same reader-relative caption typography in both contexts.
    Do not derive the expanded path size from the dialog's control font. */
 .markdown-preview :is(.wiki-attachment-embed,.wiki-image-frame) .attachment-label,
-#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) #attachment-dialog-path{
+#attachment-dialog #attachment-dialog-path,
+#image-dialog #image-dialog-path{
   font-family:var(--wiki-global-preview-family,Lato,system-ui,sans-serif);
   font-size:calc(var(--wiki-global-preview-size,16px) * .85);
   font-weight:400;color:var(--muted);line-height:1.67;
   letter-spacing:normal;overflow-wrap:anywhere;
 }
-#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) #attachment-dialog-path{
+#attachment-dialog #attachment-dialog-path,
+#image-dialog #image-dialog-path{
   flex:0 1 auto;min-width:0;max-width:100%;
   white-space:normal;overflow:visible;text-overflow:clip;
 }
@@ -238,3 +240,5 @@
 
 /* Search and Links share the same filled Back button in StackEdit. */
 :root[data-theme="stackedit"] .sidebar :is(#nav-back,#search-back){background:#0c93e4!important;border-color:#0c93e4!important;color:#fff!important;}
+
+#image-dialog #image-dialog-path{margin:0 0 10px;text-align:left;}

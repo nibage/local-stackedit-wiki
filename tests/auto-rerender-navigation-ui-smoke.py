@@ -137,6 +137,31 @@ with sync_playwright() as pw:
     }""")
     page.wait_for_function("document.querySelector('#preview').textContent.includes('Rendered automatically')",timeout=6000)
     assert page.locator('#rerender-status').inner_text()=='Auto re-render 3s'
+    # Keep a reading position independent of a caret far away during auto-render.
+    page.locator('#view-split').click()
+    page.evaluate("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+      cm.setCursor(0,0);
+      cm.scrollTo(null,cm.heightAtLine(100,'local'));
+      const h=[...p.querySelectorAll('h2')][62];
+      p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-24;
+      cm.replaceRange('Updated ',{line:0,ch:0});
+    }""")
+    editor_before=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
+    anchor_before=page.evaluate(offset)
+    page.wait_for_function("document.querySelector('#preview').textContent.includes('Updated')")
+    page.wait_for_timeout(150)
+    assert abs(page.evaluate(offset)-anchor_before)<3
+    assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_before)<3
+    assert page.locator('#view-split').evaluate('el=>el.classList.contains("reveal-caret")')
+    # Collapsing keeps the selected tab and restores the expanded width.
+    sidebar=page.locator('.sidebar')
+    width=sidebar.bounding_box()['width']
+    page.locator('#sidebar-collapse').click()
+    assert sidebar.bounding_box()['width']<=25
+    assert page.locator('#sidebar-collapse').is_visible()
+    page.locator('#sidebar-collapse').click()
+    assert abs(sidebar.bounding_box()['width']-width)<2
     assert not errors,errors
     print('PASS: history toolbar Back, expanded selected tree route, and manual/automatic 3-second preview')
     browser.close()

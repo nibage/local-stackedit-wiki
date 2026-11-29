@@ -50,7 +50,7 @@
   // editor caret. Identify the visible top-level block independently of
   // its asynchronous contents (local media, Bases rows, Canvas cards).
   function readingBlockKey(el){
-    const attachment=el.dataset.localAttachment;
+    const attachment=el.dataset.localAttachment||el.querySelector(':scope > [data-local-attachment]')?.dataset.localAttachment;
     if(attachment)return 'attachment:'+attachment;
     const image=el.matches('img[data-local-source]')?el:el.querySelector('img[data-local-source]');
     if(image&&el.matches('img,p.wiki-image-frame'))return 'image:'+image.dataset.localSource;
@@ -65,13 +65,25 @@
     const el=blocks[index],key=readingBlockKey(el);
     if(!key)return null;
     const occurrence=blocks.slice(0,index).filter(node=>readingBlockKey(node)===key).length;
-    return {key,occurrence,offset:el.getBoundingClientRect().top-bounds.top};
+    const source=el.dataset.sourceLine===undefined?null:syncSourceHandles.get(Number(el.dataset.sourceLine));
+    return {key,occurrence,source,offset:el.getBoundingClientRect().top-bounds.top};
   }
   function findReadingAnchor(anchor){
     if(!anchor)return null;
+    if(anchor.source){
+      const line=editor.cm.getLineNumber(anchor.source);
+      if(line!=null){
+        const exact=Array.from(ui.preview.children).find(el=>el.dataset.sourceLine!==undefined&&Number(el.dataset.sourceLine)===line&&readingBlockKey(el)===anchor.key);
+        if(exact)return exact;
+      }
+    }
     let occurrence=0;
     for(const el of ui.preview.children){
       if(readingBlockKey(el)===anchor.key&&occurrence++===anchor.occurrence)return el;
+    }
+    if(anchor.source){
+      const line=editor.cm.getLineNumber(anchor.source);
+      if(line!=null)return Array.from(ui.preview.children).find(el=>el.dataset.sourceLine!==undefined&&Number(el.dataset.sourceLine)===line)||null;
     }
     return null;
   }
@@ -121,7 +133,7 @@
     const maxTop = Math.max(0, ui.preview.scrollHeight - ui.preview.clientHeight);
     let nextTop = position.top;
     if(position.manual){
-      const target=position.anchorElement?.isConnected?position.anchorElement:findReadingAnchor(position.anchor);
+      const target=position.top<=1?null:position.anchorElement?.isConnected?position.anchorElement:findReadingAnchor(position.anchor);
       if(target){
         position.anchorElement=target;
         nextTop=ui.preview.scrollTop+target.getBoundingClientRect().top-
@@ -151,6 +163,7 @@
     }
     ui.preview.scrollTop = Math.max(0, Math.min(maxTop, nextTop));
     position.lastApplied = ui.preview.scrollTop;
+    if(position.manual)scrollSyncEcho.preview=ui.preview.scrollTop;
   }
   function queuePreviewPositionRestore() {
     if (previewPositionScheduled) return;
@@ -394,6 +407,23 @@
   window.addEventListener('resize',updateGlobalViewerSize);
   const resizer = $('sidebar-resizer');
   let preferredSidebarWidth = SIDEBAR_DEFAULT;
+  let sidebarCollapsed=safeStored('local-wiki-sidebar-collapsed','off')==='on';
+  const sidebarToggle=$('sidebar-collapse');
+  function updateSidebarCollapse(){
+    document.documentElement.dataset.sidebarCollapsed=String(sidebarCollapsed);
+    sidebarToggle.textContent=sidebarCollapsed?'›':'‹';
+    sidebarToggle.setAttribute('aria-expanded',String(!sidebarCollapsed));
+    sidebarToggle.setAttribute('aria-label',sidebarCollapsed?'Expand sidebar':'Collapse sidebar');
+    sidebarToggle.title=sidebarToggle.getAttribute('aria-label');
+    resizer.tabIndex=sidebarCollapsed?-1:0;
+    requestAnimationFrame(()=>{editor.refresh();alignLineNumberGutter();});
+  }
+  sidebarToggle.addEventListener('click',()=>{
+    sidebarCollapsed=!sidebarCollapsed;
+    safeStore('local-wiki-sidebar-collapsed',sidebarCollapsed?'on':'off');
+    updateSidebarCollapse();
+  });
+  updateSidebarCollapse();
   function maxSidebarWidth() {
     // Limit by screen share AND remaining editor/preview space.
     // On very small screens the minimum sidebar takes precedence.
@@ -416,7 +446,7 @@
   setSidebarWidth(Number.isFinite(storedWidth) ? storedWidth : SIDEBAR_DEFAULT, false);
   window.addEventListener('resize', () => setSidebarWidth(preferredSidebarWidth, false));
   resizer.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
+    if (sidebarCollapsed||event.button !== 0) return;
     event.preventDefault();
     resizer.setPointerCapture(event.pointerId);
     resizer.classList.add('dragging');
@@ -432,7 +462,7 @@
   resizer.addEventListener('pointercancel', endDrag);
   resizer.addEventListener('dblclick', () => setSidebarWidth(SIDEBAR_DEFAULT));
   resizer.addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    if (sidebarCollapsed||!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const current = Number(resizer.getAttribute('aria-valuenow')) || SIDEBAR_DEFAULT;
     const next = event.key === 'Home' ? SIDEBAR_MIN : event.key === 'End' ? maxSidebarWidth() :
@@ -863,13 +893,9 @@
     themeScrollRestore=null;
     clearTimeout(renderTimer); renderTimer = null;
     const previousPosition=previewPosition;
-    const preserveReading=manual&&selectedMode!=='edit'&&ui.preview.clientHeight>0;
+    const preserveReading=(manual||fromEditor)&&selectedMode!=='edit'&&ui.preview.clientHeight>0;
     const oldTop=preserveReading&&previousPosition?.manual?previousPosition.top:ui.preview.scrollTop;
     const readingAnchor=preserveReading?(previousPosition?.manual?previousPosition.anchor:captureReadingAnchor()):null;
-    const cursorLine = editor.cm.getCursor().line;
-    const lastLine = editor.cm.lastLine();
-    const lines = editor.getValue().split('\n');
-    const followBottom = fromEditor && cursorLine >= Math.max(0,lastLine-2);
     stopPreviewPositionTracking();
     renderSequence++;
     const sequence = renderSequence;
@@ -877,12 +903,6 @@
     if (!activePath) return;
     if(preserveReading){
       previewPosition={sequence,manual:true,top:oldTop,anchor:readingAnchor,userMoved:false};
-    }else if (fromEditor) {
-      previewPosition = {
-        sequence, top:oldTop, followBottom, line:cursorLine, lastLine,
-        fragments:sourceSearchFragments(lines,cursorLine),
-        lastApplied:null, userMoved:false
-      };
     }
     try {
       let baseStatus = 'Offline Markdown';
@@ -2272,6 +2292,9 @@
     toggle.textContent='Scroll sync: '+(scrollSyncEnabled?'On':'Off');
     toggle.setAttribute('aria-pressed',String(scrollSyncEnabled));
     toggle.disabled=selectedMode!=='split'||!activePath;
+    const split=$('view-split');
+    split.classList.toggle('reveal-caret',selectedMode==='split'&&!scrollSyncEnabled&&Boolean(activePath));
+    split.title=split.classList.contains('reveal-caret')?'Click again to reveal the editor caret in Preview':'Side by side';
     toggle.title='Synchronize corresponding Markdown blocks in Side by side mode ('+
       (scrollSyncEnabled?'on':'off')+'). At the end of the editor, continue scrolling to read the remaining preview. It does not move your cursor or edit the note.';
   }

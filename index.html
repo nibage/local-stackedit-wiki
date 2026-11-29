@@ -79,7 +79,7 @@
   </header>
   <div class="workspace">
     <aside class="sidebar">
-      <div class="sidebar-head"><strong id="filename" title="No note open">No note open</strong><strong id="selected-item" hidden></strong></div>
+      <div class="sidebar-head"><strong id="filename" title="No note open">No note open</strong><strong id="selected-item" hidden></strong><button id="sidebar-collapse" type="button" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button></div>
       <div class="sidebar-tabs" role="group" aria-label="Sidebar tabs">
         <button type="button" data-side="files" class="active">Files</button>
         <button type="button" data-side="search">Search</button>
@@ -220,8 +220,8 @@
 </dialog>
 <dialog id="image-dialog" class="wiki-dialog image-dialog" aria-labelledby="image-dialog-title">
   <h2 id="image-dialog-title">Image</h2>
-  <img id="image-dialog-preview" alt="Image preview">
   <p id="image-dialog-path" class="dialog-hint"></p>
+  <img id="image-dialog-preview" alt="Image preview">
   <div class="dialog-actions"><button id="image-insert" type="button">📎 Insert into note</button><button id="image-close" type="button">✕ Close</button></div>
 </dialog>
 <dialog id="attachment-dialog" class="wiki-dialog attachment-dialog" aria-labelledby="attachment-dialog-title">

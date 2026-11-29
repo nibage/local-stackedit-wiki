@@ -214,3 +214,18 @@
     max-width:calc(100vw - 285px);overflow-x:auto;scrollbar-width:thin;
   }
 }
+
+/* Let the entire toolbar overflow to the right instead of scrolling either
+   group. Its intrinsic control widths do not depend on sidebar width. */
+.main-area>.format-toolbar {overflow:clip;justify-content:flex-start;}
+.main-area>.format-toolbar>.format-tools {
+  flex:1 0 auto;min-width:max-content;max-width:none;overflow:visible;
+}
+.main-area>.format-toolbar>.workspace-display-controls {
+  flex:0 0 auto;min-width:max-content;max-width:none;overflow:visible;
+}
+.main-area>.format-toolbar .workspace-display-controls #scroll-sync-toggle{
+  box-sizing:border-box;flex:0 0 102px;width:102px;min-width:102px;max-width:102px;
+  white-space:nowrap;text-align:center;
+}
+#view-split.reveal-caret:hover{cursor:crosshair;}

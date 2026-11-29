@@ -255,3 +255,16 @@
 @container wiki-file-actions (max-width:210px){
   .sidebar #side-files .file-actions > button {font-size:9px;padding-inline:0;letter-spacing:-.15px;}
 }
+
+/* Collapse without losing the selected tab or preferred expanded width. */
+.sidebar-head #sidebar-collapse{
+  flex:0 0 20px;width:20px;height:24px;padding:0;line-height:1;
+  font-size:20px;border:0;background:transparent;color:var(--muted);
+}
+.sidebar-head #sidebar-collapse:hover{color:var(--accent);background:var(--panel);}
+:root[data-sidebar-collapsed="true"] .workspace{grid-template-columns:24px 0 minmax(0,1fr);}
+:root[data-sidebar-collapsed="true"] .sidebar{overflow:hidden;}
+:root[data-sidebar-collapsed="true"] .sidebar-head{padding:3px 1px;justify-content:center;}
+:root[data-sidebar-collapsed="true"] .sidebar-head :is(#filename,#selected-item),
+:root[data-sidebar-collapsed="true"] .sidebar>:not(.sidebar-head),
+:root[data-sidebar-collapsed="true"] .sidebar-resizer{display:none!important;}
