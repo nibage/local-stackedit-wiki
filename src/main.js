@@ -2729,11 +2729,20 @@
     if(!activePath)return;
     beginCenteredNavigation();
     const cm=editor.cm,info=cm.getScrollInfo(),line=cm.getCursor().line;
+    // Keep the source and caret where they are. Unlike continuous sync,
+    // explicit navigation may open the folded callout or YAML properties
+    // containing the caret, but must leave other disclosures untouched.
+    const block=previewBlockAtLine(line);
+    if(block?.matches('details.obsidian-callout,details.obsidian-properties')){
+      block.open=true;
+      // Measure after opening, otherwise the collapsed geometry maps the
+      // source body into the following block. Reveal the summary even for
+      // a disclosure taller than the viewport.
+      centerPreviewElement(block.querySelector(':scope > summary')||block);
+      return;
+    }
     const points=scrollAnchors(info);
     const y=cm.heightAtLine(line,'local');
-    // Keep the source and caret where they are. Unlike continuous sync,
-    // use the actual caret line instead of the editor's viewport top.
-    const block=previewBlockAtLine(line);
     const source=block?syncSourceHandles.get(Number(block.dataset.sourceLine)):null;
     if(source&&cm.getLineNumber(source)===line&&block.getBoundingClientRect().height<=ui.preview.clientHeight){
       centerPreviewElement(block);return;
