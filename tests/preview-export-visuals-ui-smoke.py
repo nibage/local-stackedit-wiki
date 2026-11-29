@@ -50,7 +50,7 @@ with sync_playwright() as pw:
         '<p>'+note+'</p><div class="visualization visualization-mermaid">'+diagram+'</div>'+
         '<div class="visualization visualization-abc">'+abc+'</div>'+
         '<div class="wiki-attachment-embed wiki-structured-embed">'+
-          '<div class="structured-embed-header">Interactive grey wrapper</div>'+
+          '<div class="structured-embed-header"><span class="attachment-label">Attachments/example.canvas</span>Interactive grey wrapper</div>'+
           '<div class="structured-embed-body"><div class="wiki-canvas-viewer">'+
           '<div class="canvas-viewport"><div class="canvas-board"'+
           ' style="width:1900px;height:1250px;transform:translate(-120px,-60px) scale(0.45)">'+
@@ -100,7 +100,9 @@ with sync_playwright() as pw:
       drawioSpan.style.cssText='display:block;height:583px;background:#f7f8fa;';
       const drawioHeader=document.createElement('div');
       drawioHeader.className='structured-embed-header';
-      drawioHeader.textContent='Attachments/example.drawio';
+      const drawioLabel=document.createElement('span');
+      drawioLabel.className='attachment-label';drawioLabel.textContent='Attachments/example.drawio';
+      drawioHeader.append(drawioLabel);
       const drawioBody=document.createElement('div');
       drawioBody.className='structured-embed-body';
       const drawioInner=document.createElement('div');
@@ -191,6 +193,18 @@ with sync_playwright() as pw:
     live_html.set_viewport_size({'width':1400,'height':900})
     canvas_control=live_html.get_by_role('combobox',name='Canvas export size')
     drawio_control=live_html.get_by_role('combobox',name='draw.io export size')
+    canvas_font=live_html.get_by_role('combobox',name='Canvas export font size')
+    drawio_font=live_html.get_by_role('combobox',name='draw.io export font size')
+    bases_font=live_html.get_by_role('combobox',name='Bases export font size')
+    for kind in ('canvas','drawio'):
+        header=live_html.locator('.wiki-export-structured:has(.wiki-'+kind+'-viewer) .wiki-html-attachment-header')
+        title=header.locator('.wiki-export-attachment-label')
+        assert title.inner_text()=='Attachments/example.'+kind
+        center=lambda loc:loc.bounding_box()['y']+loc.bounding_box()['height']/2
+        for select in header.locator('select').all():
+            assert abs(center(title)-center(select))<2
+        assert header.locator('select').count()==2
+    assert bases_font.is_visible()
     graph=live_html.locator('.wiki-export-static-graph')
     svg=live_html.locator('.wiki-drawio-viewer > svg')
     original_graph=graph.bounding_box()['width']
@@ -204,6 +218,27 @@ with sync_playwright() as pw:
     canvas_control.select_option('fit')
     assert abs(graph.bounding_box()['width']-live_html.locator('.wiki-canvas-viewer').bounding_box()['width'])<2
     assert live_html.locator('main h1').evaluate('(el)=>getComputedStyle(el).fontSize')==original_text
+    canvas_text=graph.locator('.canvas-node-content').first
+    drawio_text=svg.locator('text').first
+    base_text=live_html.locator('.bases-table td').first
+    original_canvas_font=canvas_text.evaluate('(el)=>getComputedStyle(el).fontSize')
+    original_drawio_font=drawio_text.evaluate('(el)=>getComputedStyle(el).fontSize')
+    canvas_width=graph.bounding_box()['width']
+    canvas_font.select_option('19')
+    assert canvas_text.evaluate('(el)=>getComputedStyle(el).fontSize')=='19px'
+    assert drawio_text.evaluate('(el)=>getComputedStyle(el).fontSize')==original_drawio_font
+    assert abs(graph.bounding_box()['width']-canvas_width)<1
+    canvas_font.select_option('original')
+    assert canvas_text.evaluate('(el)=>getComputedStyle(el).fontSize')==original_canvas_font
+    canvas_font.select_option('19')
+    drawio_font.select_option('23')
+    assert drawio_text.evaluate('(el)=>getComputedStyle(el).fontSize')=='23px'
+    bases_font.select_option('global')
+    assert base_text.evaluate('(el)=>getComputedStyle(el).fontSize')==live_html.locator('main').evaluate('(el)=>getComputedStyle(el).fontSize')
+    bases_font.select_option('17')
+    assert base_text.evaluate('(el)=>getComputedStyle(el).fontSize')=='17px'
+    assert live_html.locator('.wiki-export-base-note').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='17px'
+    assert live_html.locator('main h1').evaluate('(el)=>getComputedStyle(el).fontSize')==original_text
     adjusted=live_html.evaluate("async()=>await (await fetch(document.querySelector('.wiki-html-preview-toolbar a').href)).text()")
     assert '<script' not in adjusted.lower()
     assert 'wiki-html-diagram-controls' not in adjusted
@@ -211,7 +246,10 @@ with sync_playwright() as pw:
     downloaded.set_content(adjusted,wait_until='load')
     assert downloaded.locator('.wiki-export-static-graph').get_attribute('data-export-diagram-size')=='fit'
     assert downloaded.locator('.wiki-drawio-viewer > svg').get_attribute('data-export-diagram-size')=='75'
-    assert downloaded.locator('.wiki-html-diagram-size').count()==0
+    assert downloaded.locator('.wiki-html-diagram-size,.wiki-html-attachment-font,.wiki-html-attachment-header').count()==0
+    assert downloaded.locator('.canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='19px'
+    assert downloaded.locator('.wiki-drawio-viewer > svg text').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='23px'
+    assert downloaded.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='17px'
     assert downloaded.locator('main h1').evaluate('(el)=>getComputedStyle(el).fontSize')==original_text
     downloaded.close()
     live_html.close()

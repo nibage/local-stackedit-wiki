@@ -130,6 +130,29 @@
         --export-responsive-scale:tan(atan2(100cqw,var(--export-board-width)));
       }
     }
+    /* Export-only font overrides must take precedence over the computed
+       inline styles copied from the original viewer. Only content changes:
+       cards/shapes, attachment captions and controls retain their sizes. */
+    .wiki-export-preview .bases-table[data-export-content-font],
+    .wiki-export-preview .bases-table[data-export-content-font] :is(th,td,th *,td *) {
+      font-size:var(--export-content-font)!important;line-height:1.4!important;
+    }
+    .wiki-export-preview .wiki-export-static-graph[data-export-content-font] :is(
+      .canvas-node-content,.canvas-node-content *,.canvas-note-excerpt,.canvas-note-excerpt *,
+      .canvas-node-kind,.canvas-node-group-title,.canvas-edge-label) {
+      font-size:var(--export-content-font)!important;line-height:1.45!important;
+    }
+    .wiki-export-preview .wiki-export-static-graph[data-export-content-font]
+      :is(.canvas-node-content,.canvas-note-excerpt) :is(h1,h2,h3,h4,h5,h6) {
+      font-size:calc(var(--export-content-font) * 1.12)!important;line-height:1.25!important;
+    }
+    .wiki-export-preview .wiki-export-static-graph[data-export-content-font]
+      :is(.canvas-node-content,.canvas-note-excerpt) :is(pre,code,pre *,code *) {
+      font-size:calc(var(--export-content-font) * .92)!important;
+    }
+    .wiki-export-preview .wiki-drawio-viewer > svg[data-export-content-font] :is(text,tspan) {
+      font-size:var(--export-content-font)!important;
+    }
     @media(max-width:550px){.wiki-export-preview{padding-inline:12px!important;}}
   }`;
   // Print only: use the full A4 reading area while retaining a comfortable
@@ -958,21 +981,27 @@
       'display:inline-flex;align-items:center;padding:7px 12px;'+
       'border:1px solid #58a36a;border-radius:6px;background:#fff;'+
       'color:#24372c;text-decoration:none;cursor:pointer;font:inherit}'+
+      '.wiki-html-attachment-header{display:flex;align-items:center;justify-content:space-between;'+
+      'flex-wrap:wrap;gap:6px 12px;margin:0 0 8px;min-width:0;}'+
+      '.wiki-export-preview .wiki-html-attachment-header>.wiki-export-attachment-label{'+
+      'flex:1 1 160px;min-width:0;margin:0!important;}'+
       '.wiki-html-diagram-controls{display:flex;justify-content:flex-end;align-items:center;'+
-      'margin:0 0 8px;padding:0;font:12px/1.3 system-ui,Arial,sans-serif;color:inherit;}'+
-      '.wiki-html-diagram-controls label{display:inline-flex;align-items:center;gap:6px;margin:0;font:inherit;}'+
+      'flex:0 1 auto;flex-wrap:wrap;gap:8px;margin:0 0 0 auto;padding:0;'+
+      'font:12px/1.3 system-ui,Arial,sans-serif;color:inherit;}'+
+      '.wiki-html-diagram-controls label{display:inline-flex;align-items:center;gap:5px;margin:0;font:inherit;white-space:nowrap;}'+
       '.wiki-html-diagram-controls select{font:inherit;padding:4px 6px;border:1px solid #87909b;'+
       'border-radius:5px;color:inherit;background:transparent;color-scheme:light dark;}'+
       '@media print{.wiki-html-preview-toolbar,.wiki-html-diagram-controls{display:none!important}}';
     doc.head.append(style);
     doc.body.prepend(toolbar);
-    // Each exported diagram can be resized without changing prose or the
-    // selected content font size. The graph scales as a whole; this keeps
-    // its labels, cards, edges and shapes in the same coordinate system.
-    const diagramSelector='.wiki-export-static-graph,.wiki-drawio-viewer > svg';
-    const diagrams=Array.from(main?.querySelectorAll(diagramSelector)||[]);
+    // Each attachment has its own export-only typography; graph scale is
+    // independent. The main preview's typography is never changed.
+    const attachmentSelector='.wiki-export-static-graph,.wiki-drawio-viewer > svg,.bases-table';
+    const attachments=Array.from(main?.querySelectorAll(attachmentSelector)||[]);
     const sizes=['original','50','75','90','110','125','150','175','200','fit'];
-    let downloadDocument=null,downloadDiagrams=null;
+    const fonts=['original','global',...Array.from({length:15},(_,i)=>String(i+12))];
+    const globalFont=main?popup.getComputedStyle(main).fontSize:'14px';
+    let downloadDocument=null,downloadAttachments=null;
     function setDiagramSize(diagram,value){
       if(value==='original'){
         diagram.removeAttribute('data-export-diagram-size');
@@ -983,45 +1012,76 @@
         else diagram.style.setProperty('--export-diagram-adjustment',String(Number(value)/100));
       }
     }
-    function updateDownload(index,value){
+    function setContentFont(target,value){
+      if(value==='original'){
+        target.removeAttribute('data-export-content-font');
+        target.style.removeProperty('--export-content-font');
+      }else{
+        target.setAttribute('data-export-content-font',value);
+        target.style.setProperty('--export-content-font',value==='global'?globalFont:value+'px');
+      }
+    }
+    function updateDownload(index,apply,value){
       // Modify a detached copy of the ORIGINAL exported HTML, not the live
       // tab (which has controls, navigation handlers and a zoom override).
       if(!downloadDocument){
         downloadDocument=new popup.DOMParser().parseFromString(html,'text/html');
-        downloadDiagrams=downloadDocument.querySelectorAll(diagramSelector);
+        downloadAttachments=downloadDocument.querySelectorAll(attachmentSelector);
       }
-      const target=downloadDiagrams[index];
+      const target=downloadAttachments[index];
       if(!target)return;
-      setDiagramSize(target,value);
+      apply(target,value);
       const content='<!doctype html>\n'+downloadDocument.documentElement.outerHTML;
       const previous=downloadUrl;
       downloadUrl=popup.URL.createObjectURL(new Blob([content],{type:'text/html;charset=utf-8'}));
       save.href=downloadUrl;
       popup.URL.revokeObjectURL(previous);
     }
-    diagrams.forEach((diagram,index)=>{
-      const holder=diagram.parentElement;
+    attachments.forEach((target,index)=>{
+      const isBase=target.matches('.bases-table');
+      const name=isBase?'Bases':target.matches('svg')?'draw.io':'Canvas';
+      const frame=target.closest('.wiki-export-structured');
       const controls=doc.createElement('div');
       controls.className='wiki-html-diagram-controls';
-      const label=doc.createElement('label');
-      const name=diagram.matches('svg')?'draw.io':'Canvas';
-      label.textContent=name+' size ';
-      const select=doc.createElement('select');
-      select.className='wiki-html-diagram-size';
-      select.setAttribute('aria-label',name+' export size');
-      select.title='Scale this entire diagram relative to its original export size, or fit the available width';
-      for(const value of sizes){
-        const option=doc.createElement('option');
-        option.value=value;option.textContent=value==='original'?'Original':value==='fit'?'Fit width':value+'%';
-        select.append(option);
+      function picker(caption,kind,values,format,attribute,apply){
+        const label=doc.createElement('label');
+        label.textContent=caption+' ';
+        const select=doc.createElement('select');
+        select.className=kind==='size'?'wiki-html-diagram-size':'wiki-html-attachment-font';
+        select.setAttribute('aria-label',name+' export '+(kind==='size'?'size':'font size'));
+        select.title=kind==='size'?'Scale this entire diagram, or fit the available width':
+          'Change only the attachment text; Original restores the exported font sizes';
+        for(const value of values){
+          const option=doc.createElement('option');
+          option.value=value;option.textContent=format(value);select.append(option);
+        }
+        select.value=target.getAttribute(attribute)||'original';
+        select.addEventListener('change',()=>{
+          if(!values.includes(select.value))return;
+          apply(target,select.value);
+          updateDownload(index,apply,select.value);
+        });
+        label.append(select);controls.append(label);
       }
-      select.value=diagram.getAttribute('data-export-diagram-size')||'original';
-      select.addEventListener('change',()=>{
-        if(!sizes.includes(select.value))return;
-        setDiagramSize(diagram,select.value);
-        updateDownload(index,select.value);
-      });
-      label.append(select);controls.append(label);holder.insertBefore(controls,diagram);
+      if(!isBase)picker('Size','size',sizes,
+        value=>value==='original'?'Original':value==='fit'?'Fit width':value+'%',
+        'data-export-diagram-size',setDiagramSize);
+      picker('Font','font',fonts,
+        value=>value==='original'?'Original':value==='global'?'Global':value+' px',
+        'data-export-content-font',setContentFont);
+
+      // Real exported attachments have a caption at the top of their
+      // frame. Keep the controls next to that caption, not inside a graph
+      // viewport or table scroller. The fallback handles bare test/legacy
+      // viewers without an attachment filename.
+      const holder=frame||target.parentElement;
+      const header=doc.createElement('div');header.className='wiki-html-attachment-header';
+      const title=frame?.querySelector(':scope > .wiki-export-attachment-label')||doc.createElement('span');
+      if(!title.textContent.trim())title.textContent=name;
+      title.classList.add('wiki-export-attachment-label');
+      header.append(title,controls);
+      if(frame)holder.prepend(header);
+      else holder.insertBefore(header,target);
     });
     // Only the live HTML preview tab can ask its opener to show another wiki
     // note. Downloaded HTML stays script-free and fully standalone. Relative

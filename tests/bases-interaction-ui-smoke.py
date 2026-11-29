@@ -205,6 +205,22 @@ with sync_playwright() as pw:
         assert standalone.locator(selector).first.evaluate('(el)=>getComputedStyle(el).fontSize')=='15px',selector
     assert standalone.locator('.viewer-font-controls').count()==0
     standalone.close()
+    # Real inline Bases exports have the font picker beside the filename,
+    # and adjusting the export leaves the live wiki preference unchanged.
+    with page.expect_popup() as base_popup:
+        page.evaluate("""html=>{
+          const popup=window.open('','_blank');
+          window.LocalWikiPreviewExport.showHtmlPreview(html,popup,'Bases.html');
+        }""",exported)
+    html_preview=base_popup.value
+    header=html_preview.locator('.wiki-export-structured:has(.wiki-bases-viewer) .wiki-html-attachment-header').first
+    assert header.locator('.wiki-export-attachment-label').inner_text()=='example.base'
+    assert header.locator('select').count()==1
+    font=header.get_by_role('combobox',name='Bases export font size')
+    font.select_option('21')
+    assert html_preview.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='21px'
+    assert inline_view.locator('.bases-table td').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='15px'
+    html_preview.close()
     inline_view.locator('.viewer-font-all').check()
     inline_view.locator('.viewer-font-size').select_option('global')
     inline_scroll=page.locator('#preview .bases-table-scroll')
