@@ -39,6 +39,81 @@
     '.wiki-export-pdf-pages) {margin-left:auto!important;margin-right:auto!important;}'+
     '.wiki-export-preview :is(.canvas-viewport,.drawio-viewport,.bases-table-scroll) {'+
     'margin-left:auto!important;margin-right:auto!important;}';
+  // A standalone screen document must use its own responsive reading
+  // column, not the live preview's captured pixel dimensions.
+  const SCREEN_STYLES = `@media screen {
+    .wiki-export-preview {
+      display:block!important;box-sizing:border-box!important;width:100%!important;
+      max-width:var(--export-column-width)!important;min-width:0!important;
+      padding-inline:24px!important;margin-inline:auto!important;
+    }
+    .wiki-export-preview[data-centered="false"] {margin-left:0!important;margin-right:auto!important;}
+    .wiki-export-preview > :is(p,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,pre,details,nav,hr,section,div) {
+      box-sizing:border-box!important;min-width:0!important;max-width:100%!important;width:auto!important;
+    }
+    .wiki-export-preview > :is(p,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,pre,details,nav) {
+      height:auto!important;min-height:0!important;
+    }
+    .wiki-export-preview :is(.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,
+      .wiki-export-pdf-pages) {
+      display:block!important;box-sizing:border-box!important;width:100%!important;
+      max-width:100%!important;min-width:0!important;height:auto!important;
+      min-height:0!important;max-height:none!important;margin:14px 0!important;overflow:visible!important;
+    }
+    .wiki-export-preview :is(.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame) {
+      padding:10px!important;border:1px solid var(--export-frame-line)!important;
+      border-radius:8px!important;background:var(--export-frame-bg)!important;
+    }
+    .wiki-export-preview :is(.wiki-export-attachment-label,.wiki-attachment-embed > .attachment-label) {
+      display:block!important;box-sizing:border-box!important;width:auto!important;height:auto!important;
+      min-height:0!important;max-width:100%!important;margin:0 0 8px!important;padding:0!important;
+      color:var(--export-frame-label)!important;font-size:.85em!important;font-weight:400!important;
+      overflow-wrap:anywhere!important;white-space:normal!important;
+    }
+    .wiki-export-preview .wiki-export-pdf-pages > img {
+      width:100%!important;max-width:100%!important;height:auto!important;margin:0 0 12px!important;
+    }
+    .wiki-export-preview .wiki-export-image-frame > img {
+      display:block!important;max-width:100%!important;height:auto!important;margin:0 auto!important;
+    }
+    .wiki-export-preview .wiki-drawio-viewer > svg {margin:0 auto!important;}
+    .wiki-export-preview .wiki-bases-viewer,.wiki-export-preview .bases-table-scroll {
+      display:block!important;box-sizing:border-box!important;width:100%!important;
+      max-width:100%!important;min-width:0!important;height:auto!important;
+      min-height:0!important;max-height:none!important;
+    }
+    .wiki-export-preview .bases-table-scroll {--export-base-overflow:auto;}
+    .wiki-export-preview .bases-table {
+      --export-base-layout:fixed;display:table!important;box-sizing:border-box!important;
+      width:100%!important;min-width:0!important;max-width:100%!important;
+    }
+    .wiki-export-preview .bases-table :is(th,td) {
+      box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:none!important;
+      height:auto!important;white-space:normal!important;overflow-wrap:anywhere!important;
+      word-break:break-word!important;position:static!important;text-overflow:clip!important;overflow:visible!important;
+    }
+    .wiki-export-preview .bases-table :is(th,td) :is(span,a,code,strong,em) {
+      width:auto!important;max-width:100%!important;min-width:0!important;white-space:normal!important;
+      overflow-wrap:anywhere!important;word-break:break-word!important;position:static!important;
+    }
+    .wiki-export-preview .bases-warnings,.wiki-export-preview .bases-warning {
+      box-sizing:border-box!important;width:auto!important;max-width:100%!important;height:auto!important;min-height:0!important;
+    }
+    .wiki-export-preview .bases-column-grip {display:none!important;}
+    .wiki-export-preview table:not(.bases-table) {
+      display:block!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;
+    }
+    @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
+      .wiki-export-preview .wiki-canvas-viewer {container-type:inline-size;}
+      .wiki-export-preview .wiki-export-static-graph {
+        --export-graph-screen-width:min(100%,var(--export-graph-width));
+        --export-graph-screen-height:auto;--export-graph-overflow:hidden;
+        aspect-ratio:var(--export-graph-ratio);
+        --export-responsive-scale:min(var(--export-graph-scale),tan(atan2(100cqw,var(--export-board-width))));
+      }
+    }
+    @media(max-width:550px){.wiki-export-preview{padding-inline:12px!important;}}
+  }`;
   // Print only: use the full A4 reading area while retaining a comfortable
   // editorial type size. HTML exports keep their unchanged screen layout.
   const PRINT_STYLES = `@page { size:A4; margin:10mm 11mm 12mm; }
@@ -434,13 +509,17 @@
       const outer=cloned.ownerDocument.createElement('div');
       outer.className='wiki-export-static-graph';
       outer.style.cssText='position:relative!important;box-sizing:border-box!important;'+
-        'width:'+Math.ceil(w*scale)+'px!important;max-width:100%!important;'+
-        'height:'+Math.ceil(h*scale)+'px!important;min-height:0!important;'+
-        'overflow:visible!important;display:block!important;margin:0 auto 12px!important;';
+        'width:var(--export-graph-screen-width,'+Math.ceil(w*scale)+'px)!important;max-width:100%!important;'+
+        'height:var(--export-graph-screen-height,'+Math.ceil(h*scale)+'px)!important;min-height:0!important;'+
+        'overflow:var(--export-graph-overflow,visible)!important;display:block!important;margin:0 auto 12px!important;';
+      outer.style.setProperty('--export-graph-width',Math.ceil(w*scale)+'px');
+      outer.style.setProperty('--export-graph-ratio',w+' / '+h);
+      outer.style.setProperty('--export-graph-scale',String(scale));
+      outer.style.setProperty('--export-board-width',w+'px');
       board.style.setProperty('position','absolute','important');
       board.style.setProperty('top','0','important');
       board.style.setProperty('left','0','important');
-      board.style.setProperty('transform','scale('+scale+')','important');
+      board.style.setProperty('transform','scale(var(--export-responsive-scale,'+scale+'))','important');
       board.style.setProperty('transform-origin','0 0','important');
       board.classList.add('wiki-export-board');
       outer.append(board);
@@ -499,10 +578,10 @@
       }
       area.style.cssText='display:block!important;width:100%!important;'+
         'max-width:100%!important;height:auto!important;max-height:none!important;'+
-        'overflow:visible!important;';
+        'overflow:var(--export-base-overflow,visible)!important;';
       for(const table of area.querySelectorAll('.bases-table')){
         table.style.cssText='width:100%!important;min-width:0!important;'+
-          'max-width:100%!important;table-layout:auto!important;';
+          'max-width:100%!important;table-layout:var(--export-base-layout,auto)!important;';
         table.querySelectorAll('col').forEach(col=>col.removeAttribute('style'));
       }
     }
@@ -562,11 +641,15 @@
       if(!visual)continue;
       const clean=cloned.ownerDocument.createElement('section');
       clean.className='wiki-export-structured';
-      clean.style.cssText='display:block!important;position:relative!important;'+
-        'box-sizing:border-box!important;width:100%!important;max-width:100%!important;'+
-        'margin:14px auto!important;padding:0!important;'+
-        'background:transparent!important;border:0!important;'+
-        'height:auto!important;min-height:0!important;overflow:visible!important;';
+      clean.style.cssText='display:block;position:relative;box-sizing:border-box;'+
+        'width:100%;max-width:100%;margin:14px auto;padding:0;'+
+        'background:transparent;border:0;height:auto;min-height:0;overflow:visible;';
+      const path=embed.querySelector('.attachment-label')?.textContent?.trim();
+      if(path){
+        const label=cloned.ownerDocument.createElement('span');
+        label.className='wiki-export-attachment-label';label.textContent=path;
+        clean.append(label);
+      }
       clean.append(visual);
       const paragraph=embed.parentElement;
       if(paragraph?.localName==='p') {
@@ -587,6 +670,19 @@
         paragraph.replaceWith(...replacements);
       } else {
         embed.replaceWith(clean);
+      }
+    }
+    // Standalone image paragraphs get the same media frame, but inline
+    // icons and images inside prose or structured viewers stay untouched.
+    for(const paragraph of cloned.querySelectorAll('p')){
+      const img=paragraph.querySelector(':scope > img:only-child');
+      if(!img||paragraph.textContent.trim()||paragraph.closest('.wiki-export-structured,.wiki-attachment-embed,.visualization'))continue;
+      paragraph.classList.add('wiki-export-image-frame');
+      const path=img.getAttribute('title');
+      if(path&&img.hasAttribute('data-local-source')){
+        const label=cloned.ownerDocument.createElement('span');
+        label.className='wiki-export-attachment-label';label.textContent=path;
+        paragraph.prepend(label);
       }
     }
     // Browsers may snapshot the closed <details> at zero intrinsic height.
@@ -645,6 +741,15 @@
     const color=renderedStyle.color || '#222';
     const background=renderedStyle.backgroundColor || '#fff';
     const width=Math.max(760,Math.round(source.clientWidth || source.getBoundingClientRect().width || 900));
+    const innerWidth=Math.max(1,width-(parseFloat(renderedStyle.paddingLeft)||0)-(parseFloat(renderedStyle.paddingRight)||0));
+    const centered=source.ownerDocument.documentElement.dataset.centered!=='false';
+    const rootStyle=source.ownerDocument.defaultView.getComputedStyle(source.ownerDocument.documentElement);
+    for(const key of ['width','min-width','max-width','margin-left','margin-right','padding-left','padding-right'])
+      cloned.style.removeProperty(key);
+    cloned.style.setProperty('--export-column-width',Math.round(innerWidth+48)+'px');
+    cloned.style.setProperty('--export-frame-line',rootStyle.getPropertyValue('--line').trim()||'#d9dde2');
+    cloned.style.setProperty('--export-frame-bg',rootStyle.getPropertyValue('--panel-alt').trim()||background);
+    cloned.style.setProperty('--export-frame-label',rootStyle.getPropertyValue('--muted').trim()||color);
     const name=validTitle(title);
     // Inline style snapshot is self-contained; no libraries, fonts, network or
     // scripts are referenced. Print-specific rules only remove viewport clipping.
@@ -658,8 +763,8 @@
       '.wiki-export-preview{margin:0 auto;max-width:100%;width:'+width+'px;'+
       'height:auto!important;min-height:0!important;overflow:visible!important;flex:none!important;}'+
       '.wiki-export-preview .visualization{overflow:visible!important;}'+
-      '.wiki-export-preview .wiki-export-structured{background:transparent!important;'+
-      'border:0!important;padding:0!important;overflow:visible!important;}'+
+      '.wiki-export-preview .wiki-export-structured{background:transparent;'+
+      'border:0;padding:0;overflow:visible;}'+
       '.wiki-export-preview details.obsidian-properties{height:auto!important;'+
       'max-height:none!important;overflow:visible!important;}'+
       '.wiki-export-preview details.obsidian-properties>summary{display:list-item!important;'+
@@ -673,9 +778,10 @@
       'max-height:none!important;overflow:visible!important;}'+
       'img,svg{max-width:100%;}'+
       CENTER_MEDIA_STYLES+
+      SCREEN_STYLES+
       PRINT_STYLES+
       '</style></head><body>\n'+
-      '<main class="wiki-export-preview markdown-preview" style="'+escapeHtml(cloned.style.cssText)+'">'+cloned.innerHTML+
+      '<main class="wiki-export-preview markdown-preview" data-centered="'+centered+'" style="'+escapeHtml(cloned.style.cssText)+'">'+cloned.innerHTML+
       '</main>\n</body></html>';
     return html;
     } finally {snapshot.frame.remove();}

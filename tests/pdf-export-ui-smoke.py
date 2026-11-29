@@ -30,12 +30,16 @@ with sync_playwright() as pw:
       const preview=document.querySelector('#preview');
       const rows=Array.from({length:45},(_,i)=>
         '<tr><td>Long Base row '+i+'</td><td>Value '+i+'</td></tr>').join('');
-      preview.innerHTML='<h1>Full Bases export</h1>'+
+      document.documentElement.dataset.centered='false';
+      preview.innerHTML='<h1>Full Bases export</h1><p id="prose">Left aligned text</p>'+
         '<div class="wiki-attachment-embed wiki-structured-embed" style="height:513px">'+
         '<div class="structured-embed-body"><div class="wiki-bases-viewer" style="height:513px;overflow:hidden">'+
         '<div class="bases-table-scroll" style="height:500px;overflow:auto">'+
-        '<table class="bases-table"><thead><tr><th>Category</th><th>Value</th></tr></thead>'+
+        '<table class="bases-table" style="width:1800px;min-width:1800px"><thead><tr><th>Category</th><th>Value</th></tr></thead>'+
         '<tbody>'+rows+'</tbody></table></div></div></div></div>'+
+        '<div class="wiki-attachment-embed"><span class="attachment-label">tone.wav</span><audio controls></audio></div>'+
+        '<div class="wiki-attachment-embed"><span class="attachment-label">video.webm</span><video controls width="300" height="160"></video></div>'+
+        '<p><img alt="Offline attachment" title="Attachments/icon.svg" data-local-source="Attachments/icon.svg" width="220" height="96" src="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22220%22%20height=%2296%22%3E%3Crect%20width=%22220%22%20height=%2296%22/%3E%3C/svg%3E"></p>'+
         '<div class="visualization visualization-mermaid">'+
         '<svg width="600" height="110" viewBox="0 0 600 110">'+
         '<rect width="600" height="110" fill="#def"/>'+
@@ -90,6 +94,24 @@ with sync_playwright() as pw:
     assert locations['svgTop']>=locations['tableBottom']-2,locations
     assert locations['pdfTop']>=locations['svgBottom']-2,locations
     assert locations['afterTop']>=locations['pdfBottom']-2,locations
+    # Match the reading column even with Center off and stale source widths.
+    for width in (1300,650):
+        target.set_viewport_size({'width':width,'height':900})
+        geometry=target.evaluate("""()=>{
+          const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
+          return {prose:rect('#prose'),base:rect('.wiki-export-structured'),
+            table:rect('.bases-table'),pdf:rect('.wiki-export-pdf-pages > img'),
+            audio:rect('.wiki-attachment-embed:has(audio)'),
+            video:rect('.wiki-attachment-embed:has(video)'),
+            image:rect('.wiki-export-image-frame'),
+            scroll:document.documentElement.scrollWidth};
+        }""")
+        for key in ('base','pdf','audio','video','image'):
+            item=geometry[key];prose=geometry['prose']
+            assert abs(item['x']-prose['x'])<=2 and abs(item['width']-prose['width'])<=2,(key,geometry)
+        assert geometry['table']['right']<=geometry['base']['right']+1,geometry
+        assert geometry['scroll']<=width+2,geometry
+        assert target.locator('.wiki-export-image-frame').evaluate('(el)=>getComputedStyle(el).borderTopWidth')=='1px'
     assert not network,network
     target.close()
     assert not errors,errors

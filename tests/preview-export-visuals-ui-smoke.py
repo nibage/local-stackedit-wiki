@@ -158,8 +158,8 @@ with sync_playwright() as pw:
     assert html_page.locator('.wiki-export-structured').count()==2
     drawio_box=html_page.locator('.wiki-export-structured:has(.wiki-drawio-viewer)').bounding_box()
     svg_box=html_page.locator('.wiki-drawio-viewer > svg').bounding_box()
-    assert drawio_box['height']<svg_box['height']+40,(drawio_box,svg_box)
-    assert abs(drawio_box['y']-svg_box['y'])<25,(drawio_box,svg_box)
+    assert drawio_box['height']<svg_box['height']+70,(drawio_box,svg_box)
+    assert abs(drawio_box['y']-svg_box['y'])<60,(drawio_box,svg_box)
     graph=html_page.locator('.wiki-export-static-graph').bounding_box()
     main=html_page.locator('main').bounding_box()
     assert abs(graph['x']+graph['width']/2-main['x']-main['width']/2)<18,(graph,main)
@@ -171,6 +171,13 @@ with sync_playwright() as pw:
                      '.wiki-export-static-graph','.wiki-drawio-viewer>svg']:
         assert html_page.locator(selector).bounding_box()['height']>25,selector
     assert not unexpected,unexpected
+    html_page.set_viewport_size({'width':650,'height':900})
+    canvas_frame=html_page.locator('.wiki-export-structured:has(.wiki-canvas-viewer)').bounding_box()
+    graph=html_page.locator('.wiki-export-static-graph').bounding_box()
+    assert graph['width']<=canvas_frame['width']-18,(graph,canvas_frame)
+    assert graph['height']>25
+    board=html_page.locator('.wiki-export-board').bounding_box()
+    assert board['width']<=graph['width']+2 and board['height']<=graph['height']+2,(board,graph)
     html_page.close()
 
     printed=browser.new_page(viewport={'width':1440,'height':960})
