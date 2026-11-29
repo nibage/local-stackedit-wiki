@@ -87,8 +87,32 @@ with sync_playwright() as pw:
     assert bar.locator('.note-find-count').inner_text()=='43 / 165'
     bar.locator('.note-find-prev').click()
     assert bar.locator('.note-find-count').inner_text()=='42 / 165'
+    # Explicit regex mode, including invalid patterns and captures.
+    original=page.evaluate("window.LocalWikiDebug.editor.getValue()")
+    bar.locator('.note-find-regex').check()
+    bar.locator('.note-find-query').fill(r'Paragraph (4[0-9])\b')
+    assert bar.locator('.note-find-count').inner_text().endswith('/ 10')
+    bar.locator('.note-find-query').fill('[')
+    assert bar.locator('.note-find-query').get_attribute('aria-invalid')=='true'
+    bar.locator('.note-find-query').fill(r'Paragraph (4[0-9])\b')
+    bar.locator('.note-find-number').fill('1')
+    bar.locator('.note-find-go').click()
+    bar.locator('.note-find-replace-toggle').click()
+    bar.locator('.note-find-replacement').fill('Section $1')
+    bar.locator('.note-find-replacement').press('Enter')
+    assert '## Section 40' in page.evaluate("window.LocalWikiDebug.editor.getValue()")
+    assert bar.locator('.note-find-count').inner_text().endswith('/ 9')
+    page.once('dialog',lambda dialog:dialog.accept())
+    bar.locator('.note-find-replace-all').click()
+    assert '## Section 49' in page.evaluate("window.LocalWikiDebug.editor.getValue()")
+    assert bar.locator('.note-find-count').inner_text()=='0 / 0'
+    page.evaluate("()=>{const cm=window.LocalWikiDebug.editor.cm;cm.undo();cm.undo();}")
+    assert page.evaluate("window.LocalWikiDebug.editor.getValue()")==original
+    bar.locator('.note-find-regex').uncheck()
+    bar.locator('.note-find-query').fill('Paragraph')
     page.keyboard.press('Escape')
     assert bar.count()==0
+    page.locator('#render-now').click()
     page.locator('#view-preview').click()
     page.keyboard.press('Control+f')
     bar=page.locator('.preview-pane .note-find-bar')
@@ -99,9 +123,22 @@ with sync_playwright() as pw:
     assert bar.locator('.note-find-count').inner_text()=='100 / 165'
     assert page.evaluate("CSS.highlights.get('wiki-find-current').size")==1
     page.wait_for_function("""()=>{const p=document.querySelector('#preview'),r=[...CSS.highlights.get('wiki-find-current')][0].getBoundingClientRect(),b=p.getBoundingClientRect();return Math.abs(r.top+r.height/2-b.top-p.clientHeight/2)<4;}""")
-    bar.locator('.note-find-close').click()
-    assert bar.count()==0
+    bar.locator('.note-find-regex').check()
+    bar.locator('.note-find-query').fill(r'Paragraph (9[0-9])\b')
+    assert bar.locator('.note-find-count').inner_text().endswith('/ 10')
+    bar.locator('.note-find-replace-toggle').click()
+    source_bar=page.locator('.edit-pane .note-find-bar')
+    assert source_bar.is_visible()
+    assert source_bar.locator('.note-find-regex').is_checked()
+    assert source_bar.locator('.note-find-replace-row').is_visible()
+    assert source_bar.locator('.note-find-query').input_value()==r'Paragraph (9[0-9])\b'
     assert page.evaluate("!CSS.highlights.has('wiki-find-all')")
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.setOption('readOnly',true)")
+    assert source_bar.locator('.note-find-replace-one').is_disabled()
+    assert source_bar.locator('.note-find-replace-all').is_disabled()
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.setOption('readOnly',false)")
+    source_bar.locator('.note-find-close').click()
+    assert source_bar.count()==0
     page.locator('#view-edit').click()
     page.evaluate("()=>window.LocalWikiDebug.editor.cm.scrollTo(0,0)")
     page.locator('#theme-select').select_option('stackedit')

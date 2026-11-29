@@ -2,10 +2,36 @@
  * Preview highlights use ranges, never rewrite the rendered DOM or exports. */
 (function(global){
   'use strict';
-  function parseQuery(text){
-    const re=/^\/(.+)\/([i]?)$/.exec(text);
-    if(re){try{return new RegExp(re[1],re[2]+'g');}catch(_){}}
-    return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+  function parseQuery(text,regex=false){
+    if(regex){
+      // A raw pattern is the default; /pattern/i is accepted as well.
+      const re=/^\/(.*)\/([ims]*)$/.exec(text);
+      return new RegExp(re?re[1]:text,'g'+(re?re[2]:'m'));
+    }
+    return new RegExp(text.replace(/[.*+?^\${}()|[\]\\]/g,'\\$&'),'gi');
+  }
+  function sourceMatches(source,query){
+    // Use the same exact JavaScript matches for highlighting and editing,
+    // including capture groups, lookarounds and multiline expressions.
+    // Zero-length matches are deliberately excluded in both panes.
+    return Array.from(source.matchAll(query)).filter(m=>m[0].length);
+  }
+  function replacementFor(match,source,value,regex){
+    if(!regex)return value;
+    return value.replace(/\$(\$|&|`|'|<[^>]*>|\d{1,2})/g,(token,key)=>{
+      if(key==='$')return '$';
+      if(key==='&')return match[0];
+      if(key==='`')return source.slice(0,match.index);
+      if(key==="'")return source.slice(match.index+match[0].length);
+      if(key[0]==='<')return match.groups?(match.groups[key.slice(1,-1)]??''):token;
+      let n=Number(key);
+      if(n>0&&n<match.length)return match[n]??'';
+      if(key.length===2){
+        n=Number(key[0]);
+        if(n>0&&n<match.length)return (match[n]??'')+key[1];
+      }
+      return token;
+    });
   }
   function previewGroups(root){
     const groups=[];
@@ -45,15 +71,17 @@
     }
     return out;
   }
-  function make({cm,preview,beforeNavigate,afterNavigate}){
+  function make({cm,preview,beforeNavigate,afterNavigate,canReplace,showSource}){
     const panes={editor:cm.getWrapperElement().closest('.edit-pane'),preview:preview.closest('.preview-pane')};
     let active=null,lastPane='editor',matches=[],current=-1,marks=[],timer=null,observer=null;
-    const queries={editor:'',preview:''};
+    const queries={editor:'',preview:''},regexModes={editor:false,preview:false};
+    let sourceSnapshot='',queryError='',replaceExpanded=false;
     const bar=document.createElement('div');
     bar.className='note-find-bar';bar.hidden=true;bar.setAttribute('role','search');
-    bar.innerHTML='<input class="note-find-query" type="search" placeholder="Find in note" aria-label="Find in note" spellcheck="false"><span class="note-find-count" role="status" aria-live="polite">0 / 0</span><button type="button" class="note-find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match">↑</button><button type="button" class="note-find-next" title="Next match (Enter)" aria-label="Next match">↓</button><label class="note-find-goto-label">Go to <input class="note-find-number" type="number" min="1" step="1" placeholder="#" aria-label="Go to match number"></label><button type="button" class="note-find-go">Go</button><button type="button" class="note-find-close" title="Close search (Esc)" aria-label="Close search">×</button>';
+    bar.innerHTML='<div class="note-find-row"><div class="note-find-controls"><label class="note-find-regex-label"><input class="note-find-regex" type="checkbox" aria-label="Regex"> Regex</label><input class="note-find-query" type="search" placeholder="Find in note" aria-label="Find in note" spellcheck="false"><span class="note-find-count" role="status" aria-live="polite">0 / 0</span><button type="button" class="note-find-prev" title="Previous match (Shift+Enter)" aria-label="Previous match">↑</button><button type="button" class="note-find-next" title="Next match (Enter)" aria-label="Next match">↓</button><label class="note-find-goto-label">Go to <input class="note-find-number" type="number" min="1" step="1" placeholder="#" aria-label="Go to match number"></label><button type="button" class="note-find-go">Go</button><button type="button" class="note-find-replace-toggle" aria-expanded="false">Replace</button></div><button type="button" class="note-find-close" title="Close search (Esc)" aria-label="Close search">×</button></div><div class="note-find-replace-row" hidden><label class="note-find-replacement-label">Replace with <input class="note-find-replacement" type="text" aria-label="Replacement text" spellcheck="false"></label><button type="button" class="note-find-replace-one" title="Replace current match">Replace</button><button type="button" class="note-find-replace-all">Replace all</button></div><span class="note-find-error" role="status" hidden></span>';
     const get=cls=>bar.querySelector('.note-find-'+cls);
     const field=get('query'),count=get('count'),number=get('number'),prev=get('prev'),next=get('next'),go=get('go');
+    const regex=get('regex'),toggle=get('replace-toggle'),replaceRow=get('replace-row'),replacement=get('replacement'),replaceOne=get('replace-one'),replaceAll=get('replace-all'),error=get('error');
     const hasHighlights=Boolean(global.CSS?.highlights&&global.Highlight);
     function clearMarks(){
       if(marks.length)cm.operation(()=>{for(const mark of marks)mark.clear();});
@@ -66,6 +94,11 @@
       number.max=String(matches.length||1);
       number.value=current>=0?String(current+1):'';
       prev.disabled=next.disabled=go.disabled=number.disabled=!matches.length;
+      error.hidden=!queryError;error.textContent=queryError;
+      field.setAttribute('aria-invalid',String(Boolean(queryError)));
+      const editable=canReplace?canReplace():!cm.getOption('readOnly');
+      toggle.disabled=!editable;
+      replaceOne.disabled=replaceAll.disabled=active!=='editor'||!editable||!matches.length||Boolean(queryError);
     }
     function paint(){
       if(active==='preview'&&hasHighlights){
@@ -102,15 +135,14 @@
       const previous=current;
       clearMarks();matches=[];current=-1;
       const value=field.value;queries[active]=value;
+      regexModes[active]=regex.checked;queryError='';
       if(value){
-        const query=parseQuery(value);
+        let query;
+        try{query=parseQuery(value,regex.checked);}catch(e){queryError='Invalid regular expression: '+e.message;updateStatus();return;}
         if(active==='editor'){
-          // SearchCursor handles source coordinates and multiline matches.
-          if(!query.test('')){
-            query.lastIndex=0;
-            const cursor=cm.getSearchCursor(query,{line:cm.firstLine(),ch:0},{multiline:true});
-            while(cursor.findNext())matches.push({from:cursor.from(),to:cursor.to()});
-          }
+          sourceSnapshot=cm.getValue('\n');
+          matches=sourceMatches(sourceSnapshot,query).map(match=>({match,
+            from:cm.posFromIndex(match.index),to:cm.posFromIndex(match.index+match[0].length)}));
           cm.operation(()=>{for(const m of matches)marks.push(cm.markText(m.from,m.to,{className:'wiki-find-hit'}));});
         }else matches=previewMatches(preview,query);
       }
@@ -130,10 +162,11 @@
     }
     function close(focus=true,forget=false){
       const old=active;
-      if(!old){if(forget)queries.editor=queries.preview='';return;}
+      if(!old){if(forget){queries.editor=queries.preview='';regexModes.editor=regexModes.preview=false;replacement.value='';}return;}
       clearTimeout(timer);timer=null;observer?.disconnect();observer=null;
       clearMarks();matches=[];current=-1;
-      if(forget)queries.editor=queries.preview='';
+      if(forget){queries.editor=queries.preview='';regexModes.editor=regexModes.preview=false;replacement.value='';}
+      setReplaceExpanded(false);queryError='';
       active=null;bar.hidden=true;panes[old].classList.remove('note-find-open');bar.remove();
       if(old==='editor'){
         cm.refresh();
@@ -149,6 +182,8 @@
       active=lastPane=kind;
       const selected=kind==='editor'?cm.getSelection():String(global.getSelection()||'');
       field.value=selected&&!selected.includes('\n')&&selected.length<=300?selected:queries[kind];
+      regex.checked=regexModes[kind];
+      toggle.title=kind==='preview'?'Open Find and Replace in the Markdown editor':'Show replacement controls';
       bar.hidden=false;panes[kind].prepend(bar);panes[kind].classList.add('note-find-open');
       if(kind==='editor')cm.refresh();
       else{
@@ -163,7 +198,49 @@
       if(Number.isInteger(n)&&n>=1&&n<=matches.length)select(n-1);
       else{number.value=current>=0?String(current+1):'';}
     }
+    function setReplaceExpanded(expanded){
+      replaceExpanded=expanded;replaceRow.hidden=!expanded;
+      toggle.setAttribute('aria-expanded',String(expanded));
+      toggle.classList.toggle('active',expanded);
+      if(active==='editor')cm.refresh();
+    }
+    function openReplace(){
+      if(!(canReplace?canReplace():!cm.getOption('readOnly')))return;
+      if(active==='preview'){
+        const term=field.value,mode=regex.checked;
+        close(false);showSource?.();open('editor');
+        field.value=term;regex.checked=mode;refresh(true);
+      }
+      setReplaceExpanded(!replaceExpanded);
+      if(replaceExpanded)replacement.focus();
+    }
+    function applyReplacement(all){
+      if(active!=='editor'||!replaceExpanded||!(canReplace?canReplace():!cm.getOption('readOnly')))return;
+      // Do not write using stale offsets if the source changed before the
+      // debounced search refresh. Recompute and require a fresh click.
+      if(cm.getValue('\n')!==sourceSnapshot){refresh(false,true);return;}
+      if(queryError||!matches.length)return;
+      const chosen=all?matches.slice():[matches[current]];
+      if(all&&!global.confirm('Replace all '+chosen.length+' matches in this note?'))return;
+      beforeNavigate?.();
+      const value=replacement.value,mode=regex.checked,source=sourceSnapshot,index=current;
+      cm.operation(()=>{
+        for(let i=chosen.length-1;i>=0;i--){
+          const item=chosen[i];
+          cm.replaceRange(replacementFor(item.match,source,value,mode),item.from,item.to,'note-replace');
+        }
+      });
+      // Recount from the changed source; keep navigation at the next match.
+      current=index;refresh(false,true);
+      if(!all&&matches.length)select(Math.min(index,matches.length-1));
+    }
     field.addEventListener('input',()=>refresh(true));
+    regex.addEventListener('change',()=>refresh(true));
+    toggle.addEventListener('click',openReplace);
+    replaceOne.addEventListener('click',()=>applyReplacement(false));
+    replaceAll.addEventListener('click',()=>applyReplacement(true));
+    replacement.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();applyReplacement(false);}});
+    cm.on('optionChange',(_cm,option)=>{if(option==='readOnly'&&active)updateStatus();});
     field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();step(e.shiftKey?-1:1);}});
     number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();jump();}});
     prev.addEventListener('click',()=>step(-1));next.addEventListener('click',()=>step(1));

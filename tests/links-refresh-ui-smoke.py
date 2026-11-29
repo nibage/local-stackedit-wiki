@@ -151,7 +151,8 @@ with sync_playwright() as pw:
     assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==0
     assert page.evaluate("document.querySelector('.CodeMirror').contains(document.activeElement)")
     page.locator('[data-side="links"]').click()
-    page.wait_for_function("document.querySelector('#notice').textContent.includes('No other notes link')")
+    page.wait_for_timeout(250)
+    assert 'No other notes link' not in page.locator('#notice').inner_text()
     assert page.locator('#backlinks-results').inner_text().strip()==''
     page.locator('[data-side="search"]').click()
     page.locator('#fulltext-query').fill('obviously-nonexistent-phrase-123')

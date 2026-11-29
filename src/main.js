@@ -10,7 +10,9 @@
     mode: $('mode'), rootName: $('root-name'), count: $('count'), grid: $('editor-grid')
   };
   const editor = window.LocalWikiEditor.make(ui.editor);
-  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:beginCenteredNavigation,afterNavigate:syncCenteredMatch});
+  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:beginCenteredNavigation,afterNavigate:syncCenteredMatch,
+    canReplace:()=>Boolean(activePath)&&bridge.getMode()==='readwrite'&&!operations.isBusy()&&!editor.cm.getOption('readOnly'),
+    showSource:()=>{if(selectedMode==='preview')setView('edit');}});
   const wikiIndex = window.LocalWikiIndex.createIndex(bridge);
   let indexPromise = null;
   let activePath = null, originalText = '', fingerprint = null, lineEnding = '\n', hasBOM = false;
@@ -2872,8 +2874,7 @@
         return;
       }
       const refs = wikiIndex.incoming(path);
-      if (!refs.length) notice('No other notes link to this document.');
-      else refs.forEach(link=>addResult(area,link.path,'Line '+link.line+' · '+link.label,{
+      refs.forEach(link=>addResult(area,link.path,'Line '+link.line+' · '+link.label,{
         destination:()=>link.path,
         locate:()=>link.path===activePath?goToLinkOccurrence(link):undefined,
         open:()=>goToLinkOccurrence(link)

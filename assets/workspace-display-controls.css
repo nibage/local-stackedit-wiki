@@ -259,3 +259,18 @@
 :root[data-theme="dark"] ::highlight(wiki-find-all){background-color:#886021;color:#fff4d5;}
 :root[data-theme="dark"] ::highlight(wiki-find-current){background-color:#ffad48;color:#171717;}
 #preview:focus{outline:none;}
+
+/* Keep close pinned to the right, independently of wrapped find controls.
+   The replacement row is optional and never affects the preview DOM. */
+:root[data-theme] .note-find-bar{display:flex;flex-direction:column;align-items:stretch;gap:4px;}
+.note-find-row{display:flex;align-items:flex-start;gap:4px;min-width:0;}
+.note-find-controls{display:flex;align-items:center;flex:1 1 0;flex-wrap:wrap;gap:4px;min-width:0;}
+.note-find-row>.note-find-close{flex:0 0 27px;margin-left:auto;}
+.note-find-regex-label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;}
+:root[data-theme] .note-find-bar .note-find-regex{width:14px;height:14px;margin:0;padding:0;accent-color:var(--accent);}
+.note-find-replace-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.note-find-replacement-label{display:flex;align-items:center;flex:1 1 180px;min-width:0;gap:5px;white-space:nowrap;}
+.note-find-replacement{flex:1 1 auto;min-width:0;}
+.note-find-replace-row[hidden],.note-find-error[hidden]{display:none!important;}
+.note-find-error{font-size:11px;color:var(--text);border-left:2px solid #d66150;padding-left:5px;overflow-wrap:anywhere;}
+:root[data-theme] .note-find-bar .note-find-replace-toggle.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel));}
