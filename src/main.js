@@ -21,7 +21,8 @@
   let selectedFolder = '', treeClickTimer = null, lastTreeSelection = null;
   let moveEnabled = false, deleteEnabled = false, draggedPath = null, draggedKind = null;
   let noticeTimer = null, autosaveBlocked = null;
-  const navigationHistory = [];
+  const NAVIGATION_HISTORY_LIMIT=10;
+  const navigationHistory=[], forwardHistory=[];
   let armedResult=null, resultNavigationBusy=false, returningHistory=false;
   let backlinkRequest = 0, backlinksForPath = null;
   const AUTOSAVE_INTERVAL_MS = 5000;
@@ -184,7 +185,10 @@
   }
   // User input in the editor also wins over a pending manual restoration.
   for(const event of ['wheel','touchstart','pointerdown','keydown'])
-    ui.editor.addEventListener(event,cancelManualPreviewRestore,{passive:true,capture:true});
+    editor.cm.getWrapperElement().addEventListener(event,()=>{
+      cancelManualPreviewRestore();
+      scrollSyncEcho.editor=null;
+    },{passive:true,capture:true});
   const SIDEBAR_MIN = 190, SIDEBAR_DEFAULT = 255;
   const SIDEBAR_MAX_SHARE = 0.70, MAIN_MIN_WIDTH = 390;
   const types = window.LocalWikiAttachmentTypes;
@@ -267,7 +271,7 @@
       });
     }
   }
-  for(const pane of [ui.editor,ui.preview])
+  for(const pane of [editor.cm.getWrapperElement(),ui.preview])
     for(const event of ['wheel','touchstart','pointerdown','keydown'])
       pane.addEventListener(event,()=>{themeScrollRestore=null;},{passive:true,capture:true});
   themeSelect.addEventListener('change', () => { safeStore('local-wiki-theme', themeSelect.value); applyTheme(); });
@@ -411,7 +415,7 @@
   const sidebarToggle=$('sidebar-collapse');
   function updateSidebarCollapse(){
     document.documentElement.dataset.sidebarCollapsed=String(sidebarCollapsed);
-    sidebarToggle.textContent=sidebarCollapsed?'›':'‹';
+    sidebarToggle.querySelector('path').setAttribute('d',sidebarCollapsed?'M9 5l7 7-7 7':'M15 5l-7 7 7 7');
     sidebarToggle.setAttribute('aria-expanded',String(!sidebarCollapsed));
     sidebarToggle.setAttribute('aria-label',sidebarCollapsed?'Expand sidebar':'Collapse sidebar');
     sidebarToggle.title=sidebarToggle.getAttribute('aria-label');
@@ -591,6 +595,7 @@
   }
   function redrawDirty() {
     updateTaskAvailability();
+    updateHistoryButtons();
     const dirty = isDirty();
     ui.dirty.textContent = dirty ? '● Unsaved' : '';
     ui.save.disabled = operations.isBusy() || bridge.getMode() !== 'readwrite' || !dirty;
@@ -665,26 +670,40 @@
   function currentSideTab(){
     return document.querySelector('[data-side].active')?.dataset.side||'files';
   }
-  function updateBackButton() {
-    for (const id of ['nav-back','search-back','toolbar-back']) {
-      $(id).hidden = !navigationHistory.length;
-      $(id).disabled = !navigationHistory.length||returningHistory;
+  function updateHistoryButtons(){
+    // Drop missing targets instead of trapping either direction.
+    for(const stack of [navigationHistory,forwardHistory]){
+      for(let i=stack.length-1;i>=0;i--)
+        if(!bridge.hasFile(stack[i].path))stack.splice(i,1);
+    }
+    const blocked=returningHistory||resultNavigationBusy||operations.isBusy();
+    for(const [id,stack,label] of [['toolbar-back',navigationHistory,'Back'],['toolbar-forward',forwardHistory,'Forward']]){
+      const button=$(id),target=stack.at(-1);
+      button.disabled=blocked||!target;
+      button.title=target?label+' to '+target.path:label+' (no history)';
     }
   }
   function captureNavigationPosition(){
     const cm=editor.cm,scroll=cm.getScrollInfo(),cursor=cm.getCursor();
+    const reading=selectedMode==='edit'?null:captureReadingAnchor();
+    // Do not retain CodeMirror line handles from closed documents.
+    const anchor=reading?{key:reading.key,occurrence:reading.occurrence,offset:reading.offset}:null;
     return {path:activePath,side:currentSideTab(),cursor:{line:cursor.line,ch:cursor.ch},
-      editorTop:scroll.top,editorLeft:scroll.left,previewTop:ui.preview.scrollTop,
-      anchor:selectedMode==='edit'?null:captureReadingAnchor()};
+      editorTop:scroll.top,editorLeft:scroll.left,previewTop:ui.preview.scrollTop,anchor};
+  }
+  function recordNavigation(position){
+    if(!position||returningHistory||restoringWorkspace)return;
+    navigationHistory.push(position);
+    if(navigationHistory.length>NAVIGATION_HISTORY_LIMIT)navigationHistory.shift();
+    forwardHistory.length=0;
+    updateHistoryButtons();
   }
   async function navigateTo(path, options = {}) {
-    const previous = activePath, position=previous&&previous!==path?captureNavigationPosition():null;
+    const previous=activePath;
     const side=options.side||currentSideTab();
-    const opened = await selectFile(path);
-    if (opened && previous !== path) {
-      // Keep Search/Links open, including their query/results. The tree
-      // still expands the target path, but must not steal the active tab.
-      const nextSide=['search','links'].includes(side)?side:'files';
+    const opened=await selectFile(path,options);
+    if(opened&&previous!==path){
+      const nextSide=options.history?side:['search','links'].includes(side)?side:'files';
       if(currentSideTab()!==nextSide)setSideTab(nextSide);
       if(nextSide==='files')requestAnimationFrame(()=>{
         const row=Array.from(ui.tree.querySelectorAll('.tree-row'))
@@ -692,11 +711,6 @@
         row?.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
       });
       clearArmedResult();
-    }
-    if (opened && position && !options.history) {
-      navigationHistory.push(position);
-      if (navigationHistory.length > 60) navigationHistory.shift();
-      updateBackButton();
     }
     return opened;
   }
@@ -728,20 +742,32 @@
     previewPositionExpiry=setTimeout(()=>{if(previewPosition===restore)stopPreviewPositionTracking();},15000);
     restorePreviewPosition();
   }
-  async function goBack() {
-    const target = navigationHistory.at(-1);
-    if (!target||returningHistory||resultNavigationBusy) return;
-    returningHistory=true;updateBackButton();
+  async function goHistory(direction){
+    if(returningHistory||resultNavigationBusy||operations.isBusy())return;
+    updateHistoryButtons();
+    const from=direction==='back'?navigationHistory:forwardHistory;
+    const to=direction==='back'?forwardHistory:navigationHistory;
+    const target=from.at(-1);
+    if(!target)return;
+    const current=activePath?captureNavigationPosition():null;
+    returningHistory=true;updateHistoryButtons();
+    clearTimeout(treeClickTimer);
     try{
       if(await navigateTo(target.path,{history:true,side:target.side})){
-        navigationHistory.pop();
+        from.pop();
+        if(current&&bridge.hasFile(current.path)){
+          to.push(current);
+          if(to.length>NAVIGATION_HISTORY_LIMIT)to.shift();
+        }
+        if(currentSideTab()!==target.side)setSideTab(target.side);
         restoreNavigationPosition(target);
       }
     }finally{
-      returningHistory=false;updateBackButton();
+      returningHistory=false;updateHistoryButtons();
     }
   }
-  for (const id of ['nav-back','search-back','toolbar-back']) $(id).addEventListener('click', () => void goBack());
+  $('toolbar-back').addEventListener('click',()=>void goHistory('back'));
+  $('toolbar-forward').addEventListener('click',()=>void goHistory('forward'));
   function resolvePathFrom(source, path) {
     try { path = decodeURIComponent(path); } catch (_) { /* Preserve unescaped path. */ }
     return window.LocalWikiFS.relativePath(source, path);
@@ -1036,6 +1062,7 @@
     renderTimer=setTimeout(()=>{renderTimer=null;renderPreview(true);},PREVIEW_DEBOUNCE_MS);
   }
   async function selectFile(path, options = {}) {
+    if(returningHistory&&!options.history)return false;
     if (path === activePath && !options.force) {
       lastTreeSelection=path;updateSelectionHeading();return true;
     }
@@ -1058,6 +1085,7 @@
         notice('The editor changed during loading. Switching was cancelled to protect unsaved changes.', 'error');
         return false;
       }
+      const previousPosition=activePath&&activePath!==path&&!options.history?captureNavigationPosition():null;
       releaseImages(); // Revoke cached images when switching source notes.
       clearArmedResult();
       activePath = path; selectedFolder = parentPath(path); lastTreeSelection = path; fingerprint = result.fingerprint; hasBOM = Boolean(result.hasBOM);
@@ -1085,6 +1113,8 @@
       });
       if (!$('side-links').hidden) { buildOutlinks(); void doBacklinks(); }
       ui.preview.scrollTop = 0;
+      recordNavigation(previousPosition);
+      updateHistoryButtons();
       return true;
     } catch (err) {
       if (operations.isCurrentRead(ticket)) notice(`Cannot open note: ${err.message}`, 'error');
@@ -1904,7 +1934,8 @@
     clearEditor(); inlineDraft = null;
     selectedFolder = savedFolder; expanded = savedExpanded; ui.search.value = savedFilter;
     if (!options.preserveTree) lastTreeSelection = null;
-    if (!options.preserveTree) { navigationHistory.length = 0; updateBackButton(); }
+    if (!options.preserveTree) { navigationHistory.length=0;forwardHistory.length=0; }
+    updateHistoryButtons();
     ui.mode.textContent = result.mode === 'readwrite' ? 'Read/write' : 'Read-only';
     ui.refresh.disabled = !bridge.getRootHandle();
     $('expand-all').disabled = false;
@@ -2518,7 +2549,7 @@
       if(external&&armedResult===row){
         resultNavigationBusy=true;
         try{await action.open();}
-        finally{resultNavigationBusy=false;}
+        finally{resultNavigationBusy=false;updateHistoryButtons();}
         return;
       }
       clearArmedResult();
@@ -3164,7 +3195,7 @@
   window.addEventListener('beforeunload', evt => { persistWorkspace(); if (isDirty()) { evt.preventDefault(); evt.returnValue = ''; } });
   $('diag-api').textContent = `${location.protocol} · ${typeof window.showDirectoryPicker === 'function' ? 'File System API ✓' : 'File System API unavailable'}`;
   setView(selectedMode);
-  updateBackButton();
+  updateHistoryButtons();
   updateRerenderUI();
 
   // Renderer diagnostics stay accessible even in the complete offline release.

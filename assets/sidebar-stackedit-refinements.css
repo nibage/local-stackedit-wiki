@@ -258,13 +258,29 @@
 
 /* Collapse without losing the selected tab or preferred expanded width. */
 .sidebar-head #sidebar-collapse{
-  flex:0 0 20px;width:20px;height:24px;padding:0;line-height:1;
-  font-size:20px;border:0;background:transparent;color:var(--muted);
+  flex:0 0 22px;width:22px;height:26px;padding:0;line-height:1;
+  display:grid;place-items:center;box-sizing:border-box;
+  border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);
 }
-.sidebar-head #sidebar-collapse:hover{color:var(--accent);background:var(--panel);}
+.sidebar-head #sidebar-collapse svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;}
+.sidebar-head #sidebar-collapse:hover{color:var(--accent);border-color:var(--accent);}
 :root[data-sidebar-collapsed="true"] .workspace{grid-template-columns:24px minmax(0,1fr);}
 :root[data-sidebar-collapsed="true"] .sidebar{overflow:hidden;}
-:root[data-sidebar-collapsed="true"] .sidebar-head{padding:3px 1px;justify-content:center;}
+:root[data-sidebar-collapsed="true"] .sidebar-head{padding:3px 1px;justify-content:center;gap:0;}
 :root[data-sidebar-collapsed="true"] .sidebar-head :is(#filename,#selected-item),
 :root[data-sidebar-collapsed="true"] .sidebar>:not(.sidebar-head),
 :root[data-sidebar-collapsed="true"] .sidebar-resizer{display:none!important;}
+
+/* Permanent two-segment history control before the unsaved indicator. */
+.topbar .brand .file-title .history-switch{display:inline-flex;flex:0 0 auto;align-items:center;gap:0;white-space:nowrap;}
+:root[data-theme] .topbar .history-switch button{
+  display:grid;place-items:center;box-sizing:border-box;
+  width:30px;min-width:30px;height:29px;padding:0;margin:0;
+  border:1px solid var(--line);background:var(--panel);color:var(--text);
+  border-radius:0;box-shadow:none;
+}
+:root[data-theme] .topbar .history-switch button:first-child{border-radius:6px 0 0 6px;}
+:root[data-theme] .topbar .history-switch button:last-child{border-radius:0 6px 6px 0;margin-left:-1px;}
+:root[data-theme] .topbar .history-switch button:hover:not(:disabled){color:var(--accent);border-color:var(--accent);z-index:1;}
+:root[data-theme] .topbar .history-switch button:disabled{color:var(--muted);opacity:.48;cursor:default;}
+.topbar .history-switch svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}

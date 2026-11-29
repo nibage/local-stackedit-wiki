@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Local StackEdit Wiki</title>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg?v=local-md-2">
   <script src="assets/stackedit-fonts.js"></script>
   <link rel="stylesheet" href="assets/app.css">
   <link rel="stylesheet" href="assets/feedback-theme.css">
@@ -41,7 +41,7 @@
 <body>
 <div class="app-shell">
   <header class="topbar">
-    <div class="brand"><span class="brand-icon"><img src="assets/favicon.svg" alt="" width="34" height="34"></span><div class="brand-title"><strong>Local StackEdit Wiki</strong><small>Offline Markdown wiki</small></div><div class="file-title" title="No folder"><strong id="root-name" title="No folder">No folder</strong><span id="dirty" aria-live="polite"></span></div><div id="notice" class="notice" role="status" aria-live="polite" hidden></div></div>
+    <div class="brand"><span class="brand-icon"><img src="assets/favicon.svg" alt="" width="34" height="34"></span><div class="brand-title"><strong>Local StackEdit Wiki</strong><small>Offline Markdown wiki</small></div><div class="file-title" title="No folder"><strong id="root-name" title="No folder">No folder</strong><div class="history-switch" role="group" aria-label="Note navigation history"><button id="toolbar-back" type="button" aria-label="Back" title="Back (no history)" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button><button id="toolbar-forward" type="button" aria-label="Forward" title="Forward (no history)" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button></div><span id="dirty" aria-live="polite"></span></div><div id="notice" class="notice" role="status" aria-live="polite" hidden></div></div>
     <div class="actions">
       <label class="readonly-option" title="Open the selected folder without write permission"><input id="read-only-toggle" type="checkbox"> Open read-only</label>
       <div class="wiki-folder-picker">
@@ -79,7 +79,7 @@
   </header>
   <div class="workspace">
     <aside class="sidebar">
-      <div class="sidebar-head"><strong id="filename" title="No note open">No note open</strong><strong id="selected-item" hidden></strong><button id="sidebar-collapse" type="button" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button></div>
+      <div class="sidebar-head"><strong id="filename" title="No note open">No note open</strong><strong id="selected-item" hidden></strong><button id="sidebar-collapse" type="button" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button></div>
       <div class="sidebar-tabs" role="group" aria-label="Sidebar tabs">
         <button type="button" data-side="files" class="active">Files</button>
         <button type="button" data-side="search">Search</button>
@@ -97,13 +97,13 @@
         <div class="tree-expand-controls" role="group" aria-label="Folder expansion"><button id="expand-all" type="button" disabled>Expand all</button><button id="collapse-all" type="button" disabled>Collapse all</button></div>
       </section>
       <section id="side-search" class="sidebar-panel" hidden>
-        <div class="toc-title-row search-title-row"><label class="search-label" for="fulltext-query">Search all wiki contents</label><span class="sidebar-back-slot"><button id="search-back" class="toc-back sidebar-history-back" type="button" title="Back to previous note and position" aria-label="Back to previous note" hidden>← Back</button></span></div>
+        <label class="search-label" for="fulltext-query">Search all wiki contents</label>
         <div class="fulltext-controls"><input id="fulltext-query" type="search" placeholder="Words or phrase…"><button id="fulltext-run" type="button">Search</button></div>
         <div class="panel-note" id="fulltext-status">Searches local Markdown files; no content is sent anywhere.</div>
         <div id="fulltext-results" class="panel-results" role="region" aria-label="Search results"></div>
       </section>
       <section id="side-links" class="sidebar-panel" hidden>
-        <div class="toc-title-row"><h3>Out-links</h3><span class="sidebar-back-slot"><button id="nav-back" class="toc-back sidebar-history-back" type="button" title="Back to previous note and position" aria-label="Back to previous note" hidden>← Back</button></span></div>
+        <div class="toc-title-row"><h3>Out-links</h3></div>
         <div id="outlinks-results" class="panel-results" role="region" aria-label="Links from this note"></div>
         <h3>In-links</h3>
         <div id="backlinks-results" class="panel-results" role="region" aria-label="Links to this note"></div>
@@ -147,7 +147,6 @@
           <span class="toolbar-divider" aria-hidden="true"></span>
           </div>
           <div class="workspace-display-controls" role="group" aria-label="Editor and preview display settings">
-            <button id="toolbar-back" type="button" class="toolbar-history-back" title="Back to previous note" aria-label="Back to previous note" hidden>← Back</button>
             <label class="workspace-display-size" title="Font size for editor and preview">Text size
               <select id="workspace-text-size" aria-label="Editor and preview text size">
                 <option value="default">Default</option>

@@ -61,8 +61,8 @@ with sync_playwright() as pw:
     page.locator('#outlinks-results .result-item').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Docs/Other.md'")
     assert page.locator('#side-links').is_visible()
-    assert page.locator('#nav-back').is_visible()
-    page.locator('#nav-back').click()
+    assert page.locator('#toolbar-back').is_enabled()
+    page.locator('#toolbar-back').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
     assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==2
     assert page.locator('#side-links').is_visible()
@@ -83,13 +83,13 @@ with sync_playwright() as pw:
     assert page.locator('#preview a.wiki-link-location').count()==1
     assert page.locator('#side-links').is_visible()
     assert page.locator('.tree-row[aria-label="Docs/Other.md"]').get_attribute('class').find('selected')>=0
-    assert page.locator('#toolbar-back').is_visible()
+    assert page.locator('#toolbar-back').is_enabled()
     page.locator('#toolbar-back').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
     assert page.locator('#side-links').is_visible()
     assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==0
-    assert not page.locator('#toolbar-back').is_visible()
-    assert not page.locator('#nav-back').is_visible()
+    assert page.locator('#toolbar-back').is_disabled()
+    assert page.locator('#nav-back').count()==0
     # Search has identical select/open behavior and the same history stack.
     page.locator('[data-side="search"]').click()
     page.locator('#fulltext-query').fill('Other')
@@ -107,20 +107,34 @@ with sync_playwright() as pw:
     external.click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Docs/Other.md'")
     assert page.locator('#side-search').is_visible()
-    assert page.locator('#search-back').is_visible()
-    assert page.locator('#search-back').evaluate('el=>getComputedStyle(el).color')=='rgb(255, 255, 255)'
-    button_style="el=>{const s=getComputedStyle(el);return [s.color,s.backgroundColor,s.borderColor]}"
-    assert page.locator('#search-back').evaluate(button_style)==page.locator('#nav-back').evaluate(button_style)
-    assert page.locator('#search-back').evaluate('el=>getComputedStyle(el).backgroundColor')=='rgb(12, 147, 228)'
+    assert page.locator('#search-back').count()==0
+    assert page.locator('#toolbar-back').is_enabled()
+    assert page.locator('#toolbar-forward').is_disabled()
     assert page.locator('#fulltext-query').input_value()=='Other'
-    page.locator('#search-back').click()
+    page.locator('#toolbar-back').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
     assert page.locator('#side-search').is_visible()
     assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==2
-    assert not page.locator('#toolbar-back').is_visible()
+    assert page.locator('#toolbar-back').is_disabled()
     assert page.locator('#toc-back').count()==0
+    assert page.locator('#toolbar-forward').is_enabled()
+    page.locator('#toolbar-forward').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Docs/Other.md'")
+    assert page.locator('#side-search').is_visible()
+    assert page.locator('#fulltext-query').input_value()=='Other'
+    assert page.locator('#toolbar-forward').is_disabled()
+    page.locator('#toolbar-back').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
     page.locator('[data-side="files"]').click()
     page.locator('.tree-row[aria-label="Orphan.md"]').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Orphan.md'")
+    assert page.locator('#toolbar-forward').is_disabled()
+    assert page.locator('#toolbar-back').is_enabled()
+    page.locator('#toolbar-back').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
+    assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==2
+    assert page.locator('#side-files').is_visible()
+    page.locator('#toolbar-forward').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Orphan.md'")
     page.locator('[data-view="preview"]').click()
     page.locator('[data-side="toc"]').click()
@@ -177,6 +191,21 @@ with sync_playwright() as pw:
     assert page.locator('#diag-api').is_visible()
     assert 'File System API' in page.locator('#diag-api').inner_text()
     page.locator('#renderer-close').click()
+    # Keep only ten previous positions, and traverse them both ways.
+    page.evaluate("""async()=>{
+      const api=window.LocalWikiDebug;
+      for(let i=0;i<14;i++)await api.selectFile(i%2?'Orphan.md':'Home.md');
+    }""")
+    for _ in range(10):
+        page.locator('#toolbar-back').click()
+        page.wait_for_function("!document.querySelector('#toolbar-forward').disabled")
+    assert page.locator('#toolbar-back').is_disabled()
+    assert page.locator('#toolbar-back').is_visible()
+    for _ in range(10):
+        page.locator('#toolbar-forward').click()
+        page.wait_for_function("!document.querySelector('#toolbar-back').disabled")
+    assert page.locator('#toolbar-forward').is_disabled()
+    assert page.locator('#toolbar-forward').is_visible()
     assert not errors,errors
     print('PASS: Links auto-backlinks, Back, Refresh preserves folder state, topbar notices, diagnostics moved')
     browser.close()

@@ -44,7 +44,7 @@ with sync_playwright() as pw:
       };
       window.showDirectoryPicker=async()=>window.mockWiki;
     }""")
-    assert not page.locator('#toolbar-back').is_visible()
+    assert page.locator('#toolbar-back').is_disabled()
     assert page.locator('#auto-rerender-toggle').is_checked()
     assert page.locator('#rerender-status').inner_text()=='Auto re-render 3s'
     page.locator('#open-folder').click()
@@ -58,11 +58,12 @@ with sync_playwright() as pw:
     assert page.locator('#side-files').is_visible()
     assert page.locator('.tree-row[aria-label="Docs/Other.md"]').is_visible()
     assert 'selected' in (page.locator('.tree-row[aria-label="Docs/Other.md"]').get_attribute('class') or '')
-    assert page.locator('#toolbar-back').is_visible()
-    assert page.locator('#toolbar-back').bounding_box()['x']<page.locator('#center-content-toggle').bounding_box()['x']
+    assert page.locator('#toolbar-back').is_enabled()
+    assert page.locator('.topbar .history-switch #toolbar-back').is_visible()
+    assert page.locator('#toolbar-forward').is_disabled()
     page.locator('#toolbar-back').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
-    assert not page.locator('#toolbar-back').is_visible()
+    assert page.locator('#toolbar-back').is_disabled()
     assert page.locator('#editor-grid').get_attribute('data-layout')=='preview'
 
     page.locator('#view-edit').click()
@@ -154,6 +155,18 @@ with sync_playwright() as pw:
     assert abs(page.evaluate(offset)-anchor_before)<3
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_before)<3
     assert page.locator('#view-split').evaluate('el=>el.classList.contains("reveal-caret")')
+    # Actual editor input must resume sync after automatic rendering.
+    page.locator('#scroll-sync-toggle').click()
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.replaceRange(' again',{line:0,ch:7})")
+    page.wait_for_function("document.querySelector('#preview').textContent.includes('Updated again')")
+    editor_before=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
+    preview_before=page.locator('#preview').evaluate('el=>el.scrollTop')
+    page.locator('.edit-pane .CodeMirror').hover()
+    page.mouse.wheel(0,160)
+    page.wait_for_function("old=>window.LocalWikiDebug.editor.cm.getScrollInfo().top>old+10",arg=editor_before)
+    page.wait_for_function("old=>Math.abs(document.querySelector('#preview').scrollTop-old)>10",arg=preview_before)
+    assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='true'
+    page.locator('#scroll-sync-toggle').click()
     # Collapsing keeps the selected tab and restores the expanded width.
     sidebar=page.locator('.sidebar')
     width=sidebar.bounding_box()['width']
