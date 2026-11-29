@@ -7,17 +7,17 @@
       "x": -60,
       "y": -60,
       "width": 755,
-      "height": 515,
+      "height": 605,
       "color": "5"
     },
     {
       "id": "note",
       "type": "text",
-      "text": "# Note\nMarkdown in a Canvas card\n**offline and secure**",
+      "text": "---\nstatus: in-progress\ncategory: example\n---\n# Note\nMarkdown in a Canvas card\n**offline and secure**",
       "x": 0,
       "y": 0,
       "width": 260,
-      "height": 150,
+      "height": 210,
       "color": "3"
     },
     {
@@ -57,7 +57,7 @@
       "x": 360,
       "y": 245,
       "width": 300,
-      "height": 190,
+      "height": 270,
       "color": "5"
     }
   ],
