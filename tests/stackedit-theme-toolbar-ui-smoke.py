@@ -32,7 +32,7 @@ with sync_playwright() as pw:
         }}};
       }
       const names=[
-        file('Note.md','# Heading\\n\\nThis is a readable page.'),
+        file('Note.md','# Heading\\n\\nThis is a readable page.\\n\\n> Ordinary quotation.\\n\\n> [!NOTE] Note\\n> Example note.\\n\\n> [!WARNING]- Warning\\n> Hidden warning.\\n\\n> [!TIP] Tip\\n> Example tip.'),
         file('photo.png','PNG'),
         file('movie.mp4','MP4'),
         file('sound.wav','WAV'),
@@ -57,11 +57,34 @@ with sync_playwright() as pw:
     assert page.locator('html').get_attribute('data-theme')=='stackedit'
     assert page.locator('#preview').evaluate('(el)=>getComputedStyle(el).fontSize')=='18px'
     assert page.locator('.edit-pane .CodeMirror').evaluate('(el)=>getComputedStyle(el).fontSize')=='18px'
+    page.wait_for_function("document.querySelectorAll('#preview .obsidian-callout').length===3")
+    assert page.locator('#preview').evaluate('(el)=>getComputedStyle(el).backgroundColor')=='rgb(243, 243, 243)'
+    quote_style="el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.color,s.borderLeftColor,s.borderLeftWidth,s.borderRadius,s.fontSize]}"
+    expected=['rgba(0, 0, 0, 0)','rgb(121, 121, 121)','rgb(218, 218, 218)','5px','0px','18px']
+    for box in page.locator('#preview :is(blockquote,.obsidian-callout)').all():
+        assert box.evaluate(quote_style)==expected,box.evaluate(quote_style)
+    warning=page.locator('#preview details.obsidian-callout--warning')
+    assert not warning.evaluate('(el)=>el.open')
+    warning.locator('summary').click()
+    assert warning.evaluate('(el)=>el.open')
+    warning.locator('summary').click()
+    assert not warning.evaluate('(el)=>el.open')
+    # The current-theme HTML export retains the same paper and neutral notes.
+    exported=page.evaluate("() => window.LocalWikiPreviewExport.build(document.querySelector('#preview'),{theme:'current'})")
+    standalone=browser.new_page(viewport={'width':1480,'height':950})
+    standalone.set_content(exported,wait_until='load')
+    assert standalone.locator('main').evaluate('(el)=>getComputedStyle(el).backgroundColor')=='rgb(243, 243, 243)'
+    for box in standalone.locator('main :is(blockquote,.obsidian-callout)').all():
+        assert box.evaluate(quote_style)==expected,box.evaluate(quote_style)
+    standalone.close()
     assert page.locator('.format-toolbar').evaluate('(el)=>getComputedStyle(el).flexWrap')=='nowrap'
     assert page.locator('.format-toolbar').evaluate('(el)=>el.scrollHeight')<=40
     assert page.locator('.format-toolbar button[data-asset-kind]').count()==7
     page.locator('#theme-select').select_option('dark')
     assert page.locator('html').get_attribute('data-theme')=='dark'
+    assert page.locator('#preview .obsidian-callout--warning').evaluate('(el)=>getComputedStyle(el).backgroundColor')=='rgb(77, 59, 30)'
+    page.locator('#theme-select').select_option('light')
+    assert page.locator('#preview .obsidian-callout--warning').evaluate('(el)=>getComputedStyle(el).backgroundColor')=='rgb(255, 248, 229)'
     page.locator('#theme-select').select_option('stackedit')
 
     page.evaluate("""() => {

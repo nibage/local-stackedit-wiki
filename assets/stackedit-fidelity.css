@@ -48,3 +48,38 @@
   --panel:#fff;--panel-alt:#fafafa;--text:rgba(0,0,0,.75);--muted:#808080;
   --line:#dcdcdc;--accent:#0c93e4;font-family:Lato,"Helvetica Neue",Helvetica,sans-serif;
 }
+
+/* Match the original StackEdit reading surface and its neutral blockquotes.
+   Sampled from the supplied reference screenshots: paper #f3f3f3,
+   muted quote text #797979 and separator #dadada.
+   Keep the source editor, other themes and attachment palettes unchanged. */
+:root[data-theme="stackedit"] .preview-pane,
+:root[data-theme="stackedit"] #preview.markdown-preview {
+  background-color:#f3f3f3;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview :is(blockquote,.obsidian-callout) {
+  background:transparent;
+  color:#797979;
+  border:0;
+  border-left:5px solid #dadada;
+  border-radius:0;
+  padding:0 1.5em;
+  margin:1.25em 0;
+  font-family:inherit;
+  font-size:inherit;
+  line-height:inherit;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview :is(blockquote,.obsidian-callout) > :first-child {
+  margin-top:0;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview :is(blockquote,.obsidian-callout) > :last-child {
+  margin-bottom:0;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview .obsidian-callout-title {
+  color:inherit;
+  font-weight:700;
+  margin-bottom:.25em;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview details.obsidian-callout:not([open]) > summary {
+  margin-bottom:0;
+}
