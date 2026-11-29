@@ -1176,7 +1176,7 @@
       'padding:10px 15px;background:#f5f7f9;border-bottom:1px solid #d9dde2;'+
       'font:13px system-ui,Arial,sans-serif;color:#2b3035}'+
       '.wiki-pdf-preview-toolbar span{margin-right:auto}'+
-      '.wiki-pdf-preview-toolbar button{padding:7px 12px;border:1px solid #58a36a;'+
+      '.wiki-pdf-preview-toolbar button{padding:7px 12px;border:1px solid var(--export-accent,#bd3c39);'+
       'border-radius:6px;background:#fff;color:#26382c;font:inherit;cursor:pointer}'+
       '@media print{.wiki-pdf-preview-toolbar{display:none!important}}';
     doc.head.append(styles);
