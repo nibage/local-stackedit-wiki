@@ -148,12 +148,15 @@ with sync_playwright() as pw:
     assert html_page.locator('.wiki-attachment-embed').count()==0
     assert html_page.locator('.attachment-label,.wiki-export-attachment-label').count()==0
     disclosure=html_page.locator('details.obsidian-properties')
+    assert disclosure.evaluate('(el)=>el.open')
+    assert disclosure.locator('pre').bounding_box()['height']>20
+    # YAML opens by default but remains a native HTML disclosure.
+    disclosure.locator('summary').click()
     assert not disclosure.evaluate('(el)=>el.open')
     disclosure.locator('summary').click()
     assert disclosure.evaluate('(el)=>el.open')
-    assert disclosure.locator('pre').bounding_box()['height']>20
-    # Opening YAML must increase the native details height AND push the
-    # heading down: the original fixed 36px panel overlapped the heading.
+    # Expanded content must reserve its full height and push the heading
+    # down rather than overlap it.
     detail_box=disclosure.bounding_box()
     next_element_top=disclosure.evaluate('(el)=>el.nextElementSibling.getBoundingClientRect().top')
     assert detail_box['height']>100,detail_box
