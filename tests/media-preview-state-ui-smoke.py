@@ -29,6 +29,10 @@ with sync_playwright() as pw:
     box=icon.bounding_box();parent=icon.locator('..').bounding_box()
     assert abs(box['x']+box['width']/2-parent['x']-parent['width']/2)<2,(box,parent)
     assert icon.locator('..').locator(':scope > .attachment-label').text_content()=='Attachments/icon.svg'
+    captions=page.locator('#preview .attachment-label').evaluate_all("els=>els.map(el=>{const c=getComputedStyle(el);return [c.fontFamily,c.fontSize,c.fontWeight,c.fontStyle].join('|')})")
+    assert len(set(captions))==1 and '|400|' in captions[0],captions
+    for selector in ['.canvas-summary','.drawio-summary']:
+        assert page.locator('#preview '+selector).evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
     music=page.locator('#preview .visualization-abc svg').evaluate("""svg=>{
       const box=svg.querySelector('.abcjs-staff-wrapper').getBBox();
       return {center:box.x+box.width/2,width:svg.viewBox.baseVal.width};

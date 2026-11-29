@@ -31,9 +31,13 @@
   border-radius:9px;background:var(--panel-alt);
 }
 .markdown-preview p.wiki-image-frame > .attachment-label {
-  display:block;margin:0 0 8px;font-size:.85em;line-height:1.4;color:var(--muted);
+  display:block;margin:0 0 8px;color:var(--muted);
   overflow-wrap:anywhere;
 }
+.markdown-preview .attachment-label {
+  font-family:inherit;font-size:.85em;font-weight:400;font-style:normal;line-height:inherit;
+}
+.wiki-canvas-viewer > .canvas-summary,.wiki-drawio-viewer > .drawio-summary {text-align:right;}
 .markdown-preview table:not(.bases-table) {
   width:max-content;
   max-width:100%;
