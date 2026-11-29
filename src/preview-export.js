@@ -178,7 +178,7 @@
     }
     @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
       .wiki-export-preview .wiki-canvas-viewer {container-type:inline-size;}
-      .wiki-export-preview .wiki-export-static-graph {
+      .wiki-export-preview .wiki-export-static-graph:not(.wiki-export-camera) {
         --export-graph-screen-width:min(100%,calc(var(--export-graph-width) * var(--export-diagram-growth,var(--export-media-scale,1)) * var(--export-diagram-adjustment,1) * var(--export-canvas-font-scale,1)));
         --export-graph-screen-height:auto;--export-graph-overflow:hidden;
         aspect-ratio:var(--export-graph-ratio);
@@ -353,6 +353,7 @@
   // requiring relative stylesheets or active scripts in the exported document.
   const STYLES = [
     'display','position','box-sizing','visibility','opacity','color','background-color','background-image',
+    'background-size','background-position','background-repeat','background-origin','background-clip',
     'font-family','font-size','font-weight','font-style','font-variant','font-variant-ligatures','font-kerning','font-synthesis','font-feature-settings','text-rendering','-webkit-font-smoothing','-moz-osx-font-smoothing','line-height','letter-spacing','word-spacing',
     'text-align','text-transform','text-decoration','text-decoration-color','text-shadow','white-space',
     'overflow-wrap','word-break','vertical-align','list-style-type','list-style-position',
@@ -497,9 +498,9 @@
       throw error;
     }
   }
-  function copyStyle(source,target) {
+  function copyStyle(source,target,captured=null) {
     if (!source || !target || source.nodeType!==1 || target.nodeType!==1) return;
-    const css=source.ownerDocument.defaultView.getComputedStyle(source);
+    const css=captured||source.ownerDocument.defaultView.getComputedStyle(source);
     // MathML's UA display values are context-dependent. Serializing computed
     // `block math` on each mrow/mi/mfrac destroys its native mathematical layout.
     if(source.namespaceURI==='http://www.w3.org/1998/Math/MathML'){
@@ -622,9 +623,9 @@
   }
 
   function flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible=false,cameras=[]) {
-    // Existing preview viewers are interactive panning/zooming widgets. A
-    // serialized HTML/PDF needs static geometry without the user's pan/zoom.
-    // For HTML, use the actual preview width; for A4, fit the printable column.
+    // HTML exports retain adjustable, fully fitted graphs. PDF instead
+    // freezes the user's actual visible camera, then fits that whole viewport
+    // proportionally to the printable page without changing its composition.
     const maxWidth=theme==='light'?620:Math.max(760,layoutWidth||900);
     const maxHeight=theme==='light'?950:Infinity;
     const fit=(width,height)=>{
@@ -648,17 +649,29 @@
     // zoom and pan, rather than fitting the full board a second time.
     for(const [index,viewer] of Array.from(cloned.querySelectorAll('.wiki-canvas-viewer,.wiki-drawio-viewer')).entries()){
       const camera=cameras[index],board=viewer.querySelector('.canvas-board,.drawio-board');
-      if(!camera||!board)continue;
+      const viewport=viewer.querySelector('.canvas-viewport,.drawio-viewport');
+      if(!camera||!board||!viewport)continue;
       const outer=cloned.ownerDocument.createElement('div');
       outer.className='wiki-export-static-graph wiki-export-camera';
       outer.dataset.cameraWidth=String(camera.width);outer.dataset.cameraHeight=String(camera.height);
       outer.dataset.cameraTransform=camera.transform;
-      outer.style.cssText='position:relative!important;box-sizing:border-box!important;width:'+camera.width+'px!important;height:'+camera.height+'px!important;overflow:hidden!important;margin:0 auto!important;';
+      outer.style.cssText='position:relative!important;box-sizing:border-box!important;display:block!important;width:'+camera.width+'px!important;height:'+camera.height+'px!important;min-height:0!important;max-height:none!important;overflow:hidden!important;margin:0 auto!important;';
+      // Keep the entire original viewport, including the background grid,
+      // borders, clipped cards, selected draw.io page and exact board offset.
+      // Scale this fixed-size viewport as a unit, never reflow its contents.
+      viewport.classList.add('wiki-export-camera-viewport');
+      for(const [key,value] of Object.entries({
+        position:'absolute',display:'block','box-sizing':'border-box',
+        width:camera.width+'px',height:camera.height+'px',
+        'min-width':'0','min-height':'0','max-width':'none','max-height':'none',
+        margin:'0',left:'0',top:'0',right:'auto',bottom:'auto',
+        overflow:'hidden',transform:'none','transform-origin':'0 0'
+      }))viewport.style.setProperty(key,value,'important');
       board.style.setProperty('position','absolute','important');
       board.style.setProperty('inset','0 auto auto 0','important');
       board.style.setProperty('transform',camera.transform,'important');
       board.style.setProperty('transform-origin','0 0','important');
-      board.classList.add('wiki-export-board');outer.append(board);viewer.replaceChildren(outer);
+      board.classList.add('wiki-export-board');outer.append(viewport);viewer.replaceChildren(outer);
       viewer.classList.add('wiki-export-camera-viewer');
       viewer.style.cssText='display:block!important;width:100%!important;height:auto!important;overflow:visible!important;';
     }
@@ -775,16 +788,23 @@
     const live=[preview,...preview.querySelectorAll('*')];
     const typography=['font-family','font-size','font-weight','font-style','font-variant','font-variant-ligatures','line-height','letter-spacing','word-spacing'];
     const liveVisible=preview.getBoundingClientRect().width>0&&preview.getBoundingClientRect().height>0;
-    const cameras=format==='pdf'&&theme==='current'&&liveVisible?
+    const captureCamera=format==='pdf'&&theme==='current'&&liveVisible;
+    const cameras=captureCamera?
       Array.from(preview.querySelectorAll('.wiki-canvas-viewer,.wiki-drawio-viewer')).map(viewer=>{
         const viewport=viewer.querySelector('.canvas-viewport,.drawio-viewport');
         const board=viewer.querySelector('.canvas-board,.drawio-board');
-        return viewport?.clientWidth&&board?{width:viewport.clientWidth,height:viewport.clientHeight,
+        const rect=viewport?.getBoundingClientRect();
+        return rect?.width&&rect.height&&board?{width:rect.width,height:rect.height,
           transform:getComputedStyle(board).transform}:null;
       }):[];
     const liveStyles=theme==='current'?live.map(el=>{
       const style=el.ownerDocument.defaultView.getComputedStyle(el);
-      return {tag:el.localName,values:typography.map(key=>style.getPropertyValue(key)),
+      // Only PDF cameras need exact used geometry from the live viewport.
+      // Capture it now, before the asynchronous offscreen layout can alter
+      // responsive card wrapping or resolve a different font/label width.
+      const camera=captureCamera&&el.closest('.canvas-viewport,.drawio-viewport')?
+        Object.fromEntries([...new Set([...STYLES,'clip-path','stroke-opacity'])].map(key=>[key,style.getPropertyValue(key)])):null;
+      return {tag:el.localName,values:typography.map(key=>style.getPropertyValue(key)),camera,
         transform:el.matches('.canvas-board,.drawio-board')?style.transform:null};
     }):[];
     const livePreviewStyle=preview.ownerDocument.defaultView.getComputedStyle(preview);
@@ -809,10 +829,11 @@
       cleanUrls(copy);
       // Do not clone an untrusted stylesheet into a standalone HTML document.
       if (copy.localName!=='style'){
-        copyStyle(original,copy);
+        const actual=liveStyles[i];
+        const captured=actual?.tag===original.localName&&liveStyles.length===originals.length?actual.camera:null;
+        copyStyle(original,copy,captured?{getPropertyValue:key=>captured[key]||'',color:captured.color,fontSize:captured['font-size']}:null);
         // The offscreen snapshot has a different viewport width and may
         // resolve responsive font sizes differently from the visible app.
-        const actual=liveStyles[i];
         if(actual?.tag===original.localName&&liveStyles.length===originals.length&&
           original.namespaceURI!=='http://www.w3.org/1998/Math/MathML'){
           typography.forEach((key,j)=>{
