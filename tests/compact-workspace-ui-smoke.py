@@ -423,10 +423,12 @@ with sync_playwright() as pw:
     }""")
     before_click=page.locator('#preview').evaluate('el=>el.scrollTop')
     before_editor=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
+    before_caret=page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')
     h.click(position={'x':40,'y':10})
     page.wait_for_timeout(350)
     assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-before_click)<2
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-before_editor)<2
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==before_caret
     clicked_line=int(h.get_attribute('data-source-line'))
     preview_top=page.locator('#preview').evaluate('el=>el.scrollTop')
     page.locator('#view-split').click()
@@ -435,7 +437,8 @@ with sync_playwright() as pw:
     assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-preview_top)<2
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
     # Opt in to automatic positioning: the clicked heading should move
-    # to the upper quarter, without dragging the unsynchronized source.
+    # to the upper quarter and set the source caret to the line end,
+    # without dragging the unsynchronized source or stealing focus.
     jump=page.locator('#autojump-toggle')
     jump.check()
     page.evaluate("""()=>{
@@ -449,6 +452,23 @@ with sync_playwright() as pw:
       return Math.abs(r.top+r.height/2-p.getBoundingClientRect().top-p.clientHeight*.25)<15;
     }""")
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-before_editor)<2
+    at_line_end="""line=>{
+      const cm=window.LocalWikiDebug.editor.cm,pos=cm.getCursor();
+      return pos.line===line&&pos.ch===cm.getLine(line).length;
+    }"""
+    page.wait_for_function(at_line_end,arg=clicked_line)
+    assert not page.evaluate('window.LocalWikiDebug.editor.cm.hasFocus()')
+    # Scroll sync on: clicking a different visible heading moves the
+    # caret to its line end as well as running the synchronized jump.
+    page.locator('#scroll-sync-toggle').click()
+    page.wait_for_timeout(100)
+    h2=page.locator('#preview h2',has_text='Paragraph 36')
+    h2.scroll_into_view_if_needed()
+    page.wait_for_timeout(100)
+    h2.click(position={'x':40,'y':10})
+    page.wait_for_function(at_line_end,arg=int(h2.get_attribute('data-source-line')))
+    assert not page.evaluate('window.LocalWikiDebug.editor.cm.hasFocus()')
+    page.locator('#scroll-sync-toggle').click()
     jump.uncheck()
     # Changing typography must preserve the visible source line and the
     # preview's independent reading block with sync disabled.
