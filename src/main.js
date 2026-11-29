@@ -2154,13 +2154,16 @@
   $('preview-export-wiki').addEventListener('click',()=>void exportWholeWiki());
   let scrollSyncEnabled=safeStored('local-wiki-scroll-sync','off')==='on';
   let scrollSyncLock=false;
+  // Programmatic scroll events may arrive after the frame lock is released.
+  // Ignore only the exact written position, never a new user scroll.
+  const scrollSyncEcho={editor:null,preview:null};
   function updateScrollSyncButton() {
     const toggle=$('scroll-sync-toggle');
     toggle.textContent='Scroll sync: '+(scrollSyncEnabled?'On':'Off');
     toggle.setAttribute('aria-pressed',String(scrollSyncEnabled));
     toggle.disabled=selectedMode!=='split'||!activePath;
     toggle.title='Synchronize corresponding Markdown blocks in Side by side mode ('+
-      (scrollSyncEnabled?'on':'off')+'). It does not move your cursor or edit the note.';
+      (scrollSyncEnabled?'on':'off')+'). At the end of the editor, continue scrolling to read the remaining preview. It does not move your cursor or edit the note.';
   }
   // Map scroll positions between the original Markdown block starts and
   // their rendered DOM positions, using current geometry (not total-height
@@ -2196,34 +2199,70 @@
     const fraction=Math.max(0,Math.min(1,(value-a[origin])/(b[origin]-a[origin])));
     return a[target]+fraction*(b[target]-a[target]);
   }
+  function scrollSyncActive(){
+    return !restoringWorkspace&&scrollSyncEnabled&&activePath&&selectedMode==='split';
+  }
+  function mappedPaneTop(info,origin,top){
+    const targetMaximum=origin==='editor'?Math.max(0,ui.preview.scrollHeight-ui.preview.clientHeight):
+      Math.max(0,info.height-info.clientHeight);
+    const inset=16;
+    // Do not jump to the opposite end just because the shorter pane has
+    // reached its scroll limit. The remaining source lines may correspond
+    // to several full screens of rendered attachments.
+    const next=top<=1?0:mappedScroll(scrollAnchors(info),origin,top+inset)-inset;
+    return Math.max(0,Math.min(targetMaximum,next));
+  }
+  function writeSyncedTop(target,top){
+    const current=target==='editor'?editor.cm.getScrollInfo().top:ui.preview.scrollTop;
+    if(Math.abs(current-top)<.5)return;
+    scrollSyncLock=true;
+    scrollSyncEcho[target]=top;
+    if(target==='editor')editor.cm.scrollTo(null,top);
+    else ui.preview.scrollTop=top;
+    scrollSyncEcho[target]=target==='editor'?editor.cm.getScrollInfo().top:ui.preview.scrollTop;
+    requestAnimationFrame(()=>{scrollSyncLock=false;});
+  }
   function synchronizeScroll(origin) {
-    if (restoringWorkspace||!scrollSyncEnabled||scrollSyncLock||!activePath||selectedMode!=='split')return;
+    if(!scrollSyncActive())return;
+    const top=origin==='editor'?editor.cm.getScrollInfo().top:ui.preview.scrollTop;
+    const echo=scrollSyncEcho[origin];scrollSyncEcho[origin]=null;
+    if(scrollSyncLock||echo!==null&&Math.abs(top-echo)<1)return;
     // Scrolls triggered by caret-preserving preview refresh are not user input.
     if(previewPosition?.manual)return;
     if(origin==='preview'&&previewPosition&&!previewPosition.userMoved)return;
     const info=editor.cm.getScrollInfo();
-    const maxEditor=Math.max(0,info.height-info.clientHeight);
-    const maxPreview=Math.max(0,ui.preview.scrollHeight-ui.preview.clientHeight);
-    const points=scrollAnchors(info);
-    const top=origin==='editor'?info.top:ui.preview.scrollTop;
-    const maximum=origin==='editor'?maxEditor:maxPreview;
-    const targetMaximum=origin==='editor'?maxPreview:maxEditor;
-    // Keep a small reading inset in both panes. At the exact document
-    // boundaries align both ends, where a top anchor may be unreachable.
-    const inset=16;
-    const next=top<=1?0:maximum-top<=1?targetMaximum:
-      mappedScroll(points,origin,top+inset)-inset;
-    const clamped=Math.max(0,Math.min(targetMaximum,next));
-    scrollSyncLock=true;
-    if(origin==='editor')ui.preview.scrollTop=clamped;
-    else editor.cm.scrollTo(null,clamped);
-    requestAnimationFrame(()=>{scrollSyncLock=false;});
+    writeSyncedTop(origin==='editor'?'preview':'editor',mappedPaneTop(info,origin,top));
   }
+  // At the editor's bottom, the remaining attachment content has no
+  // equivalent editor scrollbar travel. Transfer ordinary vertical wheel
+  // movement to the preview at a 1:1 pixel rate. On reversing direction,
+  // consume the extra preview travel before moving the source again.
+  // Leave native editor scrolling, horizontal wheels and zoom gestures alone.
+  editor.cm.getWrapperElement().addEventListener('wheel',event=>{
+    if(!scrollSyncActive()||event.defaultPrevented||event.ctrlKey||event.metaKey||
+       event.shiftKey||event.altKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+    const info=editor.cm.getScrollInfo();
+    const maxEditor=Math.max(0,info.height-info.clientHeight);
+    if(maxEditor-info.top>1)return;
+    const maxPreview=Math.max(0,ui.preview.scrollHeight-ui.preview.clientHeight);
+    const current=ui.preview.scrollTop;
+    const boundary=mappedPaneTop(info,'editor',info.top);
+    const unit=event.deltaMode===1?editor.cm.defaultTextHeight():
+      event.deltaMode===2?ui.preview.clientHeight:1;
+    const delta=event.deltaY*unit;
+    if(delta>0&&current>=maxPreview-1||delta<0&&current<=boundary+1)return;
+    const next=delta>0?Math.min(maxPreview,current+delta):Math.max(boundary,current+delta);
+    if(Math.abs(next-current)<.5)return;
+    event.preventDefault();event.stopPropagation();
+    if(previewPosition)stopPreviewPositionTracking();
+    writeSyncedTop('preview',next);
+  },{passive:false,capture:true});
   editor.cm.on('scroll',()=>synchronizeScroll('editor'));
   ui.preview.addEventListener('scroll',()=>synchronizeScroll('preview'),{passive:true});
   $('scroll-sync-toggle').addEventListener('click',()=>{
     if($('scroll-sync-toggle').disabled)return;
     cancelManualPreviewRestore();
+    scrollSyncEcho.editor=scrollSyncEcho.preview=null;
     // Changing the control must not count as either pane being scrolled.
     // Freeze both exact positions across focus, CSS and button layout updates.
     const editorTop=editor.cm.getScrollInfo().top;
@@ -2239,7 +2278,7 @@
     });
   });
   function setView(mode) {
-    if(mode!==selectedMode)cancelManualPreviewRestore();
+    if(mode!==selectedMode){cancelManualPreviewRestore();scrollSyncEcho.editor=scrollSyncEcho.preview=null;}
     if(!restoringWorkspace&&workspaceReady&&mode!==selectedMode)persistWorkspace();
     selectedMode = mode; ui.grid.dataset.layout = mode;
     for (const button of document.querySelectorAll('.view-switch button[data-view]')) {

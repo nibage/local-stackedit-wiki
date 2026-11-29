@@ -161,6 +161,41 @@ with sync_playwright() as pw:
         }""",arg=section)
     heading_alignment(75,'editor')
     heading_alignment(29,'preview')
+    # Reproduce a document with multiple very tall embeds near the end.
+    # The editor reaches its bottom while the preview still has several
+    # screens to read. Reaching that boundary must not snap to the end.
+    page.evaluate("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+      const headings=[...p.querySelectorAll('h2')];
+      for(const h of headings.slice(-8))h.nextElementSibling.style.minHeight='900px';
+      const info=cm.getScrollInfo();
+      cm.scrollTo(null,info.height-info.clientHeight-2);
+    }""")
+    page.wait_for_timeout(120)
+    before=page.locator('#preview').evaluate('el=>el.scrollTop')
+    page.evaluate("()=>{const cm=window.LocalWikiDebug.editor.cm,i=cm.getScrollInfo();cm.scrollTo(null,i.height-i.clientHeight)}")
+    page.wait_for_timeout(120)
+    after=page.locator('#preview').evaluate('el=>el.scrollTop')
+    assert abs(after-before)<150,(before,after)
+    assert page.locator('#preview').evaluate('el=>el.scrollHeight-el.clientHeight-el.scrollTop')>900
+    end_editor=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
+    # Actual wheel input in the editor continues reading the preview
+    # smoothly, without moving the caret or snapping back on event echo.
+    caret=page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')
+    page.locator('.edit-pane .CodeMirror').hover()
+    for _ in range(3):
+        previous=page.locator('#preview').evaluate('el=>el.scrollTop')
+        page.mouse.wheel(0,120)
+        page.wait_for_timeout(100)
+        current=page.locator('#preview').evaluate('el=>el.scrollTop')
+        assert 115<=current-previous<=125,(previous,current)
+        assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-end_editor)<2
+    previous=page.locator('#preview').evaluate('el=>el.scrollTop')
+    page.mouse.wheel(0,-120)
+    page.wait_for_timeout(120)
+    assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-previous+120)<5
+    assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-end_editor)<2
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
     # Preserve the typed newline across all themes without changing
     # paragraphs, fenced code or consecutive standalone attachments.
     page.locator('#scroll-sync-toggle').click()
