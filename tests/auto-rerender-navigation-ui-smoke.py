@@ -162,6 +162,27 @@ with sync_playwright() as pw:
     assert page.locator('#sidebar-collapse').is_visible()
     page.locator('#sidebar-collapse').click()
     assert abs(sidebar.bounding_box()['width']-width)<2
+    # Preview clicks modify the precise original character, not another
+    # identical task, and respect read-only mode and undo.
+    page.evaluate(r"""()=>{
+      window.LocalWikiDebug.editor.cm.setValue('# Tasks\n\n- [ ] repeat\n- [ ] repeat\n  - [x] nested\n\n> - [ ] quoted\n\n```md\n- [ ] literal\n```');
+    }""")
+    page.locator('#render-now').click()
+    inputs=page.locator('#preview .wiki-task-checkbox input')
+    assert inputs.count()==4
+    inputs.nth(1).check()
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getLine(2)')=='- [ ] repeat'
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getLine(3)')=='- [x] repeat'
+    inputs.nth(2).uncheck()
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getLine(4)')=='  - [ ] nested'
+    inputs.nth(3).check()
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getLine(6)')=='> - [x] quoted'
+    page.evaluate('window.LocalWikiDebug.editor.cm.undo()')
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getLine(6)')=='> - [ ] quoted'
+    page.locator('#render-now').click()
+    assert not inputs.nth(3).is_checked()
+    html=page.evaluate("()=>window.LocalWikiPreviewExport.build(document.querySelector('#preview'),{theme:'current'})")
+    assert '☑' in html and '☐' in html
     assert not errors,errors
     print('PASS: history toolbar Back, expanded selected tree route, and manual/automatic 3-second preview')
     browser.close()

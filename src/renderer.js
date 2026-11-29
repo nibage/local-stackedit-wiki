@@ -236,6 +236,39 @@
       node.setAttribute('mathvariant','normal');
     }
   }
+  // Match actual GFM task tokens to exact Markdown lines. A raw HTML
+  // checkbox is never editable; ambiguous mappings fail closed.
+  const TASK_LINE=/^(?:(?:[ \t]*>[ \t]*)+)?[ \t]*(?:[-+*]|\d+[.)])[ \t]+\[([ xX])\](?=[ \t]|$)/;
+  function taskLocations(token,raw,preparedLine,sourceLines,originalLines){
+    const tasks=[];
+    function walk(node){
+      if(node.type==='list'){
+        for(const item of node.items){
+          if(item.task)tasks.push(item);
+          for(const child of item.tokens||[])walk(child);
+        }
+      }else if(node.type==='blockquote'){
+        for(const child of node.tokens||[])walk(child);
+      }
+    }
+    walk(token);
+    if(!tasks.length)return [];
+    const candidates=[];
+    raw.split('\n').forEach((value,i)=>{
+      const match=TASK_LINE.exec(value);
+      if(!match)return;
+      const line=sourceLines[preparedLine+i],original=originalLines[line];
+      const actual=typeof original==='string'?TASK_LINE.exec(original):null;
+      if(!actual)return;
+      candidates.push({line,ch:actual[0].lastIndexOf('[')+1,checked:actual[1].toLowerCase()==='x',
+        text:value.replace(/^(?:[ \t]*>[ \t]*)+/,'').trim()});
+    });
+    if(candidates.length!==tasks.length)return [];
+    return candidates.every((location,i)=>{
+      const item=tasks[i];
+      return Boolean(item.checked)===location.checked&&String(item.raw||'').split('\n')[0].trim()===location.text;
+    })?candidates:[];
+  }
   function render(text, container, options = {}) {
     if (!global.marked || typeof global.marked.parse !== 'function') throw new Error('Offline marked.js library is missing.');
     const { prepared, expressions, frontmatter, sourceLines } = prepareSource(text);
@@ -245,6 +278,7 @@
     // Marked expands leading tabs; mirror that preprocessing for raw offsets.
     const normalized=prepared.replace(/^( *)(\t+)/gm,(_,spaces,tabs)=>spaces+'    '.repeat(tabs.length));
     const tokens=global.marked.lexer(normalized,config);
+    const originalLines=String(text).replace(/\r\n?/g,'\n').split('\n');
     const fragment=document.createDocumentFragment();
     let offset=0,preparedLine=0;
     for(const token of tokens){
@@ -257,7 +291,12 @@
       const count=(raw.match(/\n/g)||[]).length;
       const endLine=preparedLine+(raw.trimEnd().match(/\n/g)||[]).length;
       if(token.type!=='space'){
+        const tasks=taskLocations(token,raw,preparedLine,sourceLines,originalLines);
         const block=sanitize(global.marked.parser([token],config));
+        const boxes=Array.from(block.querySelectorAll('.wiki-task-checkbox'));
+        if(tasks.length===boxes.length)boxes.forEach((box,i)=>{
+          box.dataset.taskLine=String(tasks[i].line);box.dataset.taskCh=String(tasks[i].ch);
+        });
         for(const element of block.children){
           if(line!==undefined)element.dataset.sourceLine=String(line);
           // Keep the individual lines of adjacent standalone embeds so

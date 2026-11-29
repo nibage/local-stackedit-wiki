@@ -253,3 +253,14 @@
   font-size:1em;line-height:1;vertical-align:baseline;
 }
 .markdown-preview li:has(> .wiki-task-checkbox),.markdown-preview li:has(> p > .wiki-task-checkbox){list-style-type:none;}
+
+/* Native controls use the same accent and dimensions as workspace checks. */
+.markdown-preview .wiki-task-checkbox:has(> input){
+  display:inline-flex;align-items:center;vertical-align:baseline;
+  min-width:0;line-height:1;
+}
+.markdown-preview .wiki-task-checkbox>input[type="checkbox"]{
+  width:14px;height:14px;margin:0 3px 0 0;
+  accent-color:var(--accent);cursor:pointer;vertical-align:middle;
+}
+.markdown-preview .wiki-task-checkbox>input:disabled{cursor:default;}

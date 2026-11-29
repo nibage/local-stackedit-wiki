@@ -886,6 +886,15 @@
     for(const warnings of cloned.querySelectorAll('.bases-warnings')){
       if(!warnings.children.length)warnings.remove();
     }
+    // Task controls are interactive only in the live wiki. Preserve the
+    // current state as static text before removing form controls in exports.
+    for(const box of cloned.querySelectorAll('.wiki-task-checkbox')){
+      const input=box.querySelector('input[type="checkbox"]');
+      if(!input)continue;
+      const checked=input.checked;
+      box.textContent=checked?'☑':'☐';box.setAttribute('role','checkbox');
+      box.setAttribute('aria-checked',String(checked));box.setAttribute('aria-disabled','true');
+    }
     cloned.querySelectorAll(REMOVE+',.drawio-tabs,.drawio-controls,.drawio-summary,'+
       '.bases-tabs,.bases-intro,.bases-status,.structured-embed-header,'+
       '.canvas-controls,.canvas-summary,.canvas-hint,.drawio-hint,.bases-controls-row,.bases-column-grip').forEach(node=>node.remove());

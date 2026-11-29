@@ -545,7 +545,49 @@
   function confirmDiscard() {
     return !isDirty() || window.confirm('The current note has unsaved changes. Discard them?');
   }
+  function updateTaskAvailability(){
+    const canEdit=Boolean(activePath)&&bridge.getMode()==='readwrite'&&!operations.isBusy()&&!editor.cm.getOption('readOnly');
+    for(const input of ui.preview.querySelectorAll('.wiki-task-checkbox > input')){
+      input.disabled=!canEdit||input.dataset.taskMapped!=='true';
+      input.parentElement.setAttribute('aria-disabled',String(input.disabled));
+    }
+  }
+  function mountPreviewTasks(){
+    const cm=editor.cm;
+    for(const box of ui.preview.querySelectorAll('.wiki-task-checkbox')){
+      const checked=box.getAttribute('aria-checked')==='true';
+      const mapped=box.dataset.taskLine!==undefined&&box.dataset.taskCh!==undefined;
+      const line=mapped?Number(box.dataset.taskLine):-1,ch=Number(box.dataset.taskCh);
+      const handle=mapped?cm.getLineHandle(line):null;
+      let snapshot=handle?cm.getLine(line):null;
+      const input=document.createElement('input');
+      input.type='checkbox';input.checked=checked;input.defaultChecked=checked;
+      input.dataset.taskMapped=String(Boolean(handle));
+      input.setAttribute('aria-label','Markdown task: '+(box.parentElement?.textContent.trim().slice(1).trim()||'item'));
+      box.removeAttribute('role');box.removeAttribute('aria-checked');
+      box.replaceChildren(input);
+      input.addEventListener('change',()=>{
+        const n=handle?cm.getLineNumber(handle):null;
+        const current=n==null?null:cm.getLine(n);
+        if(input.disabled||!activePath||bridge.getMode()!=='readwrite'||operations.isBusy()||
+          cm.getOption('readOnly')||current===null||current!==snapshot||
+          !/^\[[ xX]\]$/.test(current.slice(ch-1,ch+2))){
+          input.checked=input.defaultChecked;
+          if(!input.disabled){notice('The task changed in the editor. Refreshing preview before editing it.');renderPreview(false,true);}
+          return;
+        }
+        // Only replace the one state character; undo, autosave, newline
+        // style and existing selection are handled by CodeMirror.
+        const state=input.checked?'x':' ';
+        cm.replaceRange(state,{line:n,ch},{line:n,ch:ch+1},'+preview-task');
+        snapshot=cm.getLine(n);
+        input.defaultChecked=input.checked;
+      });
+    }
+    updateTaskAvailability();
+  }
   function redrawDirty() {
+    updateTaskAvailability();
     const dirty = isDirty();
     ui.dirty.textContent = dirty ? '● Unsaved' : '';
     ui.save.disabled = operations.isBusy() || bridge.getMode() !== 'readwrite' || !dirty;
@@ -927,6 +969,7 @@
         if(!syncSourceHandles.has(line)&&line>=0&&line<=editor.cm.lastLine())
           syncSourceHandles.set(line,editor.cm.getLineHandle(line));
       }
+      mountPreviewTasks();
       // Reserve the same geometry immediately, before browser image decode,
       // so a new blank line cannot shift loaded images up or down.
       result.imageNodes.forEach(img => {
