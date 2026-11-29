@@ -33,11 +33,47 @@
   const previewImageCache = new Map();
   let previewPosition = null, previewPositionObserver = null;
   let previewPositionScheduled = false;
+  let previewPositionResizeObserver=null, previewPositionExpiry=null;
   function stopPreviewPositionTracking() {
     previewPositionObserver?.disconnect();
     previewPositionObserver = null;
+    previewPositionResizeObserver?.disconnect();
+    previewPositionResizeObserver=null;
+    clearTimeout(previewPositionExpiry);previewPositionExpiry=null;
     previewPosition = null;
     previewPositionScheduled = false;
+  }
+  // Manual Render is a reading action, not an instruction to follow the
+  // editor caret. Identify the visible top-level block independently of
+  // its asynchronous contents (local media, Bases rows, Canvas cards).
+  function readingBlockKey(el){
+    const attachment=el.dataset.localAttachment;
+    if(attachment)return 'attachment:'+attachment;
+    const image=el.matches('img[data-local-source]')?el:el.querySelector('img[data-local-source]');
+    if(image&&el.matches('img,p.wiki-image-frame'))return 'image:'+image.dataset.localSource;
+    const text=el.textContent.trim().replace(/\s+/g,' ').slice(0,160);
+    return text?el.tagName+':'+text:null;
+  }
+  function captureReadingAnchor(){
+    const bounds=ui.preview.getBoundingClientRect();
+    const blocks=Array.from(ui.preview.children);
+    const index=blocks.findIndex(el=>el.getBoundingClientRect().bottom>bounds.top+1);
+    if(index<0)return null;
+    const el=blocks[index],key=readingBlockKey(el);
+    if(!key)return null;
+    const occurrence=blocks.slice(0,index).filter(node=>readingBlockKey(node)===key).length;
+    return {key,occurrence,offset:el.getBoundingClientRect().top-bounds.top};
+  }
+  function findReadingAnchor(anchor){
+    if(!anchor)return null;
+    let occurrence=0;
+    for(const el of ui.preview.children){
+      if(readingBlockKey(el)===anchor.key&&occurrence++===anchor.occurrence)return el;
+    }
+    return null;
+  }
+  function cancelManualPreviewRestore(){
+    if(previewPosition?.manual)stopPreviewPositionTracking();
   }
   function sourceSearchFragments(lines, line) {
     const candidates = [];
@@ -81,7 +117,14 @@
     // Explicit wheel/pointer/touch/keyboard events below mark user movement.
     const maxTop = Math.max(0, ui.preview.scrollHeight - ui.preview.clientHeight);
     let nextTop = position.top;
-    if (position.followBottom) {
+    if(position.manual){
+      const target=position.anchorElement?.isConnected?position.anchorElement:findReadingAnchor(position.anchor);
+      if(target){
+        position.anchorElement=target;
+        nextTop=ui.preview.scrollTop+target.getBoundingClientRect().top-
+          ui.preview.getBoundingClientRect().top-position.anchor.offset;
+      }
+    } else if (position.followBottom) {
       nextTop = maxTop;
     } else {
       const target = previewSourceTarget(position);
@@ -108,17 +151,24 @@
   }
   function queuePreviewPositionRestore() {
     if (previewPositionScheduled) return;
+    const position=previewPosition;
+    if(!position)return;
     previewPositionScheduled = true;
     requestAnimationFrame(() => {
+      if(previewPosition!==position)return;
       previewPositionScheduled = false;
       restorePreviewPosition();
     });
   }
   for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
     ui.preview.addEventListener(event, () => {
-      if (previewPosition) previewPosition.userMoved = true;
+      if(previewPosition?.manual)stopPreviewPositionTracking();
+      else if (previewPosition) previewPosition.userMoved = true;
     }, {passive:true});
   }
+  // User input in the editor also wins over a pending manual restoration.
+  for(const event of ['wheel','touchstart','pointerdown','keydown'])
+    ui.editor.addEventListener(event,cancelManualPreviewRestore,{passive:true,capture:true});
   const SIDEBAR_MIN = 190, SIDEBAR_DEFAULT = 255;
   const SIDEBAR_MAX_SHARE = 0.70, MAIN_MIN_WIDTH = 390;
   const types = window.LocalWikiAttachmentTypes;
@@ -175,7 +225,7 @@
     else if(activePath)$('render-status').textContent='Preview paused · press Render';
   });
   $('render-now').addEventListener('click',()=>{
-    if(activePath)renderPreview(false);
+    if(activePath)renderPreview(false,true);
   });
   centerToggle.checked=safeStored('local-wiki-centered','on')!=='off';
   linesToggle.checked=safeStored('local-wiki-line-numbers','on')!=='off';
@@ -521,6 +571,7 @@
   }
   function jumpToHeading(anchor) {
     if (anchor === null || anchor === '') return true;
+    cancelManualPreviewRestore();
     const h = window.LocalWikiNavigation.findHeading(ui.preview, anchor);
     if (!h) {
       notice(`Heading not found in note: ${anchor}`, 'error');
@@ -679,9 +730,12 @@
       }
     }
   }
-  function renderPreview(fromEditor = false) {
+  function renderPreview(fromEditor = false, manual = false) {
     clearTimeout(renderTimer); renderTimer = null;
-    const oldTop = ui.preview.scrollTop;
+    const previousPosition=previewPosition;
+    const preserveReading=manual&&selectedMode!=='edit'&&ui.preview.clientHeight>0;
+    const oldTop=preserveReading&&previousPosition?.manual?previousPosition.top:ui.preview.scrollTop;
+    const readingAnchor=preserveReading?(previousPosition?.manual?previousPosition.anchor:captureReadingAnchor()):null;
     const cursorLine = editor.cm.getCursor().line;
     const lastLine = editor.cm.lastLine();
     const lines = editor.getValue().split('\n');
@@ -691,7 +745,9 @@
     const sequence = renderSequence;
     releaseImages(true);
     if (!activePath) return;
-    if (fromEditor) {
+    if(preserveReading){
+      previewPosition={sequence,manual:true,top:oldTop,anchor:readingAnchor,userMoved:false};
+    }else if (fromEditor) {
       previewPosition = {
         sequence, top:oldTop, followBottom, line:cursorLine, lastLine,
         fragments:sourceSearchFragments(lines,cursorLine),
@@ -732,6 +788,25 @@
           childList:true, subtree:true, attributes:true,
           attributeFilter:['src','style','height','width']
         });
+        if(preserveReading){
+          // Images, video metadata, fonts and other intrinsic size changes
+          // can resize a block without a DOM mutation. Observe direct
+          // blocks until the anchor, or all blocks for a pixel fallback.
+          if(typeof ResizeObserver==='function'){
+            previewPositionResizeObserver=new ResizeObserver(queuePreviewPositionRestore);
+            const anchor=findReadingAnchor(readingAnchor);
+            for(const block of ui.preview.children){
+              previewPositionResizeObserver.observe(block);
+              if(block===anchor)break;
+            }
+          }
+          // Limit the restoration window. User scroll/navigation cancels
+          // immediately; no delayed callback can pull the reader back.
+          const position=previewPosition;
+          previewPositionExpiry=setTimeout(()=>{
+            if(previewPosition===position)stopPreviewPositionTracking();
+          },15000);
+        }
         restorePreviewPosition();
       }
       baseStatus = [result.expressions ? `Math: ${result.expressions}` : '',
@@ -742,6 +817,7 @@
       void loadImages(result.imageNodes, activePath, sequence);
       void loadAttachments(result.attachmentNodes, activePath, sequence);
     } catch (err) {
+      stopPreviewPositionTracking();
       const p = document.createElement('p'); p.textContent = `Preview failed: ${err.message}`;
       ui.preview.replaceChildren(p);
       $('render-status').textContent = 'Preview error';
@@ -2061,6 +2137,7 @@
   function synchronizeScroll(origin) {
     if (restoringWorkspace||!scrollSyncEnabled||scrollSyncLock||!activePath||selectedMode!=='split')return;
     // Scrolls triggered by caret-preserving preview refresh are not user input.
+    if(previewPosition?.manual)return;
     if(origin==='preview'&&previewPosition&&!previewPosition.userMoved)return;
     const info=editor.cm.getScrollInfo();
     const maxEditor=Math.max(0,info.height-info.clientHeight);
@@ -2079,6 +2156,7 @@
   ui.preview.addEventListener('scroll',()=>synchronizeScroll('preview'),{passive:true});
   $('scroll-sync-toggle').addEventListener('click',()=>{
     if($('scroll-sync-toggle').disabled)return;
+    cancelManualPreviewRestore();
     // Changing the control must not count as either pane being scrolled.
     // Freeze both exact positions across focus, CSS and button layout updates.
     const editorTop=editor.cm.getScrollInfo().top;
@@ -2094,6 +2172,7 @@
     });
   });
   function setView(mode) {
+    if(mode!==selectedMode)cancelManualPreviewRestore();
     if(!restoringWorkspace&&workspaceReady&&mode!==selectedMode)persistWorkspace();
     selectedMode = mode; ui.grid.dataset.layout = mode;
     for (const button of document.querySelectorAll('.view-switch button[data-view]')) {
@@ -2169,6 +2248,7 @@
       button.style.paddingLeft=`${8+(depth-1)*10}px`;
       button.textContent=h.textContent.trim();
       button.addEventListener('click',()=>{
+        cancelManualPreviewRestore();
         // TOC navigation preserves the active layout. Preview-only scrolls
         // the reader; editor-only positions the caret; split updates both.
         if(selectedMode!=='edit')
@@ -2207,6 +2287,7 @@
   // Search results respect the user's view. In preview, locate a visible
   // occurrence without opening the editor; in edit/split navigate the source.
   function highlightPreviewQuery(query) {
+    cancelManualPreviewRestore();
     ui.preview.querySelectorAll('mark.wiki-search-hit').forEach(mark => {
       mark.replaceWith(document.createTextNode(mark.textContent));
     });
@@ -2263,6 +2344,7 @@
     } finally { $('fulltext-run').disabled = false; }
   }
   function highlightLinkInPreview(link) {
+    cancelManualPreviewRestore();
     ui.preview.querySelectorAll('a.wiki-link-location').forEach(a=>a.classList.remove('wiki-link-location'));
     const matches=Array.from(ui.preview.querySelectorAll('a')).filter(a=>
       findDoc(a.getAttribute('href')||'') === link.target);

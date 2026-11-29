@@ -80,6 +80,52 @@ with sync_playwright() as pw:
     page.locator('#render-now').click()
     page.wait_for_function("document.querySelector('#preview').textContent.includes('Rendered manually')")
     assert page.locator('#filename').inner_text()=='Home.md'
+    # Manual Render must preserve a reading position unrelated to the
+    # caret, even while the layout above it grows after the redraw.
+    page.evaluate(r"""() => {
+      const cm=window.LocalWikiDebug.editor.cm;
+      const text=Array.from({length:100},(_,i)=>'## Section '+i+'\\n\\nParagraph '+i+' with sample content.').join('\\n\\n');
+      cm.setValue(text);cm.setCursor(0,0);
+    }""")
+    page.locator('#render-now').click()
+    page.locator('#view-preview').click()
+    page.wait_for_function("document.querySelectorAll('#preview h2').length===100")
+    position=page.evaluate("""() => {
+      const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')][62];
+      p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-24;
+      return h.getBoundingClientRect().top-p.getBoundingClientRect().top;
+    }""")
+    page.locator('#render-now').click()
+    offset="()=>{const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')][62];return h.getBoundingClientRect().top-p.getBoundingClientRect().top}"
+    page.wait_for_function("target=>Math.abs(("+offset+")()-target)<2",arg=position)
+    # Simulate a delayed image/diagram gaining height above the reading anchor.
+    page.evaluate("document.querySelector('#preview p').style.minHeight='900px'")
+    page.wait_for_function("target=>Math.abs(("+offset+")()-target)<2",arg=position)
+    # A user wheel/pointer event must cancel the restoration; later layout
+    # changes may not jump back to Section 62.
+    page.locator('#preview').dispatch_event('wheel',{'deltaY':-100})
+    page.evaluate("document.querySelector('#preview').scrollTop=0")
+    page.evaluate("document.querySelector('#preview p').style.minHeight='1100px'")
+    page.wait_for_timeout(200)
+    assert page.locator('#preview').evaluate('(el)=>el.scrollTop')<2
+    # Repeat in Side by side with synchronization on: render-induced
+    # scroll events may not drag the editor away from its own position.
+    page.locator('#view-split').click()
+    page.locator('#scroll-sync-toggle').click()
+    page.evaluate("""() => {
+      const cm=window.LocalWikiDebug.editor.cm;
+      const info=cm.getScrollInfo();cm.scrollTo(null,(info.height-info.clientHeight)*.55);
+    }""")
+    page.wait_for_timeout(150)
+    editor_top=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
+    preview_top=page.locator('#preview').evaluate('(el)=>el.scrollTop')
+    assert editor_top>0 and preview_top>0
+    page.locator('#render-now').click()
+    page.wait_for_timeout(150)
+    assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_top)<2
+    assert abs(page.locator('#preview').evaluate('(el)=>el.scrollTop')-preview_top)<2
+    page.locator('#scroll-sync-toggle').click()
+    page.locator('#view-edit').click()
     # Re-enable automatic previews and exercise the actual 3s debounce.
     page.locator('#auto-rerender-toggle').check()
     page.evaluate(r"""() => {
