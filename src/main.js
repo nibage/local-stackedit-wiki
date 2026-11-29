@@ -552,6 +552,7 @@
       input.parentElement.setAttribute('aria-disabled',String(input.disabled));
     }
   }
+  editor.cm.on('optionChange',(_cm,option)=>{if(option==='readOnly')updateTaskAvailability();});
   function mountPreviewTasks(){
     const cm=editor.cm;
     for(const box of ui.preview.querySelectorAll('.wiki-task-checkbox')){
@@ -573,7 +574,9 @@
           cm.getOption('readOnly')||current===null||current!==snapshot||
           !/^\[[ xX]\]$/.test(current.slice(ch-1,ch+2))){
           input.checked=input.defaultChecked;
-          if(!input.disabled){notice('The task changed in the editor. Refreshing preview before editing it.');renderPreview(false,true);}
+          if(!input.disabled&&activePath&&bridge.getMode()==='readwrite'&&!operations.isBusy()&&!cm.getOption('readOnly')){
+            notice('The task changed in the editor. Refreshing preview before editing it.');renderPreview(false,true);
+          }
           return;
         }
         // Only replace the one state character; undo, autosave, newline

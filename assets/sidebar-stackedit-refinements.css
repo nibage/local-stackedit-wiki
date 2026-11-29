@@ -262,7 +262,7 @@
   font-size:20px;border:0;background:transparent;color:var(--muted);
 }
 .sidebar-head #sidebar-collapse:hover{color:var(--accent);background:var(--panel);}
-:root[data-sidebar-collapsed="true"] .workspace{grid-template-columns:24px 0 minmax(0,1fr);}
+:root[data-sidebar-collapsed="true"] .workspace{grid-template-columns:24px minmax(0,1fr);}
 :root[data-sidebar-collapsed="true"] .sidebar{overflow:hidden;}
 :root[data-sidebar-collapsed="true"] .sidebar-head{padding:3px 1px;justify-content:center;}
 :root[data-sidebar-collapsed="true"] .sidebar-head :is(#filename,#selected-item),

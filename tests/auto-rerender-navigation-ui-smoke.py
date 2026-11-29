@@ -159,11 +159,12 @@ with sync_playwright() as pw:
     width=sidebar.bounding_box()['width']
     page.locator('#sidebar-collapse').click()
     assert sidebar.bounding_box()['width']<=25
+    assert page.locator('.main-area').bounding_box()['width']>1400
     assert page.locator('#sidebar-collapse').is_visible()
     page.locator('#sidebar-collapse').click()
     assert abs(sidebar.bounding_box()['width']-width)<2
     # Preview clicks modify the precise original character, not another
-    # identical task, and respect read-only mode and undo.
+    # identical task, and support independent undo.
     page.evaluate(r"""()=>{
       window.LocalWikiDebug.editor.cm.setValue('# Tasks\n\n- [ ] repeat\n- [ ] repeat\n  - [x] nested\n\n> - [ ] quoted\n\n```md\n- [ ] literal\n```');
     }""")
@@ -181,12 +182,14 @@ with sync_playwright() as pw:
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getLine(6)')=='> - [ ] quoted'
     page.locator('#render-now').click()
     assert not inputs.nth(3).is_checked()
-    page.locator('#read-only-toggle').click()
-    assert inputs.first.is_disabled()
-    page.locator('#read-only-toggle').click()
-    assert inputs.first.is_enabled()
     html=page.evaluate("()=>window.LocalWikiPreviewExport.build(document.querySelector('#preview'),{theme:'current'})")
     assert '☑' in html and '☐' in html
+    # Locking CodeMirror (as during a guarded file operation) also
+    # disables all live task controls immediately.
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.setOption('readOnly',true)")
+    assert inputs.first.is_disabled()
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.setOption('readOnly',false)")
+    assert inputs.first.is_enabled()
     assert not errors,errors
     print('PASS: history toolbar Back, expanded selected tree route, and manual/automatic 3-second preview')
     browser.close()
