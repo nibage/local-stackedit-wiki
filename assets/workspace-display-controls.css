@@ -198,7 +198,7 @@
 
 /* Let the entire toolbar overflow to the right instead of scrolling either
    group. Its intrinsic control widths do not depend on sidebar width. */
-.main-area>.format-toolbar {overflow:clip;justify-content:flex-start;}
+.main-area>.format-toolbar {overflow-x:auto;overflow-y:hidden;justify-content:flex-start;scrollbar-width:thin;}
 .main-area>.format-toolbar>.format-tools {
   flex:1 0 auto;min-width:max-content;max-width:none;overflow:visible;
 }
@@ -309,4 +309,42 @@
 }
 :root[data-theme][data-line-wrapping="false"] .edit-pane .CodeMirror-line{
   padding-left:var(--wiki-editor-inset,12px)!important;padding-right:12px!important;
+}
+
+/* Each complete toolbar is a single scroll surface, like the status bar.
+   Do not shrink, hide or independently scroll the individual control groups.
+   Automatic height leaves room for a native scrollbar on non-overlay systems. */
+:root[data-theme] .main-area>.format-toolbar{
+  flex:0 0 auto;height:auto;min-height:38px;max-height:none;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+}
+:root[data-theme] .main-area>.format-toolbar > :is(.format-tools,.workspace-display-controls){
+  min-width:max-content;max-width:none;overflow:visible;
+}
+:root[data-theme] header.topbar{
+  flex:0 0 auto;min-width:0;max-width:100%;
+  flex-wrap:nowrap;justify-content:space-between;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+}
+:root[data-theme] .topbar .brand{
+  flex:1 0 600px;min-width:600px;flex-wrap:nowrap;overflow:visible;
+}
+:root[data-theme] .topbar .brand .file-title{
+  min-width:145px;
+}
+:root[data-theme] .topbar .brand #notice.notice{
+  flex:1 1 235px;min-width:200px;height:52px;min-height:52px;
+  align-self:center;
+}
+:root[data-theme] .topbar .editor-bar{
+  order:1;flex:0 0 auto;min-width:max-content;flex-wrap:nowrap;
+}
+:root[data-theme] .topbar :is(.editor-actions,.actions){
+  flex:0 0 auto;flex-wrap:nowrap;min-width:max-content;
+}
+/* Fixed-position dropdowns escape the header's overflow clipping. Their
+   viewport position is calculated from the actual, possibly scrolled anchor. */
+:root[data-theme] .topbar :is(#recent-folder-options,#preview-export-options){
+  position:fixed;right:auto;bottom:auto;z-index:100;
+  max-width:calc(100vw - 16px);min-width:0;overflow:auto;
 }

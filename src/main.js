@@ -2294,6 +2294,17 @@
     if (source && target) void renamePath(source, target);
   });
   $('move-dialog').addEventListener('close', () => { pendingMovePath = null; });
+  // Header menus must escape the horizontally scrollable header.
+  function positionHeaderMenu(menu,anchor){
+    if(menu.hidden)return;
+    const rect=anchor.getBoundingClientRect();
+    const viewportWidth=document.documentElement.clientWidth;
+    const viewportHeight=document.documentElement.clientHeight;
+    menu.style.maxHeight=Math.max(40,Math.min(320,viewportHeight-rect.bottom-12))+'px';
+    menu.style.top=(rect.bottom+4)+'px';
+    const width=menu.getBoundingClientRect().width;
+    menu.style.left=Math.max(8,Math.min(rect.right-width,viewportWidth-width-8))+'px';
+  }
   let previewExporting=false;
   function closePreviewExportMenu() {
     $('preview-export-options').hidden=true;
@@ -2309,7 +2320,10 @@
     const menu=$('preview-export-options');
     menu.hidden=!menu.hidden;
     $('preview-export-toggle').setAttribute('aria-expanded',String(!menu.hidden));
-    if (!menu.hidden) $('preview-export-html').focus();
+    if (!menu.hidden){
+      positionHeaderMenu(menu,$('preview-export-toggle'));
+      $('preview-export-html').focus({preventScroll:true});
+    }
   });
   document.addEventListener('pointerdown',event=>{
     if (!event.target.closest('.preview-export-menu')) closePreviewExportMenu();
@@ -3092,6 +3106,7 @@
     const loading=document.createElement('button');
     loading.type='button';loading.disabled=true;loading.textContent='Loading recent folders…';
     recentMenu.append(loading);
+    positionHeaderMenu(recentMenu,recentToggle);
     try {
       let folders=[];
       try{folders=await recent.recentFolders();}
@@ -3171,8 +3186,18 @@
       const message=document.createElement('button');
       message.type='button';message.disabled=true;message.textContent='Folder history unavailable';
       message.title=error.message;recentMenu.append(message);
+    }finally{
+      if(request===recentMenuRequest)positionHeaderMenu(recentMenu,recentToggle);
     }
   }
+  // Close on header scrolling or resize rather than leaving a detached menu
+  // over the document after its anchor has scrolled out of view.
+  function closeHeaderMenus(){
+    if(!$('preview-export-options').hidden)closePreviewExportMenu();
+    if(!recentMenu.hidden)closeRecentFolderMenu();
+  }
+  document.querySelector('header.topbar').addEventListener('scroll',closeHeaderMenus,{passive:true});
+  window.addEventListener('resize',closeHeaderMenus,{passive:true});
   recentToggle.addEventListener('click',()=>void showRecentFolderMenu());
   recentMenu.addEventListener('keydown',event=>{
     if(event.key==='Escape'){event.preventDefault();closeRecentFolderMenu();recentToggle.focus();}

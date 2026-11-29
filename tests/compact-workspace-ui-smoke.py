@@ -464,6 +464,29 @@ with sync_playwright() as pw:
     page.locator('#view-edit').click()
     assert page.locator('#scroll-sync-toggle').is_disabled()
     assert page.locator('.format-toolbar').is_visible()
+    # On a narrow viewport the entire row scrolls, not its subgroups.
+    page.set_viewport_size({'width':800,'height':900})
+    for selector in ('header.topbar','.main-area>.format-toolbar'):
+        bar=page.locator(selector)
+        assert bar.evaluate("el=>getComputedStyle(el).overflowX")=='auto'
+        assert bar.evaluate("el=>el.scrollWidth>el.clientWidth")
+        assert bar.evaluate("el=>{el.scrollLeft=el.scrollWidth;return el.scrollLeft>0}")
+        bar.evaluate("el=>{el.scrollLeft=0;}")
+    page.locator('#auto-rerender-toggle').scroll_into_view_if_needed()
+    assert page.locator('.format-toolbar').evaluate("el=>el.scrollLeft>0")
+    assert page.locator('.format-tools').evaluate("el=>el.scrollLeft")==0
+    assert page.locator('.workspace-display-controls').evaluate("el=>el.scrollLeft")==0
+    # The export menu is visible below the scrollable header, not clipped.
+    page.locator('#preview-export-toggle').click()
+    menu=page.locator('#preview-export-options')
+    assert menu.is_visible()
+    assert menu.evaluate("el=>{const r=el.getBoundingClientRect(),h=document.querySelector('header.topbar').getBoundingClientRect();return r.top>=h.top&&r.bottom>h.bottom&&r.left>=0&&r.right<=innerWidth&&document.elementFromPoint(r.left+r.width/2,r.bottom-12)?.closest('#preview-export-options')===el;}")
+    menu.locator('#preview-export-html').press('Escape')
+    page.locator('#recent-folder-toggle').click()
+    recent=page.locator('#recent-folder-options')
+    assert recent.is_visible()
+    assert recent.evaluate("el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&document.elementFromPoint(r.left+r.width/2,r.top+12)?.closest('#recent-folder-options')===el;}")
+    page.locator('#recent-folder-toggle').click()
     assert not errors,errors
     print('PASS: shared compact chrome, centered themes, StackEdit line numbers, source/HTML stats, two-way scroll sync')
     context.close()
