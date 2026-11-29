@@ -80,6 +80,13 @@
       getValue: () => cm.getValue('\n'),
       setValue: value => { suppressed = true; try { cm.setValue(value); cm.clearHistory(); } finally { suppressed = false; } },
       setReadOnly: value => cm.setOption('readOnly', Boolean(value)),
+      // CodeMirror's GFM mode can distinguish Markdown delimiters from
+      // their content. Opt in only for StackEdit; other themes keep GFM.
+      setFormattingHighlight: enabled => {
+        const mode=cm.getOption('mode');
+        if(Boolean(mode?.highlightFormatting)===Boolean(enabled))return;
+        cm.setOption('mode',enabled?{name:'gfm',highlightFormatting:true}:'gfm');
+      },
       onChange: fn => listeners.add(fn),
       refresh: () => cm.refresh(),
       focus: () => cm.focus(),

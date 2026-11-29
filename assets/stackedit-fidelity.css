@@ -83,3 +83,39 @@
 :root[data-theme="stackedit"] #preview.markdown-preview details.obsidian-callout:not([open]) > summary {
   margin-bottom:0;
 }
+
+/* StackEdit-like source highlighting: delimiters are visible, but quieter
+   than their rendered text. The GFM tokenizer supplies these classes;
+   no hidden characters, replacement widgets or source transformations. */
+:root[data-theme="stackedit"] .edit-pane .CodeMirror {
+  --stackedit-source-ink:#333;
+  --stackedit-source-marker:#b5b5b5;
+  background:#fff;color:var(--stackedit-source-ink);
+}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror :is(.cm-strong,.cm-em,.cm-header,.cm-strikethrough) {
+  color:var(--stackedit-source-ink);
+}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror .cm-strong {font-weight:700;}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror .cm-header {font-weight:700;line-height:1.33;}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror .cm-em {font-style:italic;}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror .cm-strikethrough {text-decoration:line-through;}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror .cm-quote {color:#797979;}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror :is(.cm-link,.cm-image-alt-text) {
+  color:#0c93e4;text-decoration:underline;
+}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror .cm-url {
+  color:#797979;text-decoration:none;
+}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror :is(.cm-comment,.cm-code) {
+  color:var(--stackedit-source-ink);font-family:"Roboto Mono",monospace;font-size:.85em;
+}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror :is(.cm-variable-2,.cm-variable-3,.cm-hr) {
+  color:var(--stackedit-source-ink);
+}
+/* Last so a delimiter carrying both formatting and strong/header/link
+   classes keeps the same size as its surrounding text, but not its ink
+   or decorations. Code blocks retain their normal language highlighting. */
+:root[data-theme="stackedit"] .edit-pane .CodeMirror .cm-formatting {
+  color:var(--stackedit-source-marker);font-weight:400;
+  font-style:normal;text-decoration:none;
+}

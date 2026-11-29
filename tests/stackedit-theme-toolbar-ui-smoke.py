@@ -87,6 +87,30 @@ with sync_playwright() as pw:
     assert page.locator('#preview .obsidian-callout--warning').evaluate('(el)=>getComputedStyle(el).backgroundColor')=='rgb(255, 248, 229)'
     page.locator('#theme-select').select_option('stackedit')
 
+    # Source syntax highlighting follows the StackEdit screenshot:
+    # markers remain visible, the text carries the formatting.
+    page.locator('#view-edit').click()
+    source='# Synchronization\n\n## Delete a file\n\nClick the **Remove** button, *italic*, ~~deleted~~ and `code`.\n\n> Quoted text\n\n[Link](https://example.org)'
+    page.evaluate("value=>window.LocalWikiDebug.editor.cm.setValue(value)",source)
+    cm=page.locator('.edit-pane .CodeMirror')
+    cm.locator('.cm-formatting-strong').first.wait_for()
+    style="el=>{const s=getComputedStyle(el);return [s.color,s.fontWeight,s.fontStyle,s.textDecorationLine]}"
+    for marker_type in ('strong','header','em','strikethrough','quote','code','link'):
+        token=cm.locator('.cm-formatting-'+marker_type).first
+        assert token.evaluate(style)==['rgb(181, 181, 181)','400','normal','none'],marker_type
+    assert cm.locator('.cm-strong:not(.cm-formatting)',has_text='Remove').evaluate(style)[:2]==['rgb(51, 51, 51)','700']
+    assert cm.locator('.cm-em:not(.cm-formatting)').first.evaluate(style)[2]=='italic'
+    assert cm.locator('.cm-strikethrough:not(.cm-formatting)').first.evaluate(style)[3]=='line-through'
+    assert cm.locator('.cm-header-1:not(.cm-formatting)').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='36px'
+    assert cm.locator('.cm-header-2:not(.cm-formatting)').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='27px'
+    assert page.evaluate('window.LocalWikiDebug.editor.getValue()')==source
+    page.locator('#theme-select').select_option('dark')
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getOption("mode")')=='gfm'
+    page.locator('#theme-select').select_option('stackedit')
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getOption("mode").highlightFormatting') is True
+    assert page.evaluate('window.LocalWikiDebug.editor.getValue()')==source
+    page.locator('#view-split').click()
+
     page.evaluate("""() => {
       const cm=window.LocalWikiDebug.editor.cm;
       cm.setValue('Line one\\nLine two');

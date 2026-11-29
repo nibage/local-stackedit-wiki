@@ -192,6 +192,7 @@
   function applyTheme() {
     document.documentElement.dataset.theme = themeSelect.value === 'system'
       ? (mediaDark.matches ? 'dark' : 'light') : themeSelect.value;
+    editor.setFormattingHighlight(document.documentElement.dataset.theme==='stackedit');
     updateGlobalViewerSize();
   }
   themeSelect.addEventListener('change', () => { safeStore('local-wiki-theme', themeSelect.value); applyTheme(); });
