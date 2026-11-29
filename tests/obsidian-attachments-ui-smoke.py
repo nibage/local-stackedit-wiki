@@ -70,7 +70,18 @@ with sync_playwright() as pw:
     assert page.locator('#preview video[src^="blob:"]').count()==1
     assert page.locator('#preview object[type="application/pdf"]').count()==1
     assert page.locator('#preview img[data-local-source][src^="blob:"]').count()==1
+    assert page.locator('#preview .wiki-image-frame > .attachment-label').inner_text()=='drawing.svg'
+    # All local media paths share the PDF caption's computed typography.
+    for theme in ('light','dark','stackedit'):
+        page.locator('#theme-select').select_option(theme)
+        labels=page.locator('#preview .attachment-label')
+        page.wait_for_function("document.querySelectorAll('#preview .attachment-label').length>=6")
+        styles=labels.evaluate_all("els=>els.map(el=>{const s=getComputedStyle(el);return [el.textContent,s.fontSize,s.fontFamily,s.fontWeight,s.color]})")
+        pdf_style=next(item[1:] for item in styles if item[0]=='paper.pdf')
+        assert all(item[1:]==pdf_style for item in styles),styles
+    page.locator('#theme-select').select_option('light')
     assert not page.evaluate('Boolean(window.svgExecuted)'), 'SVG script executed in image context'
+    page.locator('#view-preview').click()
     # Embedded Canvas and Bases are real inline viewers, not open-preview links.
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .wiki-canvas-viewer .canvas-node')!==null")
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .bases-table tbody tr')!==null")
@@ -78,6 +89,24 @@ with sync_playwright() as pw:
     assert page.locator('#preview .wiki-structured-embed .structured-embed-open').count()==2
     assert page.locator('#preview .canvas-node[data-kind="text"] .canvas-inert-link').count()==2
     assert not page.locator('#preview .canvas-node[data-kind="text"] a, #preview .canvas-node[data-kind="text"] img').count()
+    def centered_canvas_summary(scope):
+        toolbar=scope.locator('.canvas-controls')
+        summary=toolbar.locator('.canvas-summary')
+        assert 'JSON Canvas (read-only)' in summary.inner_text()
+        a,b,z=summary.bounding_box(),toolbar.bounding_box(),toolbar.locator('.canvas-control').first.bounding_box()
+        assert abs(a['x']+a['width']/2-b['x']-b['width']/2)<2
+        assert summary.evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
+        assert abs(a['y']+a['height']/2-z['y']-z['height']/2)<2
+    centered_canvas_summary(page.locator('#preview .wiki-canvas-viewer'))
+    inline_zoom=page.locator('#preview input.canvas-zoom-status')
+    inline_zoom.fill('123%');inline_zoom.press('Enter')
+    assert inline_zoom.input_value()=='123%'
+    page.locator('#preview .canvas-control',has_text='Fit').click()
+    style_expression="el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}"
+    def path_matches_inline(path):
+        caption=page.locator('#preview .attachment-label').filter(has_text=path)
+        assert page.locator('#attachment-dialog-path').inner_text()==path
+        assert page.locator('#attachment-dialog-path').evaluate(style_expression)==caption.evaluate(style_expression)
     canvas_font=page.locator('#preview .wiki-canvas-viewer .viewer-font-size')
     family=page.locator('#preview .wiki-canvas-viewer .viewer-font-family')
     family.select_option('serif')
@@ -126,12 +155,15 @@ with sync_playwright() as pw:
     page.locator('#preview a[href^="wiki:"]',has_text='query.base').click()
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .bases-table tbody tr')!==null")
     shown_item('query.base')
+    path_matches_inline('query.base')
     page.locator('#attachment-close').click()
     restored_note()
     page.locator('#preview .wiki-structured-embed .structured-embed-open').first.click()
     page.wait_for_function("document.querySelector('#attachment-dialog').open")
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .canvas-node')!==null")
     shown_item('board.canvas')
+    centered_canvas_summary(page.locator('#attachment-dialog'))
+    path_matches_inline('board.canvas')
     assert page.locator('#attachment-dialog .viewer-font-size').input_value()=='22'
     assert page.locator('#attachment-dialog .canvas-node-content').first.evaluate('(el)=>getComputedStyle(el).fontSize')=='22px'
     assert page.locator('#attachment-dialog .canvas-node-content').first.evaluate("(el)=>[getComputedStyle(el).fontFamily,getComputedStyle(el).lineHeight]")==inline_style
@@ -154,7 +186,10 @@ with sync_playwright() as pw:
     assert not page.locator('#attachment-dialog-viewer script, #attachment-dialog-viewer [onerror]').count(), 'Canvas injected unsafe markup'
     assert not page.evaluate('Boolean(window.svgExecuted)'), 'Canvas image executed SVG script'
     page.locator('#attachment-dialog-viewer .canvas-control',has_text='+').click()
-    assert '%' in page.locator('#attachment-dialog-viewer .canvas-zoom-status').inner_text()
+    pct=page.locator('#attachment-dialog-viewer input.canvas-zoom-status')
+    assert '%' in pct.input_value()
+    pct.fill('140');pct.press('Enter')
+    assert pct.input_value()=='140%'
     assert page.evaluate("document.querySelector('.canvas-board').style.transform.includes('scale(')")
     assert page.evaluate("window.mockWiki.entries.get('board.canvas').body.includes('Hello <img src=x onerror=alert(1)>')")
     page.locator('#attachment-close').click()

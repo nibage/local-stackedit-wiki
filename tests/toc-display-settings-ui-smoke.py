@@ -133,7 +133,9 @@ with sync_playwright() as pw:
         page.locator('#view-split').click()
         assert page.locator('#center-content-toggle').is_disabled()
         assert page.locator('#line-numbers-toggle').is_enabled()
-        assert page.locator('html').get_attribute('data-centered')=='true'
+        assert page.locator('html').get_attribute('data-centered')=='false'
+        assert not page.locator('#center-content-toggle').is_checked()
+        assert page.locator('#preview').evaluate('(el)=>parseFloat(getComputedStyle(el).paddingLeft)')==24
         # The native CodeMirror gutter remains fixed, with every digit fully
         # before the separator, for all sizes and both wrapping modes.
         def gutter_geometry():
@@ -181,6 +183,43 @@ with sync_playwright() as pw:
         page.locator('#line-numbers-toggle').check()
         assert page.evaluate("window.LocalWikiDebug.editor.cm.getOption('lineNumbers')===true")
         page.locator('#workspace-text-size').select_option('default')
+    # Layout constraints are effective values, not saved preferences.
+    # Exercise every transition, including a change to Center in Preview.
+    center=page.locator('#center-content-toggle')
+    lines=page.locator('#line-numbers-toggle')
+    wrap=page.locator('#line-wrap-toggle')
+    def assert_display(mode,preferred_center,preferred_lines,preferred_wrap):
+        page.locator('#view-'+mode).click()
+        effective_center=preferred_center and mode!='split'
+        effective_wrap=preferred_wrap or mode=='preview'
+        assert center.is_disabled()==(mode=='split'),mode
+        assert lines.is_disabled()==(mode=='preview'),mode
+        assert wrap.is_disabled()==(mode=='preview'),mode
+        assert center.is_checked()==effective_center,mode
+        assert lines.is_checked()==preferred_lines,mode
+        assert wrap.is_checked()==effective_wrap,mode
+        assert page.locator('html').get_attribute('data-centered')==str(effective_center).lower()
+        assert page.locator('html').get_attribute('data-line-numbers')==str(preferred_lines).lower()
+        assert page.locator('html').get_attribute('data-line-wrapping')==str(effective_wrap).lower()
+        assert page.evaluate("window.LocalWikiDebug.editor.cm.getOption('lineWrapping')")==effective_wrap
+        assert page.evaluate("window.LocalWikiDebug.editor.cm.getOption('lineNumbers')")==preferred_lines
+    for theme in ['light','dark','stackedit']:
+        page.locator('#theme-select').select_option(theme)
+        page.locator('#view-edit').click()
+        center.check();lines.uncheck();wrap.uncheck()
+        for mode in ['edit','split','preview','split','edit','preview','edit']:
+            assert_display(mode,True,False,False)
+        page.locator('#view-preview').click()
+        center.uncheck()
+        for mode in ['split','preview','edit']:
+            assert_display(mode,False,False,False)
+        lines.check();wrap.check()
+        for mode in ['split','preview','edit']:
+            assert_display(mode,False,True,True)
+        page.locator('#view-preview').click()
+        center.check()
+        for mode in ['split','edit','preview']:
+            assert_display(mode,True,True,True)
     assert not errors,errors
     print('PASS: TOC respects all three layouts; Center, Line numbers and Text size work in every theme')
     browser.close()

@@ -49,13 +49,13 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#attachment-dialog .bases-table tbody tr')!==null")
     assert page.locator('#attachment-dialog .bases-table tbody tr').count()==3
     # View tabs and temporary filter tools share a horizontal header, with
-    # the controls on the right side of a visual divider.
+    # the font controls on the right, with no unnecessary divider.
     tabs=page.locator('#attachment-dialog .bases-controls-row .bases-tabs').bounding_box()
     tools=page.locator('#attachment-dialog .bases-controls-row .bases-toolbar').bounding_box()
     assert abs(tabs['y']-tools['y'])<10,(tabs,tools)
     assert tools['x']>=tabs['x']+tabs['width']-1,(tabs,tools)
     assert page.locator('#attachment-dialog .bases-controls-row .bases-toolbar').evaluate(
-      '(el)=>getComputedStyle(el).borderLeftWidth')=='1px'
+      '(el)=>getComputedStyle(el).borderLeftWidth')=='0px'
     filter_panel=page.locator('#attachment-dialog .bases-filter-panel')
     filter_toggle=page.locator('#attachment-dialog .bases-filter-toggle')
     assert filter_panel.is_visible()
@@ -63,7 +63,10 @@ with sync_playwright() as pw:
     assert page.locator('#attachment-dialog .bases-intro').count()==0
     status=page.locator('#attachment-dialog .dialog-actions .bases-status')
     assert status.inner_text()=='Showing 3 of 3 matching Markdown notes (scanned 3).'
-    assert page.locator('#attachment-dialog .bases-filter-footer .bases-filter-note').is_visible()
+    assert filter_panel.locator('.bases-filter-note').count()==0
+    assert filter_panel.locator('.bases-add-filter').get_attribute('title')=='Filters here affect only this table session. They are not saved into the .base file or Markdown notes.'
+    assert filter_panel.locator('.bases-filter-footer > .bases-reset').count()==1
+    assert page.locator('#attachment-dialog .bases-toolbar .bases-reset').count()==0
     assert status.bounding_box()['y']>page.locator('#attachment-dialog .bases-table-scroll').bounding_box()['y']
     assert status.bounding_box()['x']<page.locator('#attachment-edit-base').bounding_box()['x']
     negate=page.locator('#attachment-dialog .bases-filter-negate')
@@ -138,11 +141,18 @@ with sync_playwright() as pw:
         borderColor:cs.borderBottomColor,shadow:cs.boxShadow};
     }""")
     assert opaque['background']=='rgb(246, 246, 246)',opaque
-    assert opaque['border']=='2px',opaque
-    assert opaque['shadow']!='none',opaque
+    assert opaque['border']=='0px',opaque
+    assert 'inset' in opaque['shadow'],opaque
+    separator=header.evaluate("""el=>{const s=getComputedStyle(el,'::after');return [s.height,s.backgroundColor,s.position,s.bottom]}""")
+    assert separator==['2px','rgb(188, 188, 188)','absolute','0px'],separator
+    area.evaluate('(el)=>el.scrollTop=0')
+    assert header.evaluate("el=>getComputedStyle(el,'::after').backgroundColor")==separator[1]
+    area.evaluate('(el)=>el.scrollTop=56')
+    assert header.evaluate("el=>getComputedStyle(el,'::after').backgroundColor")==separator[1]
     page.locator('#theme-select').select_option('light')
     light=header.evaluate('el=>({bg:getComputedStyle(el).backgroundColor,border:getComputedStyle(el).borderBottomWidth})')
-    assert light['bg']=='rgb(238, 243, 248)' and light['border']=='2px',light
+    assert light['bg']=='rgb(238, 243, 248)' and light['border']=='0px',light
+    assert header.evaluate("el=>getComputedStyle(el,'::after').backgroundColor")=='rgb(174, 187, 200)'
     page.locator('#attachment-close').click()
     page.evaluate("""() => {
       const note=window.mockWiki.entries.get('Three.md');
@@ -155,7 +165,11 @@ with sync_playwright() as pw:
     inline_view=page.locator('#preview .wiki-bases-viewer')
     assert inline_view.locator('.bases-intro,.bases-filter-toggle').count()==0
     assert inline_view.locator('.bases-filter-panel').is_visible()
-    assert inline_view.locator('.bases-filter-footer .bases-filter-note').is_visible()
+    assert inline_view.locator('.bases-filter-note').count()==0
+    assert inline_view.locator('.bases-add-filter').get_attribute('title')=='Filters here affect only this table session. They are not saved into the .base file or Markdown notes.'
+    assert inline_view.locator('.bases-toolbar').evaluate('(el)=>getComputedStyle(el).borderLeftWidth')=='0px'
+    assert inline_view.locator('.bases-filter-footer > .bases-reset').count()==1
+    assert inline_view.locator('.bases-toolbar .bases-reset').count()==0
     assert not inline_view.locator('.bases-filter-list').is_visible()
     assert inline_view.locator('.bases-status').bounding_box()['y']>=inline_view.locator('.bases-table-scroll').bounding_box()['y']
     inline_view.locator('.bases-add-filter').click()
@@ -163,7 +177,7 @@ with sync_playwright() as pw:
     # Keep attachment controls at their original compact font sizes even
     # when the document text grows.
     page.locator('#workspace-text-size').select_option('default')
-    selectors=('.bases-tab','.bases-add-filter','.bases-filter-note','.bases-filter-key','.bases-status','.viewer-font-size')
+    selectors=('.bases-tab','.bases-add-filter','.bases-filter-key','.bases-status','.viewer-font-size')
     original_sizes={s:inline_view.locator(s).first.evaluate('(el)=>getComputedStyle(el).fontSize') for s in selectors}
     page.locator('#workspace-text-size').select_option('20')
     assert page.locator('#preview').evaluate('(el)=>getComputedStyle(el).fontSize')=='20px'
@@ -227,13 +241,16 @@ with sync_playwright() as pw:
     inline_view.locator('.viewer-font-all').check()
     inline_view.locator('.viewer-font-size').select_option('global')
     inline_scroll=page.locator('#preview .bases-table-scroll')
+    assert inline_scroll.evaluate('(el)=>getComputedStyle(el).maxHeight')=='525px'
     assert abs(inline_scroll.bounding_box()['width']-inline_view.bounding_box()['width'])<=1
     inline_scroll.evaluate("(el)=>{el.style.maxHeight='60px';el.scrollTop=45;}")
     assert inline.evaluate("(el)=>getComputedStyle(el).backgroundColor")=='rgb(238, 243, 248)'
-    assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='2px'
+    assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='0px'
     page.locator('#theme-select').select_option('stackedit')
     assert inline.evaluate("(el)=>getComputedStyle(el).backgroundColor")=='rgb(246, 246, 246)'
-    assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='2px'
+    assert inline.evaluate("el=>getComputedStyle(el,'::after').backgroundColor")=='rgb(188, 188, 188)'
+    assert inline.evaluate("el=>getComputedStyle(el,'::after').height")=='2px'
+    assert inline.evaluate("(el)=>getComputedStyle(el).borderBottomWidth")=='0px'
     assert not errors,errors
     browser.close()
     print('PASS: Bases temporary filters, sort, widths, multi-view and no source writes')

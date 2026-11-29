@@ -22,9 +22,9 @@
 .drawio-viewport:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .drawio-board { position:absolute; inset:0 auto auto 0; transform-origin:0 0; }
 .drawio-graph { display:block; overflow:visible; background:transparent; }
-.drawio-label { font-family:Arial,sans-serif; pointer-events:auto; user-select:text; }
+.drawio-label { font-family:Arial,sans-serif; pointer-events:auto; user-select:text; cursor:text; }
 .drawio-edge-label { font-size:12px; fill:var(--text); stroke:var(--panel-alt); stroke-width:4px;
-  paint-order:stroke; pointer-events:none; }
+  paint-order:stroke; pointer-events:fill; user-select:text; cursor:text; }
 .drawio-loading,.drawio-error { font-size:12px; padding:12px; color:var(--muted); }
 .drawio-error { color:#b14e32; }
 @media(max-width:620px) { .drawio-viewport { min-height:260px; height:45vh; }
@@ -41,3 +41,6 @@
 .wiki-drawio-viewer .drawio-warning[hidden] {display:none;}
 
 .drawio-controls .drawio-external-edit{white-space:nowrap;}
+
+/* Text spans inherit the I-beam; the surrounding viewport stays pannable. */
+.drawio-graph :is(.drawio-label,.drawio-edge-label) tspan {cursor:text;user-select:text;}

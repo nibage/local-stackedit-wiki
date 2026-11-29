@@ -23,7 +23,6 @@
 .bases-filter-panel { display:flex; flex-direction:column; gap:7px; padding:9px; margin-bottom:8px;
   border:1px solid var(--line); border-radius:7px; background:var(--panel-alt); }
 .bases-filter-panel[hidden] { display:none; }
-.bases-filter-note { margin:0; color:var(--muted); font-size:11px; }
 .bases-filter-list { display:flex; flex-direction:column; gap:6px; }
 .bases-filter-rule,.bases-filter-footer { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .bases-filter-rule select,.bases-filter-rule input { min-width:80px; max-width:100%; flex:1 1 115px; }
@@ -65,7 +64,7 @@
 .bases-controls-row .bases-tabs button {white-space:nowrap;flex:none;}
 .bases-controls-row .bases-toolbar {flex:none;display:flex;flex-wrap:nowrap;
   white-space:nowrap;gap:6px;align-items:center;
-  margin:0 0 0 auto;padding-left:12px;border-left:1px solid var(--line);}
+  margin:0 0 0 auto;padding-left:0;border-left:0;}
 .bases-filter-footer .bases-filter-negate {display:inline-flex;flex-direction:row;
   align-items:center;justify-content:flex-start;gap:6px;flex:0 0 auto;
   white-space:nowrap;min-width:unset;line-height:1.25;}
@@ -138,9 +137,11 @@
   background:var(--bases-sticky-background,var(--panel-alt))!important;
   background-image:none!important;
   background-clip:border-box!important;
-  border-bottom:2px solid var(--bases-sticky-border,var(--line))!important;
-  box-shadow:0 -4px 0 0 var(--bases-sticky-background,var(--panel-alt)),
-    0 1px 0 0 var(--bases-sticky-border,var(--line))!important;
+  /* Paint the separator INSIDE the sticky cell, not in the table's
+     border layer or outside its clipping rectangle. */
+  border-bottom:0!important;
+  box-shadow:inset 0 -2px 0 var(--bases-sticky-border,var(--line)),
+    0 -4px 0 0 var(--bases-sticky-background,var(--panel-alt))!important;
 }
 
 /* Expanded Bases only: a stationary toolbar, independently scrolling rules
@@ -166,9 +167,6 @@
 }
 #attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-footer{
   flex:0 0 auto;align-items:center;
-}
-#attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-note{
-  flex:1 1 250px;min-width:0;margin:0 0 0 4px;line-height:1.35;
 }
 #attachment-dialog.bases-dialog-open .bases-expanded-viewer .bases-filter-list{
   min-height:0;max-height:min(190px,24dvh);overflow-y:auto;overflow-x:hidden;
@@ -203,9 +201,8 @@
 .markdown-preview .wiki-bases-viewer{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .markdown-preview .wiki-bases-viewer .bases-controls-row{margin:0;flex-wrap:wrap;overflow:visible;gap:5px;}
 .markdown-preview .wiki-bases-viewer :is(.bases-tabs,.bases-toolbar){flex-wrap:wrap;min-width:0;}
-.markdown-preview .wiki-bases-viewer .bases-toolbar{padding-left:6px;}
+.markdown-preview .wiki-bases-viewer .bases-toolbar{padding-left:0;}
 .markdown-preview .wiki-bases-viewer .bases-filter-panel{margin:0;padding:6px;gap:5px;}
-.markdown-preview .wiki-bases-viewer .bases-filter-footer .bases-filter-note{flex:1 1 200px;min-width:0;margin:0 0 0 4px!important;line-height:1.35;}
 .markdown-preview .wiki-bases-viewer .bases-filter-list{min-height:0;max-height:min(190px,24dvh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;}
 .markdown-preview .wiki-bases-viewer .bases-filter-rule{flex:0 0 auto;min-width:0;}
 .wiki-bases-viewer :is(.bases-filter-list,.bases-warnings)[hidden]{display:none!important;}
@@ -231,3 +228,15 @@
 .wiki-bases-viewer .bases-controls-row{flex-wrap:wrap;overflow-x:visible;}
 .wiki-bases-viewer .bases-controls-row .bases-toolbar{flex-wrap:wrap;max-width:100%;}
 .wiki-bases-viewer .bases-controls-row .bases-tabs{flex-wrap:wrap;}
+
+/* Reset belongs to the filter session, not the font/view selector row. */
+.wiki-bases-viewer .bases-filter-footer > .bases-reset {
+  flex:0 0 auto;margin-left:auto;white-space:nowrap;
+}
+/* Make the separator continuous even underneath the column resize grip.
+   The overlay belongs to the sticky header's own stacking context. */
+.wiki-bases-viewer .bases-table thead th::after {
+  content:"";position:absolute;inset:auto 0 0;height:2px;
+  background:var(--bases-sticky-border,var(--line));z-index:2;
+  pointer-events:none;
+}

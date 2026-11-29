@@ -200,7 +200,8 @@ with sync_playwright() as pw:
     for kind in ('canvas','drawio'):
         header=live_html.locator('.wiki-export-structured:has(.wiki-'+kind+'-viewer) .wiki-html-attachment-header')
         title=header.locator('.wiki-export-attachment-label')
-        assert title.inner_text()=='Attachments/example.'+kind
+        assert title.inner_text()==('Canvas' if kind=='canvas' else 'draw.io')
+        assert html_page.locator('.attachment-label,.wiki-export-attachment-label').count()==0
         center=lambda loc:loc.bounding_box()['y']+loc.bounding_box()['height']/2
         for select in header.locator('select').all():
             assert abs(center(title)-center(select))<2

@@ -11,7 +11,8 @@ parser.add_argument('--chromium', default=None)
 args=parser.parse_args()
 
 favicon=ET.parse(ROOT/'assets/favicon.svg').getroot()
-assert favicon.tag.endswith('svg') and favicon.attrib.get('viewBox')=='0 0 64 64'
+assert favicon.tag.endswith('svg') and favicon.attrib.get('viewBox')=='-1 -1 26 26'
+assert 'LOCAL' in ''.join(favicon.itertext()) and '.md' in ''.join(favicon.itertext())
 
 def serve(route):
     parsed=urlsplit(route.request.url)
@@ -31,7 +32,7 @@ with sync_playwright() as pw:
     html=(ROOT/'index.html').read_text(encoding='utf-8').replace(
         '<head>', '<head><base href="https://wiki-scroll.test/">',1)
     page.set_content(html,wait_until='load')
-    assert page.locator('link[rel="icon"][type="image/svg+xml"]').get_attribute('href')=='assets/favicon.svg'
+    assert page.locator('link[rel="icon"][type="image/svg+xml"]').get_attribute('href')=='assets/favicon.svg?v=local-md-2'
     page.evaluate("""() => {
       function file(name,body){return{kind:'file',name,body,lastModified:100,
         async getFile(){return new File([this.body],name,{type:'text/markdown',lastModified:this.lastModified})},
@@ -81,40 +82,29 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="Intro.md"]').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Intro.md'")
     page.wait_for_function("document.querySelector('#preview').scrollHeight > document.querySelector('#preview').clientHeight+500")
+    # Preserve the independent preview reading position across auto-render.
+    if page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='true':
+        page.locator('#scroll-sync-toggle').click()
     page.evaluate("""() => {
       const preview=document.querySelector('#preview');
       preview.scrollTop=(preview.scrollHeight-preview.clientHeight)*0.55;
       const cm=window.LocalWikiDebug.editor.cm;
-      cm.setCursor(65, 4);
-      cm.replaceRange(' EDITED', {line:65,ch:7});
+      cm.setCursor(65,4);
+      cm.replaceRange(' EDITED',{line:65,ch:7});
     }""")
-    # A three-second trailing delay avoids unnecessary re-renders while typing.
+    old=page.locator('#preview').evaluate('el=>el.scrollTop')
     page.wait_for_timeout(650)
     assert 'EDITED' not in page.locator('#preview').inner_text()
     page.wait_for_function("document.querySelector('#preview').textContent.includes('EDITED')",timeout=8000)
-    # The preview should NOW follow the modified paragraph, rather than
-    # preserving unrelated old preview position or jumping to the beginning.
-    on_screen=page.evaluate("""() => {
-      const p=document.querySelector('#preview');
-      const paragraph=[...p.querySelectorAll('p')].find(el=>el.textContent.includes('EDITED'));
-      const a=p.getBoundingClientRect(),b=paragraph.getBoundingClientRect();
-      return {visible:!!paragraph&&b.bottom>a.top&&b.top<a.bottom,top:p.scrollTop};
-    }""")
-    assert on_screen['visible'] and on_screen['top']>0,on_screen
-
-    # When typing at the last line, the preview follows the last paragraph
-    # instead of jumping back to the document beginning.
-    page.evaluate("""() => {
+    assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-old)<50
+    page.evaluate(r"""()=>{
       const cm=window.LocalWikiDebug.editor.cm;
-      const last=cm.lastLine(), end=cm.getLine(last).length;
+      const last=cm.lastLine(),end=cm.getLine(last).length;
       cm.setCursor(last,end);
-      cm.replaceRange('\\n\\nFinal newly typed paragraph for preview-follow check.',{line:last,ch:end});
+      cm.replaceRange('\n\nFinal newly typed paragraph.',{line:last,ch:end});
     }""")
     page.wait_for_function("document.querySelector('#preview').textContent.includes('Final newly typed paragraph')")
-    page.wait_for_function("""() => {
-      const p=document.querySelector('#preview');
-      return p.scrollHeight-p.clientHeight-p.scrollTop<45;
-    }""")
+    assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-old)<50
     assert not errors,errors
-    print('PASS: SVG favicon, Expand all reveals file/folder, preview debounce, caret location and end follow')
+    print('PASS: SVG favicon, Expand all reveals file/folder, preview debounce and independent reading position')
     browser.close()

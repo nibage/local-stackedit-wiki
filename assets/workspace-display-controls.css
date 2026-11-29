@@ -88,6 +88,22 @@
   }
 }
 
+/* Size math relative to the surrounding preview text, independent of theme.
+   NativeMML can apply an inline font-size correction to its wrapper; use
+   the actual reader text size as the baseline instead. Only the root
+   math element is scaled, so scripts and fractions keep native proportions. */
+.markdown-preview .MathJax_MathML {
+  font-size:100%!important;
+}
+.markdown-preview .MathJax_MathML math {
+  font-size:1em;
+}
+.markdown-preview .MathJax_MathML math[display="block"],
+.markdown-preview div.MathJax_MathML math,
+.markdown-preview .math-expression[data-math-display="true"] .MathJax_MathML math {
+  font-size:1.5em;
+}
+
 /* MathJax 2 NativeMML centres display math by default. Match the user's
    document Center preference without changing inline formula layout. */
 :root[data-centered="false"] .markdown-preview .MathJax_Display,
@@ -198,4 +214,105 @@
   .main-area>.format-toolbar>.workspace-display-controls{
     max-width:calc(100vw - 285px);overflow-x:auto;scrollbar-width:thin;
   }
+}
+
+/* Let the entire toolbar overflow to the right instead of scrolling either
+   group. Its intrinsic control widths do not depend on sidebar width. */
+.main-area>.format-toolbar {overflow:clip;justify-content:flex-start;}
+.main-area>.format-toolbar>.format-tools {
+  flex:1 0 auto;min-width:max-content;max-width:none;overflow:visible;
+}
+.main-area>.format-toolbar>.workspace-display-controls {
+  flex:0 0 auto;min-width:max-content;max-width:none;overflow:visible;
+}
+.main-area>.format-toolbar .workspace-display-controls #scroll-sync-toggle{
+  box-sizing:border-box;flex:0 0 102px;width:102px;min-width:102px;max-width:102px;
+  white-space:nowrap;text-align:center;
+}
+#view-split.reveal-caret:hover{cursor:crosshair;}
+
+:root[data-theme] .topbar .brand-icon{background:transparent;overflow:visible;}
+.topbar .brand-icon img{width:100%;height:100%;object-fit:contain;display:block;}
+
+/* Search controls live outside the document, so their text never exports. */
+:root[data-theme] .note-find-bar{
+  display:flex;flex:0 0 auto;align-items:center;flex-wrap:wrap;gap:4px;
+  padding:5px 7px;background:var(--panel-alt);border-bottom:1px solid var(--line);
+  color:var(--text);font:12px/1.3 system-ui,sans-serif;
+}
+.note-find-bar[hidden]{display:none!important;}
+.note-find-open>.CodeMirror{flex:1 1 0;min-height:0;height:auto!important;}
+:root[data-theme] .note-find-bar input,:root[data-theme] .note-find-bar button{
+  box-sizing:border-box;height:27px;padding:3px 6px;border:1px solid var(--line);
+  border-radius:5px;background:var(--panel);color:var(--text);font:inherit;
+}
+.note-find-bar .note-find-query{flex:1 1 135px;min-width:80px;max-width:330px;}
+.note-find-count{min-width:52px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.note-find-goto-label{display:flex;align-items:center;gap:4px;white-space:nowrap;}
+.note-find-number{width:63px;}
+.note-find-bar .note-find-prev,.note-find-bar .note-find-next,.note-find-bar .note-find-close{min-width:27px;font-size:15px!important;font-weight:600;}
+.note-find-bar button:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+.note-find-bar :is(input,button):focus-visible{outline:2px solid var(--accent);outline-offset:0;}
+:root[data-theme] .CodeMirror .wiki-find-hit{background:#ffdf80;color:#252525;}
+:root[data-theme="dark"] .CodeMirror .wiki-find-hit{background:#886021;color:#fff4d5;}
+::highlight(wiki-find-all){background-color:#ffdf80;color:#252525;}
+::highlight(wiki-find-current){background-color:#ff9f35;color:#171717;}
+:root[data-theme="dark"] ::highlight(wiki-find-all){background-color:#886021;color:#fff4d5;}
+:root[data-theme="dark"] ::highlight(wiki-find-current){background-color:#ffad48;color:#171717;}
+#preview:focus{outline:none;}
+
+/* Keep close pinned to the right, independently of wrapped find controls.
+   The replacement row is optional and never affects the preview DOM. */
+:root[data-theme] .note-find-bar{display:flex;flex-direction:column;align-items:stretch;gap:4px;}
+.note-find-row{display:flex;align-items:flex-start;gap:4px;min-width:0;}
+.note-find-controls{display:flex;align-items:center;flex:1 1 0;flex-wrap:wrap;gap:4px;min-width:0;}
+.note-find-row>.note-find-close{flex:0 0 27px;margin-left:auto;}
+.note-find-regex-label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;}
+:root[data-theme] .note-find-bar .note-find-regex{width:14px;height:14px;margin:0;padding:0;accent-color:var(--accent);}
+.note-find-replace-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.note-find-replacement-label{display:flex;align-items:center;flex:1 1 180px;min-width:0;gap:5px;white-space:nowrap;}
+.note-find-replacement{flex:1 1 auto;min-width:0;}
+.note-find-replace-row[hidden],.note-find-error[hidden]{display:none!important;}
+.note-find-error{font-size:11px;color:var(--text);border-left:2px solid #d66150;padding-left:5px;overflow-wrap:anywhere;}
+:root[data-theme] .note-find-bar .note-find-replace-toggle.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel));}
+
+.note-find-option{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;}
+:root[data-theme] .note-find-bar .note-find-option input{width:14px;height:14px;margin:0;padding:0;accent-color:var(--accent);}
+.note-find-option:has(input:disabled){opacity:.5;cursor:default;}
+
+/* Search and replacement share one grid track, rather than independently
+   stretching flex inputs. Keep the compact 135px find-field basis. */
+:root[data-theme] .note-find-bar{container:note-find / inline-size;}
+.note-find-layout{
+  display:grid;grid-template-columns:max-content minmax(80px,135px) minmax(0,1fr) 27px;
+  align-items:center;gap:4px;min-width:0;
+}
+.note-find-layout .note-find-row,.note-find-layout .note-find-controls,
+.note-find-layout .note-find-replace-row:not([hidden]){display:contents;}
+.note-find-options,.note-find-search-actions,.note-find-replace-actions{
+  display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;
+}
+.note-find-options{grid-column:1;grid-row:1;}
+:root[data-theme] .note-find-layout :is(.note-find-query,.note-find-replacement){
+  width:100%;min-width:0;max-width:none;height:27px;box-sizing:border-box;
+}
+.note-find-layout .note-find-query{grid-column:2;grid-row:1;}
+.note-find-search-actions{grid-column:3;grid-row:1;}
+.note-find-layout .note-find-close{grid-column:4;grid-row:1;align-self:start;margin:0;}
+.note-find-layout .note-find-replacement-label{
+  grid-column:1;grid-row:2;justify-self:end;display:block;margin:0;min-width:0;
+}
+.note-find-layout .note-find-replacement{grid-column:2;grid-row:2;}
+.note-find-replace-actions{grid-column:3;grid-row:2;}
+/* On a narrow split pane let the options move above both fields, not
+   between them; the right-aligned close remains visible. */
+@container note-find (max-width: 640px){
+  .note-find-layout{grid-template-columns:minmax(80px,135px) minmax(0,1fr) 27px;}
+  .note-find-options{grid-column:1 / 3;grid-row:1;}
+  .note-find-layout .note-find-close{grid-column:3;grid-row:1;}
+  .note-find-layout .note-find-query{grid-column:1;grid-row:2;}
+  .note-find-search-actions{grid-column:2 / 4;grid-row:2;}
+  .note-find-layout .note-find-replacement-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .note-find-layout .note-find-replacement{grid-column:1;grid-row:3;}
+  .note-find-replace-actions{grid-column:2 / 4;grid-row:3;}
 }

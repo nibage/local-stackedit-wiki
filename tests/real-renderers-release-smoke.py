@@ -97,10 +97,11 @@ def run(root, browser_path=None):
 
         # Exercise the real preview pipeline and adapter, not just the libraries.
         markdown = ('# Ověření\n\n```mermaid\ngraph TD\n  A[První] --> B[Druhý]\n```\n\n'
-                    '```abc\nX:1\nT:Ověření\nM:4/4\nL:1/4\nK:C\nC D E F | G4 |\n```\n\nSelect this formula: $E=mc^2$\n')
+                    '```abc\nX:1\nT:Ověření\nM:4/4\nL:1/4\nK:C\nC D E F | G4 |\n```\n\nSelect this formula: $E=mc^2$\n\n$$\nE=mc^2\n$$\n')
         page.evaluate('''(md) => {
             const area = document.createElement('div');
             area.id = 'release-preview';
+            area.className = 'markdown-preview';
             document.body.appendChild(area);
             window.LocalWikiRender.render(md, area, {});
         }''', markdown)
@@ -114,6 +115,25 @@ def run(root, browser_path=None):
         page.wait_for_function("""() =>
             document.querySelector('#release-preview .MathJax_MathML math mi') !== null
         """,timeout=20000)
+        # The same formula is rendered inline and as display math. Check
+        # actual computed sizes at two reader sizes in every theme.
+        page.wait_for_function("document.querySelectorAll('#release-preview .MathJax_MathML math').length === 2")
+        original_theme=page.locator('html').get_attribute('data-theme')
+        for theme in ('light','dark','stackedit'):
+            for size in (16,20):
+                sizes=page.evaluate("""({theme,size})=>{
+                    document.documentElement.dataset.theme=theme;
+                    const area=document.querySelector('#release-preview');
+                    area.style.fontSize=size+'px';
+                    return [...area.querySelectorAll('.MathJax_MathML math')].map(math=>
+                        parseFloat(getComputedStyle(math).fontSize));
+                }""",{'theme':theme,'size':size})
+                assert sizes==[size,size*1.5],(theme,size,sizes)
+        page.evaluate("""theme=>{
+            if(theme===null)delete document.documentElement.dataset.theme;
+            else document.documentElement.dataset.theme=theme;
+            document.querySelector('#release-preview').style.removeProperty('font-size');
+        }""",original_theme)
         selection = page.evaluate("""() => {
             const math = document.querySelector('#release-preview .MathJax_MathML math');
             const range = document.createRange();

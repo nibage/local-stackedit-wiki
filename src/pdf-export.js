@@ -64,7 +64,7 @@
     const walker=doc.createTreeWalker(root,4);
     while(walker.nextNode()){
       const node=walker.currentNode;
-      if(!node.textContent.trim()||node.parentElement.closest('svg,math,style,.wiki-pdf-media-slot'))continue;
+      if(!node.textContent.trim()||node.parentElement.closest('svg,math,style,.wiki-pdf-media-slot,.katex-mathml'))continue;
       const range=doc.createRange();range.selectNodeContents(node);
       for(const r of range.getClientRects())if(r.height>0&&r.height<height)
         result.push([r.top-base.top,r.bottom-base.top]);
@@ -317,12 +317,10 @@
       await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{})));
       const contentHeight=PAGE.height-2*PAGE.margin;
       for(const math of root.querySelectorAll('.wiki-export-math[data-math-display="true"]')){
-        const art=math.querySelector('.katex-html');
-        const width=art?.getBoundingClientRect().width||0;
-        if(width>PAGE.width-2*PAGE.margin){
-          const ratio=(PAGE.width-2*PAGE.margin)/width;
-          math.style.setProperty('font-size',parseFloat(doc.defaultView.getComputedStyle(math).fontSize)*ratio+'px','important');
-        }
+        const art=math.querySelector('.katex-html'),rect=art?.getBoundingClientRect();
+        if(!rect)continue;
+        const ratio=Math.min(1,(PAGE.width-2*PAGE.margin)/Math.max(1,rect.width),contentHeight/Math.max(1,rect.height));
+        if(ratio<1)math.style.setProperty('font-size',parseFloat(doc.defaultView.getComputedStyle(math).fontSize)*ratio+'px','important');
       }
       for(const math of root.querySelectorAll('math[display="block"]')){
         const children=Array.from(math.children).map(child=>child.getBoundingClientRect());

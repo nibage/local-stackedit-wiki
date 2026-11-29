@@ -123,6 +123,7 @@
       }
       const target = document.createElement('div');
       target.className = `visualization visualization-${kind}`;
+      if(pre.dataset.sourceLine!==undefined)target.dataset.sourceLine=pre.dataset.sourceLine;
       target.setAttribute('role', 'group');
       target.setAttribute('aria-label', `Rendering ${label}`);
       pre.before(target);

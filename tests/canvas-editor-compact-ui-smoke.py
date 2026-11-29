@@ -105,9 +105,32 @@ with sync_playwright() as pw:
     assert toolbar.locator('button',has_text='Undo').locator('svg').count()==1
     assert toolbar.locator('button',has_text='Redo').locator('svg').count()==1
     assert toolbar.locator('button',has_text='Save canvas').locator('svg').count()==1
-    old_pct=toolbar.locator('.canvas-zoom-status').inner_text()
+    pct=toolbar.locator('input.canvas-zoom-status')
+    card=page.locator('.canvas-editor-board .canvas-node[data-node-id="a"]')
+    geometry=card.evaluate('el=>[el.style.left,el.style.top,el.style.width,el.style.height]')
+    scale=lambda:page.locator('.canvas-editor-board .canvas-board').evaluate('el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).a')
+    pct.fill('137%');pct.press('Enter')
+    assert pct.input_value()=='137%'
+    assert abs(scale()-1.37)<.001
+    pct.fill('250');pct.press('Enter')
+    assert pct.input_value()=='200%'
     zoom.locator('button',has_text='+').click()
-    assert toolbar.locator('.canvas-zoom-status').inner_text()!=old_pct
+    assert pct.input_value()=='200%'
+    assert abs(scale()-2)<.001
+    pct.fill('80');pct.press('Escape')
+    assert pct.input_value()=='200%'
+    assert page.locator('#attachment-dialog').evaluate('el=>el.open')
+    pct.fill('invalid');pct.press('Enter')
+    assert pct.input_value()=='200%'
+    pct.fill('75');pct.press('Tab')
+    assert pct.input_value()=='75%'
+    assert abs(scale()-.75)<.001
+    assert card.evaluate('el=>[el.style.left,el.style.top,el.style.width,el.style.height]')==geometry
+    assert 'Canvas: saved' in save.inner_text()
+    zoom.locator('button',has_text='Fit').click()
+    old_pct=pct.input_value()
+    zoom.locator('button',has_text='+').click()
+    assert pct.input_value()!=old_pct
 
     first=page.locator('.canvas-editor-board .canvas-node[data-node-id="a"]')
     first.click()

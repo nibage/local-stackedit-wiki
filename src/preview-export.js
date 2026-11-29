@@ -777,9 +777,8 @@
       }catch(_){ /* Keep the non-raster canvas fallback if extraction is blocked. */ }
     }
     const mathStyles=global.LocalWikiMathExport?await global.LocalWikiMathExport.render(source,cloned):'';
-    // A scrolling preview table must become a full document table. Reset the
-    // captured viewport height on the table and its row groups/cells, while
-    // leaving content inside the deliberately captured Canvas camera intact.
+    // Snapshot height constraints from the live scroller must not clip
+    // ordinary document tables. Keep the captured Canvas camera intact.
     for(const table of cloned.querySelectorAll('table')){
       if(table.closest('.canvas-node'))continue;
       for(const element of [table,...table.querySelectorAll('thead,tbody,tfoot,tr,th,td')]){
@@ -838,12 +837,14 @@
     // icons and images inside prose or structured viewers stay untouched.
     for(const paragraph of cloned.querySelectorAll('p')){
       const img=paragraph.querySelector(':scope > img');
-      const standalone=paragraph.classList.contains('wiki-image-frame')||
-        img?.matches(':only-child')&&!paragraph.textContent.trim();
-      if(!img||!standalone||paragraph.closest('.wiki-export-structured,.wiki-attachment-embed,.visualization'))continue;
+      const existing=paragraph.querySelector(':scope > .attachment-label');
+      const standalone=img&&Array.from(paragraph.childNodes).every(node=>
+        node===img||node===existing||(node.nodeType===3&&!node.textContent.trim()));
+      if(!standalone||paragraph.closest('.wiki-export-structured,.wiki-attachment-embed,.visualization'))continue;
       paragraph.classList.add('wiki-export-image-frame');
       const path=img.getAttribute('title');
-      if(path&&img.hasAttribute('data-local-source')){
+      if(existing){existing.className='wiki-export-attachment-label';}
+      else if(path&&img.hasAttribute('data-local-source')){
         const label=cloned.ownerDocument.createElement('span');
         label.className='wiki-export-attachment-label';label.textContent=path;
         paragraph.prepend(label);
@@ -898,7 +899,17 @@
     for(const warnings of cloned.querySelectorAll('.bases-warnings')){
       if(!warnings.children.length)warnings.remove();
     }
+    // Attachment path captions are live-only, not document content.
     cloned.querySelectorAll('.attachment-label,.wiki-export-attachment-label').forEach(node=>node.remove());
+    // Task controls are interactive only in the live wiki. Preserve the
+    // current state as static text before removing form controls in exports.
+    for(const box of cloned.querySelectorAll('.wiki-task-checkbox')){
+      const input=box.querySelector('input[type="checkbox"]');
+      if(!input)continue;
+      const checked=input.checked;
+      box.textContent=checked?'☑':'☐';box.setAttribute('role','checkbox');
+      box.setAttribute('aria-checked',String(checked));box.setAttribute('aria-disabled','true');
+    }
     cloned.querySelectorAll(REMOVE+',.drawio-tabs,.drawio-controls,.drawio-summary,'+
       '.bases-tabs,.bases-intro,.bases-status,.structured-embed-header,'+
       '.canvas-controls,.canvas-summary,.canvas-hint,.drawio-hint,.bases-controls-row,.bases-column-grip').forEach(node=>node.remove());
@@ -1179,14 +1190,12 @@
         value=>({original:'Original',global:'Global',lato:'Lato',system:'System',serif:'Serif',mono:'Roboto Mono'})[value],
         'data-export-content-family',setContentFamily);
 
-      // Real exported attachments have a caption at the top of their
-      // frame. Keep the controls next to that caption, not inside a graph
-      // viewport or table scroller. The fallback handles bare test/legacy
-      // viewers without an attachment filename.
+      // Add a generic attachment type beside the preview-only controls.
+      // No filename is included in the exported document or download.
       const holder=frame||target.parentElement;
       const header=doc.createElement('div');header.className='wiki-html-attachment-header';
-      const title=frame?.querySelector(':scope > .wiki-export-attachment-label')||doc.createElement('span');
-      if(!title.textContent.trim())title.textContent=name;
+      const title=doc.createElement('span');
+      title.textContent=name;
       title.classList.add('wiki-export-attachment-label');
       header.append(title,controls);
       if(frame)holder.prepend(header);
