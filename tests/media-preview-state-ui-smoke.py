@@ -38,6 +38,13 @@ with sync_playwright() as pw:
       return {center:box.x+box.width/2,width:svg.viewBox.baseVal.width};
     }""")
     assert abs(music['center']-music['width']/2)<2,music
+    # Verify live alignment with the same actual SVG, not a mock.
+    center=page.locator('#center-content-toggle')
+    center.uncheck()
+    assert page.locator('html').get_attribute('data-centered')=='false'
+    assert page.locator('#preview .visualization-abc svg').evaluate('el=>getComputedStyle(el).marginLeft')=='0px'
+    center.check()
+    assert page.locator('html').get_attribute('data-centered')=='true'
     page.locator('#preview .wiki-canvas-viewer .canvas-control',has_text='100%').click()
     page.locator('#preview .wiki-canvas-viewer .canvas-control',has_text='+').click()
     page.locator('#preview .wiki-drawio-viewer .drawio-tab').nth(1).click()

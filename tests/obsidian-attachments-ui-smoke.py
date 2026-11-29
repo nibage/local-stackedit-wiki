@@ -92,6 +92,31 @@ with sync_playwright() as pw:
     # Embedded Canvas and Bases are real inline viewers, not open-preview links.
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .wiki-canvas-viewer .canvas-node')!==null")
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .bases-table tbody tr')!==null")
+    # Exercise inactive and active nested scrolling with a temporary
+    # tall table; the fixture still has exactly one real matching note.
+    area=page.locator('#preview .bases-table-scroll')
+    area.evaluate("""el=>{
+      el.style.maxHeight='90px';
+      const tbody=el.querySelector('tbody'),row=tbody.firstElementChild;
+      for(let i=0;i<20;i++){const copy=row.cloneNode(true);copy.classList.add('wheel-test-row');tbody.append(copy);}
+    }""")
+    area.scroll_into_view_if_needed()
+    outer_before=page.locator('#preview').evaluate('el=>el.scrollTop')
+    delta=-40 if outer_before>50 else 40
+    area.dispatch_event('wheel',{'deltaY':delta,'bubbles':True,'cancelable':True})
+    assert area.evaluate('el=>el.scrollTop')==0
+    assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-outer_before)>10
+    area.click(position={'x':40,'y':20})
+    assert page.locator('#preview .wiki-structured-embed.wiki-scroll-active').count()==1
+    area.hover()
+    page.mouse.wheel(0,120)
+    page.wait_for_function("document.querySelector('#preview .bases-table-scroll').scrollTop>0")
+    page.locator('#preview h2').first.click()
+    assert page.locator('#preview .wiki-scroll-active').count()==0
+    area.evaluate("""el=>{
+      el.querySelectorAll('.wheel-test-row').forEach(row=>row.remove());
+      el.style.removeProperty('max-height');el.scrollTop=0;
+    }""")
     assert page.locator('#preview .wiki-structured-embed').count()==2
     assert page.locator('#preview .wiki-structured-embed .structured-embed-open').count()==2
     assert page.locator('#preview .canvas-node[data-kind="text"] .canvas-inert-link').count()==2
@@ -151,6 +176,7 @@ with sync_playwright() as pw:
     page.locator('#preview a',has_text='Open SVG').click()
     page.wait_for_function("document.querySelector('#image-dialog').open")
     shown_item('drawing.svg')
+    assert page.locator('#image-dialog').bounding_box()['width']<560
     page.keyboard.press('Escape')
     restored_note()
     page.locator('.tree-row[aria-label="drawing.svg"]').click()
@@ -158,6 +184,16 @@ with sync_playwright() as pw:
     shown_item('drawing.svg')
     page.mouse.click(2,2)
     restored_note()
+    for path,kind,maximum in [('Assets/voice.mp3','audio',650),('movie.mp4','video',550)]:
+        row=page.locator(f'.tree-row[aria-label="{path}"]')
+        if not row.is_visible() and path.startswith('Assets/'):
+            page.locator('.tree-row[aria-label="Assets"]').click()
+        row.click()
+        page.locator('#attachment-dialog-viewer '+kind).wait_for()
+        assert page.locator('#attachment-dialog').bounding_box()['width']<maximum
+        path_matches_inline(path)
+        page.locator('#attachment-close').click()
+        restored_note()
     # Ordinary [[file.base]] links should continue opening the full dialog.
     page.locator('#preview a[href^="wiki:"]',has_text='query.base').click()
     page.wait_for_function("document.querySelector('#attachment-dialog-viewer .bases-table tbody tr')!==null")

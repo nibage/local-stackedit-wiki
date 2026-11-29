@@ -2569,7 +2569,7 @@
     }
     const prefix=range.cloneRange();prefix.selectNodeContents(block);
     prefix.setEnd(range.startContainer,range.startOffset);
-    const breaks=prefix.cloneContents().querySelectorAll('br').length;
+    const breaks=block.matches('pre')?(prefix.toString().match(/\n/g)||[]).length+1:prefix.cloneContents().querySelectorAll('br').length;
     const node=range.startContainer,offset=range.startOffset;
     const word=node.data.slice(Math.max(0,offset-20),Math.min(node.length,offset+20));
     const localOffset=Math.min(offset,20);
@@ -2640,7 +2640,11 @@
     if(!activePath||event.button!==0||event.detail!==1||event.shiftKey||event.ctrlKey||event.metaKey||event.altKey||
        event.target.closest('a,button,input,label,select,textarea,summary,svg,math,img,video,audio,iframe,.wiki-structured-embed,.wiki-task-checkbox')||
        !window.getSelection()?.isCollapsed)return;
-    const range=document.caretRangeFromPoint?.(event.clientX,event.clientY);
+    let range=document.caretRangeFromPoint?.(event.clientX,event.clientY);
+    if(!range&&document.caretPositionFromPoint){
+      const pos=document.caretPositionFromPoint(event.clientX,event.clientY);
+      if(pos){range=document.createRange();range.setStart(pos.offsetNode,pos.offset);range.collapse(true);}
+    }
     if(!range||range.startContainer.nodeType!==Node.TEXT_NODE||!ui.preview.contains(range.startContainer))return;
     const rect=range.getBoundingClientRect();
     if(!rect.height||event.clientY<rect.top-2||event.clientY>rect.bottom+2)return;
