@@ -748,3 +748,19 @@
 .canvas-editor .canvas-editor-save-stack button {
   flex:0 0 auto;align-self:center;
 }
+
+/* Card-local YAML is part of the readable card, never a floating dialog. */
+.wiki-canvas-viewer .canvas-note-properties {
+  display:block;box-sizing:border-box;max-width:100%;margin:0 0 .45em;
+  padding:.25em .4em;border:1px solid var(--line);border-radius:4px;
+  font:inherit;white-space:normal;
+}
+.wiki-canvas-viewer .canvas-note-properties > summary {
+  padding:0!important;margin:0;font:inherit!important;font-weight:600!important;
+  cursor:pointer;white-space:normal;overflow-wrap:anywhere;
+}
+.wiki-canvas-viewer .canvas-note-properties > pre {
+  padding:.2em 0!important;margin:.25em 0 0!important;max-width:100%;
+  white-space:pre-wrap!important;overflow-wrap:anywhere!important;
+  font-size:.92em!important;line-height:1.35!important;
+}
