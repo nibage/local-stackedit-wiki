@@ -34,6 +34,7 @@
     '.wiki-export-preview .wiki-attachment-embed > :is(img,audio,video,object) {'+
     'display:block!important;max-width:100%!important;'+
     'margin-left:auto!important;margin-right:auto!important;}'+
+    '.wiki-export-preview[data-centered="false"] :is(.visualization > svg,table:not(.bases-table)) {margin-left:0!important;margin-right:auto!important;}'+
     '.wiki-export-preview .wiki-attachment-embed > video {height:auto!important;}'+
     '.wiki-export-preview :is(.wiki-export-structured,.wiki-export-static-graph,'+
     '.wiki-export-pdf-pages) {margin-left:auto!important;margin-right:auto!important;}'+

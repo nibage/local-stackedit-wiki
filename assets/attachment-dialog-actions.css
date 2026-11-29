@@ -105,3 +105,25 @@
     padding-right:0;padding-top:42px;
   }
 }
+
+/* Content-sized direct media dialogs, without changing structured editors. */
+#image-dialog[open],
+#attachment-dialog.compact-media-dialog[open]{
+  box-sizing:border-box;width:max-content;min-width:min(320px,calc(100vw - 32px));
+  max-width:min(850px,calc(100vw - 32px));max-height:calc(100dvh - 32px);
+  overflow:auto;
+}
+#image-dialog[open] > img{
+  width:auto;max-width:min(100%,calc(100vw - 80px));max-height:65vh;
+}
+#attachment-dialog.compact-media-dialog .attachment-dialog-viewer{
+  width:auto;min-width:0;max-width:100%;
+}
+#attachment-dialog.compact-media-dialog .attachment-dialog-viewer audio{
+  width:min(500px,calc(100vw - 80px));max-width:100%;margin-inline:auto;
+}
+#attachment-dialog.compact-media-dialog .attachment-dialog-viewer video{
+  width:auto;max-width:min(100%,calc(100vw - 80px));max-height:56vh;margin-inline:auto;
+}
+#image-dialog[open] .dialog-actions,
+#attachment-dialog.compact-media-dialog .dialog-actions{flex-wrap:wrap;}

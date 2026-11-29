@@ -117,12 +117,18 @@ with sync_playwright() as pw:
     # Repeat in Side by side with synchronization on: render-induced
     # scroll events may not drag the editor away from its own position.
     page.locator('#view-split').click()
-    page.locator('#scroll-sync-toggle').click()
-    page.evaluate("""() => {
-      const cm=window.LocalWikiDebug.editor.cm;
-      const info=cm.getScrollInfo();cm.scrollTo(null,(info.height-info.clientHeight)*.55);
+    if page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')!='true':
+        page.locator('#scroll-sync-toggle').click()
+    # The toggle restores both offsets over two frames. Use genuine
+    # wheel input only after this transition has completed.
+    page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))")
+    page.locator('.edit-pane .CodeMirror').hover()
+    page.mouse.wheel(0,900)
+    page.wait_for_function("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+      return cm.getScrollInfo().top>0&&p.scrollTop>0;
     }""")
-    page.wait_for_timeout(150)
+    page.wait_for_timeout(200)
     editor_top=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
     preview_top=page.locator('#preview').evaluate('(el)=>el.scrollTop')
     assert editor_top>0 and preview_top>0

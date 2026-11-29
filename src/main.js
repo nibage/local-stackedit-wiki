@@ -37,6 +37,7 @@
   // Keep existing Blob URLs alive while editing the same open document.
   const previewImageCache = new Map();
   let syncSourceHandles=new Map();
+  let lastPreviewClick=null,activeScrollEmbed=null;
   let previewPosition = null, previewPositionObserver = null;
   let previewPositionScheduled = false;
   let previewPositionResizeObserver=null, previewPositionExpiry=null;
@@ -656,6 +657,7 @@
   }
   function clearEditor() {
     noteFind.close(false,true);
+    lastPreviewClick=null;activateScrollEmbed(null);
     clearArmedResult();
     stopPreviewPositionTracking();
     renderSequence++; clearTimeout(renderTimer); // Cancel delayed render/image updates.
@@ -994,7 +996,14 @@
         const label = document.createElement('span'); label.className = 'attachment-label'; label.textContent = path;
         const url = URL.createObjectURL(file); urls.push(url);
         const media = attachmentMedia(path, file, url);
-        if (media) placeholder.replaceChildren(label, media);
+        if (media) {
+          if(kind==='pdf'&&!context){
+            media.classList.add('wiki-inline-pdf-gated');
+            placeholder.classList.add('wiki-inline-pdf-scroll');
+            placeholder.title='Click to interact with PDF; click outside to resume document scrolling';
+          }
+          placeholder.replaceChildren(label, media);
+        }
         else placeholder.textContent = '[unsupported attachment]';
         delete placeholder.dataset.exportPending;
       } catch (error) {
@@ -1014,6 +1023,7 @@
     const readingAnchor=preserveReading?(previousPosition?.manual?previousPosition.anchor:captureReadingAnchor()):null;
     stopPreviewPositionTracking();
     renderSequence++;
+    activateScrollEmbed(null);
     const sequence = renderSequence;
     releaseImages(true);
     if (!activePath) return;
@@ -1135,6 +1145,7 @@
       releaseImages(); // Revoke cached images when switching source notes.
       clearArmedResult();
       noteFind.close(false,true);
+      lastPreviewClick=null;activateScrollEmbed(null);
       activePath = path; selectedFolder = parentPath(path); lastTreeSelection = path; fingerprint = result.fingerprint; hasBOM = Boolean(result.hasBOM);
       lineEnding = result.text.includes('\r\n') ? '\r\n' : '\n';
       const normalizedText = result.text.replace(/\r\n?/g, '\n');
@@ -1390,6 +1401,7 @@
     viewer.querySelector('.wiki-drawio-viewer')?.dispose?.();
     if (attachmentDialogURL) { URL.revokeObjectURL(attachmentDialogURL); attachmentDialogURL = null; }
     viewer.replaceChildren();
+    dialog.classList.toggle('compact-media-dialog', ['audio','video'].includes(types.kind(path)));
     dialog.classList.toggle('canvas-dialog-open', types.kind(path) === 'canvas');
     dialog.classList.toggle('bases-dialog-open', types.kind(path) === 'base');
     dialog.classList.toggle('drawio-dialog-open', types.kind(path) === 'drawio');
@@ -1650,7 +1662,7 @@
     $('attachment-dialog-viewer').querySelector('.wiki-bases-viewer')?.dispose?.();
     $('attachment-dialog-viewer').querySelector('.wiki-drawio-viewer')?.dispose?.();
     $('attachment-dialog-viewer').replaceChildren();
-    $('attachment-dialog').classList.remove('canvas-dialog-open', 'bases-dialog-open', 'drawio-dialog-open');
+    $('attachment-dialog').classList.remove('canvas-dialog-open', 'bases-dialog-open', 'drawio-dialog-open','compact-media-dialog');
     if (attachmentDialogURL) { URL.revokeObjectURL(attachmentDialogURL); attachmentDialogURL = null; }
     updateSelectionHeading();
   });
@@ -2426,7 +2438,7 @@
     toggle.disabled=selectedMode!=='split'||!activePath;
     const split=$('view-split');
     split.classList.toggle('reveal-caret',selectedMode==='split'&&!scrollSyncEnabled&&Boolean(activePath));
-    split.title=split.classList.contains('reveal-caret')?'Click again to reveal the editor caret in Preview':'Side by side';
+    split.title=split.classList.contains('reveal-caret')?(lastPreviewClick?.path===activePath?'Click again to reveal the clicked Preview text in Editor':'Click again to reveal the editor caret in Preview'):'Side by side';
     toggle.title='Synchronize corresponding Markdown blocks in Side by side mode ('+
       (scrollSyncEnabled?'on':'off')+'). At the end of the editor, continue scrolling to read the remaining preview. It does not move your cursor or edit the note.';
   }
@@ -2539,6 +2551,73 @@
     for(const event of ['pointerdown','wheel','keydown','touchstart','dblclick'])
       pane.addEventListener(event,cancelClickCenter,{capture:true,passive:true});
   }
+  // Keep a source line handle across redraws; use the rendered text near
+  // the click to refine the mapped block's source line and column.
+  function previewClickPosition(range){
+    const cm=editor.cm;
+    let block=range.startContainer.parentElement?.closest('[data-source-line]');
+    while(block&&block.parentElement!==ui.preview)block=block.parentElement?.closest('[data-source-line]');
+    if(!block)return null;
+    const handle=syncSourceHandles.get(Number(block.dataset.sourceLine));
+    const first=handle?cm.getLineNumber(handle):null;
+    if(first==null)return null;
+    let end=cm.lastLine()+1;
+    for(let next=block.nextElementSibling;next;next=next.nextElementSibling){
+      const h=syncSourceHandles.get(Number(next.dataset.sourceLine));
+      const n=h?cm.getLineNumber(h):null;
+      if(n!=null&&n>first){end=n;break;}
+    }
+    const prefix=range.cloneRange();prefix.selectNodeContents(block);
+    prefix.setEnd(range.startContainer,range.startOffset);
+    const breaks=prefix.cloneContents().querySelectorAll('br').length;
+    const node=range.startContainer,offset=range.startOffset;
+    const word=node.data.slice(Math.max(0,offset-20),Math.min(node.length,offset+20));
+    const localOffset=Math.min(offset,20);
+    const guess=Math.min(end-1,first+breaks);
+    let line=guess,ch=0;
+    const candidates=[guess,...Array.from({length:Math.min(end-first,200)},(_,i)=>first+i).filter(n=>n!==guess)];
+    if(word.trim()){
+      for(const n of candidates){
+        const raw=cm.getLine(n),at=raw.indexOf(word);
+        if(at>=0){line=n;ch=at+localOffset;break;}
+      }
+    }
+    return {path:activePath,handle:cm.getLineHandle(line),ch};
+  }
+  function revealPreviewClickInEditor(){
+    const cm=editor.cm,target=lastPreviewClick;
+    const line=target?.path===activePath&&target.handle?cm.getLineNumber(target.handle):null;
+    if(line==null){lastPreviewClick=null;return false;}
+    beginCenteredNavigation();
+    const top=ui.preview.scrollTop,left=ui.preview.scrollLeft;
+    const ch=Math.min(target.ch,cm.getLine(line).length);
+    cm.focus();cm.setCursor(line,ch);centerEditorLine(line,ch);
+    ui.preview.scrollTop=top;ui.preview.scrollLeft=left;
+    return true;
+  }
+  function activateScrollEmbed(embed){
+    if(activeScrollEmbed===embed)return;
+    activeScrollEmbed?.classList.remove('wiki-scroll-active');
+    activeScrollEmbed=embed;
+    activeScrollEmbed?.classList.add('wiki-scroll-active');
+  }
+  const scrollEmbedSelector='.wiki-inline-pdf-scroll,.wiki-structured-embed:has(.wiki-bases-viewer)';
+  document.addEventListener('pointerdown',event=>{
+    const embed=event.target.closest?.(scrollEmbedSelector);
+    activateScrollEmbed(embed&&ui.preview.contains(embed)?embed:null);
+  },true);
+  // A native PDF object handles its own events, so disable its hit
+  // testing until activated. Bases can route the inactive wheel directly.
+  ui.preview.addEventListener('wheel',event=>{
+    if(event.ctrlKey||event.metaKey||event.shiftKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+    const embed=event.target.closest?.('.wiki-structured-embed:has(.wiki-bases-viewer)');
+    if(!embed||embed===activeScrollEmbed)return;
+    event.preventDefault();
+    const scale=event.deltaMode===1?16:event.deltaMode===2?ui.preview.clientHeight:1;
+    ui.preview.scrollTop+=event.deltaY*scale;
+  },{capture:true,passive:false});
+  editor.cm.getWrapperElement().addEventListener('pointerdown',()=>{lastPreviewClick=null;updateScrollSyncButton();},true);
+  editor.cm.getWrapperElement().addEventListener('keydown',()=>{lastPreviewClick=null;updateScrollSyncButton();},true);
   function queueClickCenter(action){
     cancelClickCenter();
     const path=activePath,sequence=renderSequence,mode=selectedMode;
@@ -2565,6 +2644,7 @@
     if(!range||range.startContainer.nodeType!==Node.TEXT_NODE||!ui.preview.contains(range.startContainer))return;
     const rect=range.getBoundingClientRect();
     if(!rect.height||event.clientY<rect.top-2||event.clientY>rect.bottom+2)return;
+    lastPreviewClick=previewClickPosition(range);updateScrollSyncButton();
     queueClickCenter(()=>{
       if(!window.getSelection()?.isCollapsed||!range.startContainer.isConnected)return;
       beginCenteredNavigation();
@@ -3165,6 +3245,7 @@
   $('new-file').addEventListener('click', () => startDraft('file'));
   $('new-folder').addEventListener('click', () => startDraft('directory'));
   editor.onChange(() => {
+    lastPreviewClick=null;updateScrollSyncButton();
     redrawDirty();
     if (!activePath && bridge.getMode()==='readwrite' && !operations.isBusy() &&
         editor.getValue().length>0) {
@@ -3242,6 +3323,7 @@
     if(b.dataset.view==='split'&&selectedMode==='split'&&!scrollSyncEnabled){
       if(isCaretRevealAction()){
         cancelClickCenter();
+        if(revealPreviewClickInEditor())return;
         const cm=editor.cm,scroll=cm.getScrollInfo();
         // Restore actual input focus even if CodeMirror still reports its
         // cached focus flag as true during the button's pointer event.

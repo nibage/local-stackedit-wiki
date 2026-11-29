@@ -69,6 +69,13 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#preview audio')?.src.startsWith('blob:')")
     assert page.locator('#preview video[src^="blob:"]').count()==1
     assert page.locator('#preview object[type="application/pdf"]').count()==1
+    pdf=page.locator('#preview .wiki-inline-pdf-scroll')
+    obj=pdf.locator('object')
+    assert obj.evaluate("el=>getComputedStyle(el).pointerEvents")=='none'
+    pdf.locator('.attachment-label').click()
+    assert obj.evaluate("el=>getComputedStyle(el).pointerEvents")!='none'
+    page.locator('#preview h2').first.click()
+    assert obj.evaluate("el=>getComputedStyle(el).pointerEvents")=='none'
     assert page.locator('#preview img[data-local-source][src^="blob:"]').count()==1
     assert page.locator('#preview .wiki-image-frame > .attachment-label').inner_text()=='drawing.svg'
     # All local media paths share the PDF caption's computed typography.

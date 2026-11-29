@@ -360,6 +360,17 @@ with sync_playwright() as pw:
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_top)<2
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
+    # A click in the rendered document reverses the one-shot reveal.
+    h=page.locator('#preview h2',has_text='Paragraph 75')
+    h.click(position={'x':40,'y':10})
+    page.wait_for_timeout(300)
+    clicked_line=int(h.get_attribute('data-source-line'))
+    preview_top=page.locator('#preview').evaluate('el=>el.scrollTop')
+    page.locator('#view-split').click()
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor().line')==clicked_line
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.hasFocus()')
+    assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-preview_top)<2
+    assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
     # Changing typography must preserve the visible source line and the
     # preview's independent reading block with sync disabled.
     page.evaluate("""()=>{

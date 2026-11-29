@@ -242,3 +242,12 @@
 #image-dialog #image-dialog-path{margin:0 0 10px;text-align:left;}
 
 :root[data-theme="stackedit"]{--wiki-attachment-caption-color:#808080;}
+
+/* Left-align ordinary rich Markdown blocks when Center is off. */
+:root[data-centered="false"] #preview.markdown-preview :is(.visualization > svg,table:not(.bases-table)){
+  margin-left:0!important;margin-right:auto!important;
+}
+#preview .wiki-inline-pdf-scroll:not(.wiki-scroll-active) > .wiki-inline-pdf-gated{
+  pointer-events:none;
+}
+#preview .wiki-inline-pdf-scroll:not(.wiki-scroll-active){cursor:pointer;}
