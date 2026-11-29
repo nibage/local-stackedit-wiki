@@ -181,6 +181,10 @@ with sync_playwright() as pw:
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getLine(6)')=='> - [ ] quoted'
     page.locator('#render-now').click()
     assert not inputs.nth(3).is_checked()
+    page.locator('#read-only-toggle').click()
+    assert inputs.first.is_disabled()
+    page.locator('#read-only-toggle').click()
+    assert inputs.first.is_enabled()
     html=page.evaluate("()=>window.LocalWikiPreviewExport.build(document.querySelector('#preview'),{theme:'current'})")
     assert '☑' in html and '☐' in html
     assert not errors,errors

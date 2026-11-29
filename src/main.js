@@ -579,7 +579,7 @@
         // Only replace the one state character; undo, autosave, newline
         // style and existing selection are handled by CodeMirror.
         const state=input.checked?'x':' ';
-        cm.replaceRange(state,{line:n,ch},{line:n,ch:ch+1},'+preview-task');
+        cm.replaceRange(state,{line:n,ch},{line:n,ch:ch+1},'preview-task');
         snapshot=cm.getLine(n);
         input.defaultChecked=input.checked;
       });

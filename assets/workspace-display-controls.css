@@ -229,3 +229,6 @@
   white-space:nowrap;text-align:center;
 }
 #view-split.reveal-caret:hover{cursor:crosshair;}
+
+:root[data-theme] .topbar .brand-icon{background:transparent;overflow:visible;}
+.topbar .brand-icon img{width:100%;height:100%;object-fit:contain;display:block;}
