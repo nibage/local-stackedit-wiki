@@ -31,6 +31,7 @@
   // A quiet-period redraw prevents empty lines from flashing image/media embeds.
   // Keep existing Blob URLs alive while editing the same open document.
   const previewImageCache = new Map();
+  let syncSourceHandles=new Map();
   let previewPosition = null, previewPositionObserver = null;
   let previewPositionScheduled = false;
   let previewPositionResizeObserver=null, previewPositionExpiry=null;
@@ -791,6 +792,12 @@
           imageDimensions.set(img.dataset.localSource, {width:rect.width,height:rect.height});
       });
       const result = window.LocalWikiRender.render(editor.getValue(), ui.preview, { onDiagramUpdate: report });
+      syncSourceHandles=new Map();
+      for(const block of ui.preview.querySelectorAll(':scope > [data-source-line]')){
+        const line=Number(block.dataset.sourceLine);
+        if(!syncSourceHandles.has(line)&&line>=0&&line<=editor.cm.lastLine())
+          syncSourceHandles.set(line,editor.cm.getLineHandle(line));
+      }
       // Reserve the same geometry immediately, before browser image decode,
       // so a new blank line cannot shift loaded images up or down.
       result.imageNodes.forEach(img => {
@@ -840,6 +847,7 @@
       stopPreviewPositionTracking();
       const p = document.createElement('p'); p.textContent = `Preview failed: ${err.message}`;
       ui.preview.replaceChildren(p);
+      syncSourceHandles.clear();
       $('render-status').textContent = 'Preview error';
     }
   }
@@ -2151,8 +2159,42 @@
     toggle.textContent='Scroll sync: '+(scrollSyncEnabled?'On':'Off');
     toggle.setAttribute('aria-pressed',String(scrollSyncEnabled));
     toggle.disabled=selectedMode!=='split'||!activePath;
-    toggle.title='Synchronize scrolling in Side by side mode ('+
+    toggle.title='Synchronize corresponding Markdown blocks in Side by side mode ('+
       (scrollSyncEnabled?'on':'off')+'). It does not move your cursor or edit the note.';
+  }
+  // Map scroll positions between the original Markdown block starts and
+  // their rendered DOM positions, using current geometry (not total-height
+  // percentages). Source line handles survive insertions above an anchor
+  // while auto-render is waiting; deleted lines are ignored.
+  function scrollAnchors(info){
+    const cm=editor.cm,root=ui.preview,bounds=root.getBoundingClientRect();
+    const points=[{editor:0,preview:0}];
+    for(const block of root.querySelectorAll(':scope > [data-source-line]')){
+      if(!block.getClientRects().length)continue;
+      const handle=syncSourceHandles.get(Number(block.dataset.sourceLine));
+      const line=handle?cm.getLineNumber(handle):null;
+      if(line===null||line===undefined)continue;
+      const x=cm.heightAtLine(line,'local');
+      const y=root.scrollTop+block.getBoundingClientRect().top-bounds.top-root.clientTop;
+      const previous=points[points.length-1];
+      if(x>previous.editor&&y>previous.preview)points.push({editor:x,preview:y});
+    }
+    const last=points[points.length-1];
+    if(info.height>last.editor&&root.scrollHeight>last.preview)
+      points.push({editor:info.height,preview:root.scrollHeight});
+    return points;
+  }
+  function mappedScroll(points,origin,value){
+    const target=origin==='editor'?'preview':'editor';
+    let low=0,high=points.length-1;
+    while(high-low>1){
+      const mid=(low+high)>>1;
+      if(points[mid][origin]<=value)low=mid;else high=mid;
+    }
+    const a=points[low],b=points[high];
+    if(a===b)return a[target];
+    const fraction=Math.max(0,Math.min(1,(value-a[origin])/(b[origin]-a[origin])));
+    return a[target]+fraction*(b[target]-a[target]);
   }
   function synchronizeScroll(origin) {
     if (restoringWorkspace||!scrollSyncEnabled||scrollSyncLock||!activePath||selectedMode!=='split')return;
@@ -2162,14 +2204,19 @@
     const info=editor.cm.getScrollInfo();
     const maxEditor=Math.max(0,info.height-info.clientHeight);
     const maxPreview=Math.max(0,ui.preview.scrollHeight-ui.preview.clientHeight);
+    const points=scrollAnchors(info);
+    const top=origin==='editor'?info.top:ui.preview.scrollTop;
+    const maximum=origin==='editor'?maxEditor:maxPreview;
+    const targetMaximum=origin==='editor'?maxPreview:maxEditor;
+    // Keep a small reading inset in both panes. At the exact document
+    // boundaries align both ends, where a top anchor may be unreachable.
+    const inset=16;
+    const next=top<=1?0:maximum-top<=1?targetMaximum:
+      mappedScroll(points,origin,top+inset)-inset;
+    const clamped=Math.max(0,Math.min(targetMaximum,next));
     scrollSyncLock=true;
-    if(origin==='editor') {
-      const fraction=maxEditor>0?info.top/maxEditor:0;
-      ui.preview.scrollTop=fraction*maxPreview;
-    } else {
-      const fraction=maxPreview>0?ui.preview.scrollTop/maxPreview:0;
-      editor.cm.scrollTo(null,fraction*maxEditor);
-    }
+    if(origin==='editor')ui.preview.scrollTop=clamped;
+    else editor.cm.scrollTo(null,clamped);
     requestAnimationFrame(()=>{scrollSyncLock=false;});
   }
   editor.cm.on('scroll',()=>synchronizeScroll('editor'));

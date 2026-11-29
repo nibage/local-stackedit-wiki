@@ -142,25 +142,44 @@ with sync_playwright() as pw:
     }""")
     page.locator('#scroll-sync-toggle').click()
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='true'
-    page.evaluate("""() => {
-      const cm=window.LocalWikiDebug.editor.cm,info=cm.getScrollInfo();
-      cm.scrollTo(null,(info.height-info.clientHeight)*0.6);
-    }""")
-    page.wait_for_timeout(300)
-    ratios=page.evaluate("""() => {
-      const cm=window.LocalWikiDebug.editor.cm,info=cm.getScrollInfo(),el=document.querySelector('#preview');
-      return [info.top/(info.height-info.clientHeight),el.scrollTop/(el.scrollHeight-el.clientHeight)];
-    }""")
-    assert abs(ratios[0]-ratios[1])<0.085,ratios
-    page.evaluate("""() => {
-      const el=document.querySelector('#preview');el.scrollTop=(el.scrollHeight-el.clientHeight)*0.3;
-    }""")
-    page.wait_for_timeout(300)
-    ratios=page.evaluate("""() => {
-      const info=window.LocalWikiDebug.editor.cm.getScrollInfo(),el=document.querySelector('#preview');
-      return [info.top/(info.height-info.clientHeight),el.scrollTop/(el.scrollHeight-el.clientHeight)];
-    }""")
-    assert abs(ratios[0]-ratios[1])<0.085,ratios
+    # Deliberately distort the two scroll ranges: the source is unchanged
+    # but a large rendered attachment/paragraph above the target grows.
+    page.evaluate("document.querySelector('#preview p').style.minHeight='1800px'")
+    def heading_alignment(section,origin):
+        page.evaluate("""({section,origin})=>{
+          const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+          const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
+          const line=Number(h.dataset.sourceLine);
+          if(origin==='editor')cm.scrollTo(null,cm.heightAtLine(line,'local')-16);
+          else p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-16;
+        }""",{'section':section,'origin':origin})
+        page.wait_for_function("""section=>{
+          const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+          const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
+          return Math.abs(cm.heightAtLine(Number(h.dataset.sourceLine),'local')-cm.getScrollInfo().top-16)<5 &&
+            Math.abs(h.getBoundingClientRect().top-p.getBoundingClientRect().top-16)<5;
+        }""",arg=section)
+    heading_alignment(75,'editor')
+    heading_alignment(29,'preview')
+    # Preserve the typed newline across all themes without changing
+    # paragraphs, fenced code or consecutive standalone attachments.
+    page.locator('#scroll-sync-toggle').click()
+    for theme in ['light','dark','stackedit']:
+        page.locator('#theme-select').select_option(theme)
+        result=page.evaluate(r"""()=>{
+          const host=document.createElement('div');
+          window.LocalWikiRender.render('---\nstatus: done\n---\n# First\n\nslovo\npo\nslovu\nenter\n\n![[a.canvas]]\n![[b.drawio]]\n![image](c.svg)\n\n> [!NOTE] Note\n> Text\n\n# Last',host);
+          return {breaks:host.querySelector('p').querySelectorAll('br').length,
+            text:host.querySelector('p').textContent,
+            headings:[...host.querySelectorAll('h1')].map(e=>Number(e.dataset.sourceLine)),
+            embeds:[...host.querySelectorAll('p')].filter(e=>e.querySelector('[data-local-attachment],img')).map(e=>Number(e.dataset.sourceLine)),
+            callout:Number(host.querySelector('.obsidian-callout').dataset.sourceLine)};
+        }""")
+        assert result['breaks']==3,result
+        assert result['headings']==[3,17],result
+        assert result['embeds']==[10,11,12],result
+        assert result['callout']==14,result
+    page.locator('#scroll-sync-toggle').click()
     page.locator('#scroll-sync-toggle').click()
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
     page.locator('#view-edit').click()

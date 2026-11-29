@@ -53,28 +53,32 @@
     const { body, frontmatter } = extractFrontmatter(source);
     const lines = body.split('\n');
     let fence = null, mathBlock = null;
-    const out = [];
-    for (const line of lines) {
+    const out = [], sourceLines=[];
+    const sourceOffset=frontmatter===null?0:frontmatter.split('\n').length+2;
+    let mathStart=0;
+    function emit(value,sourceLine){out.push(value);sourceLines.push(sourceOffset+sourceLine);}
+    for (let i=0;i<lines.length;i++) {
+      const line=lines[i];
       const fenceStart = /^\s*(`{3,}|~{3,})/.exec(line);
       if (fence) {
-        out.push(line);
+        emit(line,i);
         if (fenceStart && fenceStart[1][0] === fence[0] && fenceStart[1].length >= fence.length) fence = null;
         continue;
       }
-      if (fenceStart) { fence = fenceStart[1]; out.push(line); continue; }
+      if (fenceStart) { fence = fenceStart[1]; emit(line,i); continue; }
       if (mathBlock !== null) {
         mathBlock.push(line);
         if (line.includes('$$')) {
-          out.push('', remember(mathBlock.join('\n')), '');
+          emit('',mathStart);emit(remember(mathBlock.join('\n')),mathStart);emit('',i);
           mathBlock = null;
         }
         continue;
       }
-      if (/^\s*\$\$/.test(line) && (line.match(/\$\$/g) || []).length === 1) { mathBlock = [line]; continue; }
-      if (/^\s*\$\$[\s\S]*\$\$\s*$/.test(line)) { out.push('', remember(line), ''); continue; }
+      if (/^\s*\$\$/.test(line) && (line.match(/\$\$/g) || []).length === 1) { mathBlock = [line];mathStart=i; continue; }
+      if (/^\s*\$\$[\s\S]*\$\$\s*$/.test(line)) { emit('',i);emit(remember(line),i);emit('',i); continue; }
       // Recognized Obsidian callout headers become separate blockquote paragraphs.
       const callout = /^ {0,3}>\s*\[!([a-z][a-z0-9_-]*)\]([+-])?(?:[ \t]+.*)?$/i.exec(line);
-      if (callout && CALLOUT_LABELS[callout[1].toLowerCase()]) { out.push(line, '>'); continue; }
+      if (callout && CALLOUT_LABELS[callout[1].toLowerCase()]) { emit(line,i);emit('>',i); continue; }
       // Inline code is deliberately excluded from wiki and math expansion.
       const spans = line.split(/(`+[^`]*`+)/g);
       const v = spans.map(span => {
@@ -85,10 +89,10 @@
         piece = piece.replace(/(?<![\\\w$])\$(?!\s)([^\n$]*?[^\s\\])\$(?!\d)/g, match => remember(match));
         return convertWikiLinks(convertEmbeds(piece));
       }).join('');
-      out.push(v);
+      emit(v,i);
     }
-    if (mathBlock) out.push(...mathBlock);
-    return { prepared: out.join('\n'), expressions, frontmatter };
+    if (mathBlock) mathBlock.forEach((line,j)=>emit(line,mathStart+j));
+    return { prepared: out.join('\n'), expressions, frontmatter, sourceLines };
   }
   function sanitize(html) {
     const template = document.createElement('template');
@@ -175,6 +179,7 @@
       const isFold = matched[2] === '+' || matched[2] === '-';
       const outer = document.createElement(isFold ? 'details' : 'div');
       outer.className = `obsidian-callout obsidian-callout--${type}`;
+      if(blockquote.dataset.sourceLine!==undefined)outer.dataset.sourceLine=blockquote.dataset.sourceLine;
       if (isFold && matched[2] === '+') outer.open = true;
       const heading = document.createElement(isFold ? 'summary' : 'div');
       heading.className = 'obsidian-callout-title';
@@ -191,6 +196,7 @@
     if (frontmatter === null) return false;
     const details = document.createElement('details');
     details.className = 'obsidian-properties';
+    details.dataset.sourceLine='0';
     const summary = document.createElement('summary');
     summary.textContent = 'Note properties (YAML)';
     const pre = document.createElement('pre');
@@ -201,24 +207,55 @@
   }
   function render(text, container, options = {}) {
     if (!global.marked || typeof global.marked.parse !== 'function') throw new Error('Offline marked.js library is missing.');
-    const { prepared, expressions, frontmatter } = prepareSource(text);
-    const html = global.marked.parse(prepared, { gfm: true, breaks: false, headerIds: false, mangle: false });
-    const fragment = sanitize(html);
+    const { prepared, expressions, frontmatter, sourceLines } = prepareSource(text);
+    const config={...global.marked.getDefaults(),gfm:true,breaks:true,headerIds:false,mangle:false};
+    // Lex the entire document once (including reference link definitions),
+    // then record the original source line of each top-level rendered block.
+    // Marked expands leading tabs; mirror that preprocessing for raw offsets.
+    const normalized=prepared.replace(/^( *)(\t+)/gm,(_,spaces,tabs)=>spaces+'    '.repeat(tabs.length));
+    const tokens=global.marked.lexer(normalized,config);
+    const fragment=document.createDocumentFragment();
+    let offset=0,preparedLine=0;
+    for(const token of tokens){
+      const raw=token.raw||'';
+      // Some reference definitions are consumed without emitting a token.
+      const found=normalized.indexOf(raw,offset);
+      const start=found>=0?found:offset;
+      preparedLine+=(normalized.slice(offset,start).match(/\n/g)||[]).length;
+      const line=sourceLines[preparedLine];
+      const count=(raw.match(/\n/g)||[]).length;
+      const endLine=preparedLine+(raw.trimEnd().match(/\n/g)||[]).length;
+      if(token.type!=='space'){
+        const block=sanitize(global.marked.parser([token],config));
+        for(const element of block.children){
+          if(line!==undefined)element.dataset.sourceLine=String(line);
+          // Keep the individual lines of adjacent standalone embeds so
+          // each gets its own scroll anchor after splitting the paragraph.
+          if(token.type==='paragraph')element.dataset.sourceLines=JSON.stringify(
+            sourceLines.slice(preparedLine,endLine+1));
+        }
+        fragment.append(block);
+      }
+      offset=start+raw.length;preparedLine+=count;
+    }
     const attachmentNodes = markAttachments(fragment);
     // Adjacent standalone embeds share a Markdown paragraph when there is no
     // blank line. Give each block its own holder so images are centered even
     // between Canvas/draw.io/PDF embeds; inline images in prose stay inline.
     for(const paragraph of Array.from(fragment.querySelectorAll('p'))){
-      const nodes=Array.from(paragraph.childNodes).filter(node=>node.nodeType!==3||node.textContent.trim());
+      const nodes=Array.from(paragraph.childNodes).filter(node=>node.nodeType===3?node.textContent.trim():node.nodeName!=='BR');
       if(!nodes.length||!nodes.every(node=>node.nodeType===1&&
         (node.localName==='img'||node.classList.contains('wiki-attachment-embed'))))continue;
-      const blocks=nodes.map(node=>{
+      const mapped=JSON.parse(paragraph.dataset.sourceLines||'[]');
+      const blocks=nodes.map((node,i)=>{
         const block=document.createElement('p');
+        if(paragraph.dataset.sourceLine!==undefined)block.dataset.sourceLine=String(mapped.length===nodes.length?mapped[i]:paragraph.dataset.sourceLine);
         if(node.localName==='img')block.className='wiki-image-frame';
         block.append(node);return block;
       });
       paragraph.replaceWith(...blocks);
     }
+    fragment.querySelectorAll('[data-source-lines]').forEach(el=>delete el.dataset.sourceLines);
     restoreMath(fragment, expressions);
     const callouts = enhanceCallouts(fragment);
     const properties = prependFrontmatter(fragment, frontmatter);
@@ -227,6 +264,7 @@
       if (/\blanguage-(?:mermaid|abc)\b/.test(code.className)) {
         const warn = document.createElement('div');
         warn.className = 'unsupported';
+        if(code.parentNode.dataset.sourceLine!==undefined)warn.dataset.sourceLine=code.parentNode.dataset.sourceLine;
         warn.textContent = code.className.includes('mermaid')
           ? 'Mermaid is missing. See docs/RENDERERS.md. Source content is preserved.'
           : 'ABCjs is missing. See docs/RENDERERS.md. Source content is preserved.';
