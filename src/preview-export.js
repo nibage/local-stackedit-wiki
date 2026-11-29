@@ -67,7 +67,7 @@
     .wiki-export-preview :is(.wiki-export-attachment-label,.wiki-attachment-embed > .attachment-label) {
       display:block!important;box-sizing:border-box!important;width:auto!important;height:auto!important;
       min-height:0!important;max-width:100%!important;margin:0 0 8px!important;padding:0!important;
-      color:var(--export-frame-label)!important;font-size:var(--export-reader-size,.85em)!important;font-weight:400!important;
+      color:var(--export-frame-label)!important;font-size:.85em!important;font-weight:400!important;
       overflow-wrap:anywhere!important;white-space:normal!important;
     }
     .wiki-export-preview .wiki-export-pdf-pages > img {
@@ -749,8 +749,6 @@
     const width=Math.max(760,Math.round(source.clientWidth || source.getBoundingClientRect().width || 900));
     const innerWidth=Math.max(1,width-(parseFloat(renderedStyle.paddingLeft)||0)-(parseFloat(renderedStyle.paddingRight)||0));
     const centered=source.ownerDocument.documentElement.dataset.centered!=='false';
-    const userSize=source.ownerDocument.documentElement.style.getPropertyValue('--wiki-user-text-size').trim();
-    if(userSize)cloned.style.setProperty('--export-reader-size',userSize);
     const rootStyle=source.ownerDocument.defaultView.getComputedStyle(source.ownerDocument.documentElement);
     for(const key of ['width','min-width','max-width','margin-left','margin-right','padding-left','padding-right'])
       cloned.style.removeProperty(key);
