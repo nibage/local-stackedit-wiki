@@ -150,7 +150,6 @@
    inheriting the surrounding proportional prose or an old variant face. */
 :root[data-theme="stackedit"] .markdown-preview .MathJax_MathML math {
   font-family:"Cambria Math","STIX Two Math","Latin Modern Math",math;
-  font-size:1.1em;
 }
 /* Native MathML must use its actual math font for operators and ordinary
    upright symbols too (MathJax 2 can otherwise inherit legacy text faces).

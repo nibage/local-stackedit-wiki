@@ -88,6 +88,21 @@
   }
 }
 
+/* Size math relative to the surrounding preview text, independent of theme.
+   NativeMML can apply an inline font-size correction to its wrapper; use
+   the actual reader text size as the baseline instead. Only the root
+   math element is scaled, so scripts and fractions keep native proportions. */
+.markdown-preview .MathJax_MathML {
+  font-size:100%!important;
+}
+.markdown-preview .MathJax_MathML math {
+  font-size:1em;
+}
+.markdown-preview .MathJax_MathML math[display="block"],
+.markdown-preview div.MathJax_MathML math {
+  font-size:1.5em;
+}
+
 /* MathJax 2 NativeMML centres display math by default. Match the user's
    document Center preference without changing inline formula layout. */
 :root[data-centered="false"] .markdown-preview .MathJax_Display,
