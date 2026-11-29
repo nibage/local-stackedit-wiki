@@ -234,3 +234,16 @@
   font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",system-ui,sans-serif;
   font-size:15px; font-weight:400; line-height:1.25;
 }
+
+/* Search/Links use the same history action. Reserve its footprint even
+   when hidden so the search caption never jumps as history changes. */
+.sidebar .sidebar-back-slot{display:flex;align-items:center;justify-content:flex-end;flex:0 0 57px;min-height:25px;}
+.sidebar .search-title-row{gap:4px;}
+.sidebar .search-title-row .search-label{flex:1;min-width:0;margin:0;}
+.sidebar .sidebar-history-back{white-space:nowrap;color:var(--accent)!important;}
+:root[data-theme="stackedit"] .sidebar .sidebar-history-back{color:#0c93e4!important;}
+.sidebar .result-item{position:relative;padding-right:24px;}
+.sidebar .result-open-arrow{position:absolute;right:5px;top:50%;transform:translateY(-50%);visibility:hidden;color:var(--accent);font-size:15px;line-height:1;}
+.sidebar .result-item.result-armed{background:color-mix(in srgb,var(--accent) 10%,var(--panel));}
+.sidebar .result-item.result-armed .result-open-arrow{visibility:visible;}
+:root[data-theme="stackedit"] .sidebar .result-open-arrow{color:#0c93e4;}

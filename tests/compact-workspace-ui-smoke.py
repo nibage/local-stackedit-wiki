@@ -161,6 +161,15 @@ with sync_playwright() as pw:
         }""",arg=section)
     heading_alignment(75,'editor')
     heading_alignment(29,'preview')
+    # A tall first paragraph used to make the hard top=0 override snap
+    # the opposite pane. Compare two near-top editor positions.
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.scrollTo(null,2)")
+    page.wait_for_timeout(120)
+    top_before=page.locator('#preview').evaluate('el=>el.scrollTop')
+    page.evaluate("()=>window.LocalWikiDebug.editor.cm.scrollTo(null,0)")
+    page.wait_for_timeout(120)
+    assert page.locator('#preview').evaluate('el=>el.scrollTop')<2
+    assert top_before<150,top_before
     # Reproduce a document with multiple very tall embeds near the end.
     # The editor reaches its bottom while the preview still has several
     # screens to read. Reaching that boundary must not snap to the end.

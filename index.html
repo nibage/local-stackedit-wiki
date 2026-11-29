@@ -97,19 +97,19 @@
         <div class="tree-expand-controls" role="group" aria-label="Folder expansion"><button id="expand-all" type="button" disabled>Expand all</button><button id="collapse-all" type="button" disabled>Collapse all</button></div>
       </section>
       <section id="side-search" class="sidebar-panel" hidden>
-        <label class="search-label" for="fulltext-query">Search all wiki contents</label>
+        <div class="toc-title-row search-title-row"><label class="search-label" for="fulltext-query">Search all wiki contents</label><span class="sidebar-back-slot"><button id="search-back" class="toc-back sidebar-history-back" type="button" title="Back to previous note and position" aria-label="Back to previous note" hidden>← Back</button></span></div>
         <div class="fulltext-controls"><input id="fulltext-query" type="search" placeholder="Words or phrase…"><button id="fulltext-run" type="button">Search</button></div>
         <div class="panel-note" id="fulltext-status">Searches local Markdown files; no content is sent anywhere.</div>
         <div id="fulltext-results" class="panel-results" role="region" aria-label="Search results"></div>
       </section>
       <section id="side-links" class="sidebar-panel" hidden>
-        <div class="toc-title-row"><h3>Out-links</h3><button id="nav-back" class="toc-back" type="button" title="Back to previous note" aria-label="Back to previous note" hidden>← Back</button></div>
+        <div class="toc-title-row"><h3>Out-links</h3><span class="sidebar-back-slot"><button id="nav-back" class="toc-back sidebar-history-back" type="button" title="Back to previous note and position" aria-label="Back to previous note" hidden>← Back</button></span></div>
         <div id="outlinks-results" class="panel-results" role="region" aria-label="Links from this note"></div>
         <h3>In-links</h3>
         <div id="backlinks-results" class="panel-results" role="region" aria-label="Links to this note"></div>
       </section>
       <section id="side-toc" class="sidebar-panel" hidden>
-        <div class="toc-title-row"><h3>Table of contents</h3><button id="toc-back" class="toc-back" type="button" title="Back to previous note" aria-label="Back to previous note" hidden>← Back</button></div>
+        <div class="toc-title-row"><h3>Table of contents</h3></div>
         <div id="toc" class="panel-results"><p class="empty">Open a note.</p></div>
       </section>
     </aside>

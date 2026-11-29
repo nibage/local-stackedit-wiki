@@ -57,6 +57,15 @@ with sync_playwright() as pw:
     page.locator('#outlinks-results .result-item').click()
     assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==2
     assert page.locator('#preview a.wiki-link-location').count()==1
+    assert page.locator('#outlinks-results .result-armed .result-open-arrow').is_visible()
+    page.locator('#outlinks-results .result-item').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Docs/Other.md'")
+    assert page.locator('#side-links').is_visible()
+    assert page.locator('#nav-back').is_visible()
+    page.locator('#nav-back').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
+    assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==2
+    assert page.locator('#side-links').is_visible()
     page.locator('[data-side="toc"]').click()
     assert page.locator('#toc .toc-item').count()==1
     assert page.locator('#side-toc h3').inner_text()=='Table of contents'
@@ -64,18 +73,49 @@ with sync_playwright() as pw:
     assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==0
     page.locator('[data-side="links"]').click()
     assert 'Other.md' in page.locator('#backlinks-results').inner_text()
-    page.locator('#backlinks-results .result-item').first.click()
+    incoming=page.locator('#backlinks-results .result-item').first
+    incoming.click()
+    assert page.locator('#filename').inner_text()=='Home.md'
+    assert incoming.locator('.result-open-arrow').is_visible()
+    incoming.click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Docs/Other.md'")
     assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==2
     assert page.locator('#preview a.wiki-link-location').count()==1
-    # Navigating an incoming link exposes its full path in the file tree.
-    assert page.locator('#side-files').is_visible()
-    assert page.locator('.tree-row[aria-label="Docs/Other.md"]').is_visible()
+    assert page.locator('#side-links').is_visible()
     assert page.locator('.tree-row[aria-label="Docs/Other.md"]').get_attribute('class').find('selected')>=0
     assert page.locator('#toolbar-back').is_visible()
     page.locator('#toolbar-back').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
+    assert page.locator('#side-links').is_visible()
+    assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==0
     assert not page.locator('#toolbar-back').is_visible()
+    assert not page.locator('#nav-back').is_visible()
+    # Search has identical select/open behavior and the same history stack.
+    page.locator('[data-side="search"]').click()
+    page.locator('#fulltext-query').fill('Other')
+    page.locator('#fulltext-run').click()
+    local=page.locator('#fulltext-results .result-item',has_text='Home.md:3')
+    local.wait_for()
+    local.click()
+    assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==2
+    assert not local.locator('.result-open-arrow').is_visible()
+    external=page.locator('#fulltext-results .result-item',has_text='Docs/Other.md:1')
+    external.click()
+    assert page.locator('#filename').inner_text()=='Home.md'
+    assert external.locator('.result-open-arrow').is_visible()
+    page.locator('#theme-select').select_option('stackedit')
+    external.click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Docs/Other.md'")
+    assert page.locator('#side-search').is_visible()
+    assert page.locator('#search-back').is_visible()
+    assert page.locator('#search-back').evaluate('el=>getComputedStyle(el).color')=='rgb(12, 147, 228)'
+    assert page.locator('#fulltext-query').input_value()=='Other'
+    page.locator('#search-back').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")
+    assert page.locator('#side-search').is_visible()
+    assert page.evaluate("document.querySelector('.CodeMirror').CodeMirror.getCursor().line")==2
+    assert not page.locator('#toolbar-back').is_visible()
+    assert page.locator('#toc-back').count()==0
     page.locator('[data-side="files"]').click()
     page.locator('.tree-row[aria-label="Orphan.md"]').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Orphan.md'")
