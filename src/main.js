@@ -10,7 +10,7 @@
     mode: $('mode'), rootName: $('root-name'), count: $('count'), grid: $('editor-grid')
   };
   const editor = window.LocalWikiEditor.make(ui.editor);
-  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:()=>{stopPreviewPositionTracking();scrollSyncEcho.editor=scrollSyncEcho.preview=null;}});
+  const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:beginCenteredNavigation,afterNavigate:syncCenteredMatch});
   const wikiIndex = window.LocalWikiIndex.createIndex(bridge);
   let indexPromise = null;
   let activePath = null, originalText = '', fingerprint = null, lineEnding = '\n', hasBOM = false;
@@ -521,7 +521,9 @@
   }
   function notice(message, variant = '') {
     clearTimeout(noticeTimer);
-    ui.notice.textContent = message;
+    const messageText=document.createElement('span');
+    messageText.className='notice-text';messageText.textContent=message;
+    ui.notice.replaceChildren(messageText);
     ui.notice.title = message; // Full message remains available when header space is limited.
     ui.notice.className = `notice ${variant}`.trim();
     ui.notice.hidden = false;
@@ -801,9 +803,47 @@
     if (resolved && !/\.(md|markdown)$/i.test(resolved) && bridge.hasFile(`${resolved}.md`)) return `${resolved}.md`;
     return null;
   }
+  // Center deliberate navigation independently of continuous scroll sync.
+  let centeredNavigationFrame=0;
+  function beginCenteredNavigation(){
+    stopPreviewPositionTracking();themeScrollRestore=null;
+    scrollSyncLock=true;scrollSyncEcho.editor=scrollSyncEcho.preview=null;
+    const frame=++centeredNavigationFrame;
+    requestAnimationFrame(()=>{
+      if(frame!==centeredNavigationFrame)return;
+      scrollSyncEcho.editor=editor.cm.getScrollInfo().top;
+      scrollSyncEcho.preview=ui.preview.scrollTop;
+      scrollSyncLock=false;
+    });
+  }
+  function centerEditorLine(line,ch=0){
+    const cm=editor.cm,pos={line:Math.max(cm.firstLine(),Math.min(cm.lastLine(),line)),ch:Math.max(0,ch)};
+    cm.scrollIntoView(pos,0);
+    const rect=cm.charCoords(pos,'local'),info=cm.getScrollInfo();
+    cm.scrollTo(null,Math.max(0,(rect.top+rect.bottom-info.clientHeight)/2));
+  }
+  function centerPreviewRect(rect){
+    if(!rect)return;
+    const root=ui.preview,bounds=root.getBoundingClientRect();
+    root.scrollTop+=rect.top-bounds.top-root.clientTop+(rect.height-root.clientHeight)/2;
+  }
+  function centerPreviewElement(el){if(el)centerPreviewRect(el.getBoundingClientRect());}
+  function syncCenteredMatch(origin,position){
+    if(!scrollSyncActive())return;
+    const cm=editor.cm,info=cm.getScrollInfo(),points=scrollAnchors(info);
+    if(points.length<2)return;
+    if(origin==='editor'){
+      const rect=cm.charCoords(position,'local');
+      ui.preview.scrollTop=Math.max(0,mappedScroll(points,'editor',(rect.top+rect.bottom)/2)-ui.preview.clientHeight/2);
+    }else{
+      const bounds=ui.preview.getBoundingClientRect();
+      const y=ui.preview.scrollTop+position.top-bounds.top-ui.preview.clientTop+position.height/2;
+      cm.scrollTo(null,Math.max(0,mappedScroll(points,'preview',y)-info.clientHeight/2));
+    }
+  }
   function jumpToHeading(anchor) {
     if (anchor === null || anchor === '') return true;
-    cancelManualPreviewRestore();
+    beginCenteredNavigation();
     const h = window.LocalWikiNavigation.findHeading(ui.preview, anchor);
     if (!h) {
       notice(`Heading not found in note: ${anchor}`, 'error');
@@ -812,7 +852,7 @@
     // Heading links should behave like in-links/out-links: never change
     // the user's chosen Editor / Side by side / Preview layout.
     if (selectedMode !== 'edit')
-      h.scrollIntoView({ behavior: 'instant', block: 'start' });
+      centerPreviewElement(h);
     if (selectedMode !== 'preview') {
       const heads=Array.from(ui.preview.querySelectorAll('h1,h2,h3,h4,h5,h6'));
       const lines=editor.getValue().split('\n');
@@ -830,8 +870,8 @@
       }
       if(sourceLine!==null){
         editor.cm.setCursor(sourceLine,Math.max(0,lines[sourceLine].search(/\S/)));
-        editor.cm.scrollIntoView({line:sourceLine,ch:0},70);
         editor.focus();
+        centerEditorLine(sourceLine,0);
       }
     }
     return true;
@@ -2488,6 +2528,47 @@
     if(previewPosition)stopPreviewPositionTracking();
     writeSyncedTop('preview',next);
   },{passive:false,capture:true});
+  // A single text click centers its line. Cancel the deferred action for
+  // typing, double-click, dragging a selection or further scrolling.
+  let clickCenterTimer=null;
+  const cancelClickCenter=()=>{clearTimeout(clickCenterTimer);clickCenterTimer=null;};
+  for(const pane of [editor.cm.getWrapperElement(),ui.preview]){
+    for(const event of ['pointerdown','wheel','keydown','touchstart','dblclick'])
+      pane.addEventListener(event,cancelClickCenter,{capture:true,passive:true});
+  }
+  function queueClickCenter(action){
+    cancelClickCenter();
+    const path=activePath,sequence=renderSequence,mode=selectedMode;
+    clickCenterTimer=setTimeout(()=>{
+      clickCenterTimer=null;
+      if(activePath!==path||renderSequence!==sequence||selectedMode!==mode||document.querySelector('dialog[open]'))return;
+      action();
+    },250);
+  }
+  editor.cm.getWrapperElement().addEventListener('click',event=>{
+    if(!activePath||event.button!==0||event.detail!==1||event.shiftKey||event.ctrlKey||event.metaKey||event.altKey||
+       !event.target.closest('.CodeMirror-code')||editor.cm.somethingSelected())return;
+    const pos=editor.cm.getCursor();
+    queueClickCenter(()=>{
+      if(editor.cm.somethingSelected()||CodeMirror.cmpPos(pos,editor.cm.getCursor())!==0)return;
+      beginCenteredNavigation();centerEditorLine(pos.line,pos.ch);syncCenteredMatch('editor',pos);
+    });
+  });
+  ui.preview.addEventListener('click',event=>{
+    if(!activePath||event.button!==0||event.detail!==1||event.shiftKey||event.ctrlKey||event.metaKey||event.altKey||
+       event.target.closest('a,button,input,label,select,textarea,summary,svg,math,img,video,audio,iframe,.wiki-structured-embed,.wiki-task-checkbox')||
+       !window.getSelection()?.isCollapsed)return;
+    const range=document.caretRangeFromPoint?.(event.clientX,event.clientY);
+    if(!range||range.startContainer.nodeType!==Node.TEXT_NODE||!ui.preview.contains(range.startContainer))return;
+    const rect=range.getBoundingClientRect();
+    if(!rect.height||event.clientY<rect.top-2||event.clientY>rect.bottom+2)return;
+    queueClickCenter(()=>{
+      if(!window.getSelection()?.isCollapsed||!range.startContainer.isConnected)return;
+      beginCenteredNavigation();
+      centerPreviewRect(range.getBoundingClientRect());
+      syncCenteredMatch('preview',range.getBoundingClientRect());
+    });
+  });
   editor.cm.on('scroll',()=>synchronizeScroll('editor'));
   ui.preview.addEventListener('scroll',()=>synchronizeScroll('preview'),{passive:true});
   $('scroll-sync-toggle').addEventListener('click',()=>{
@@ -2510,13 +2591,18 @@
   });
   function revealCaretInPreview(){
     if(!activePath)return;
-    stopPreviewPositionTracking();
+    beginCenteredNavigation();
     const cm=editor.cm,info=cm.getScrollInfo(),line=cm.getCursor().line;
     const points=scrollAnchors(info);
     const y=cm.heightAtLine(line,'local');
     // Keep the source and caret where they are. Unlike continuous sync,
     // use the actual caret line instead of the editor's viewport top.
-    const top=points.length>2?mappedScroll(points,'editor',y)-24:
+    const block=previewBlockAtLine(line);
+    const source=block?syncSourceHandles.get(Number(block.dataset.sourceLine)):null;
+    if(source&&cm.getLineNumber(source)===line&&block.getBoundingClientRect().height<=ui.preview.clientHeight){
+      centerPreviewElement(block);return;
+    }
+    const top=points.length>2?mappedScroll(points,'editor',y)-ui.preview.clientHeight/2:
       ui.preview.scrollTop;
     writeSyncedTop('preview',Math.max(0,Math.min(ui.preview.scrollHeight-ui.preview.clientHeight,top)));
   }
@@ -2631,17 +2717,17 @@
       button.style.paddingLeft=`${8+(depth-1)*10}px`;
       button.textContent=h.textContent.trim();
       button.addEventListener('click',()=>{
-        cancelManualPreviewRestore();
+        beginCenteredNavigation();
         // TOC navigation preserves the active layout. Preview-only scrolls
         // the reader; editor-only positions the caret; split updates both.
         if(selectedMode!=='edit')
-          h.scrollIntoView({behavior:'instant',block:'center'});
+          centerPreviewElement(h);
         if(selectedMode!=='preview'){
           if(sourceLine!==null){
             const ch=lines[sourceLine].search(/\S/);
             editor.cm.setCursor(sourceLine,Math.max(0,ch));
-            editor.cm.scrollIntoView({line:sourceLine,ch:0},75);
             editor.focus();
+            centerEditorLine(sourceLine,0);
           } else {
             notice('This heading is generated by Markdown and has no exact source line.');
           }
@@ -2692,7 +2778,7 @@
       range.setStart(node, at); range.setEnd(node, at + term.length);
       const mark = document.createElement('mark'); mark.className = 'wiki-search-hit';
       range.surroundContents(mark);
-      mark.scrollIntoView({ behavior: 'instant', block: 'center' });
+      centerPreviewElement(mark);
       return true;
     }
     return false;
@@ -2709,21 +2795,21 @@
   async function openResult(path, line, query = '') {
     const opened = path===activePath||await navigateTo(path);
     if (!opened || activePath !== path) return;
-    stopPreviewPositionTracking();
+    beginCenteredNavigation();
     if (selectedMode === 'preview') {
       if (!highlightPreviewQuery(query,line)) {
-        previewBlockAtLine(line-1)?.scrollIntoView({behavior:'instant',block:'center'});
+        centerPreviewElement(previewBlockAtLine(line-1));
         notice('The note is open in preview, but the exact term was not found in rendered Markdown (it may occur only in source syntax).');
       }
       return;
     }
     if (Number.isInteger(line)) {
       editor.cm.setCursor(Math.max(0, line - 1), 0);
-      editor.cm.scrollIntoView({ line: Math.max(0, line - 1), ch: 0 }, 70);
       editor.focus();
+      centerEditorLine(line-1,0);
     }
     if(selectedMode==='split'&&query&&!highlightPreviewQuery(query,line))
-      previewBlockAtLine(line-1)?.scrollIntoView({behavior:'instant',block:'center'});
+      centerPreviewElement(previewBlockAtLine(line-1));
   }
   async function doFulltext() {
     const query = $('fulltext-query').value.trim();
@@ -2750,7 +2836,7 @@
     const found = matches[link.ordinal] || matches.find(a=>a.textContent.trim() === link.label);
     if (!found) return false;
     found.classList.add('wiki-link-location');
-    found.scrollIntoView({ behavior:'instant', block:'center' });
+    centerPreviewElement(found);
     return true;
   }
   async function goToLinkOccurrence(link) {
@@ -2759,14 +2845,15 @@
     if (!link || !bridge.hasFile(link.path)) return;
     const opened=link.path === activePath || await navigateTo(link.path);
     if (!opened || activePath !== link.path) return;
-    stopPreviewPositionTracking();
+    beginCenteredNavigation();
     if (selectedMode !== 'preview') {
       const line=Math.max(0,link.line-1), ch=Math.max(0,link.column);
       editor.cm.setCursor(line,ch);
-      editor.cm.scrollIntoView({line,ch},70);
       editor.focus();
+      centerEditorLine(line,ch);
     }
     if (selectedMode !== 'edit' && !highlightLinkInPreview(link)) {
+      centerPreviewElement(previewBlockAtLine(link.line-1));
       notice('The source link is at line '+link.line+'; it has no rendered anchor in the preview.');
     }
   }

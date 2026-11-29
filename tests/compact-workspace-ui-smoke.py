@@ -79,6 +79,10 @@ with sync_playwright() as pw:
     bar.locator('.note-find-number').fill('42')
     bar.locator('.note-find-number').press('Enter')
     assert bar.locator('.note-find-count').inner_text()=='42 / 165'
+    page.wait_for_function("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm,info=cm.getScrollInfo(),r=cm.charCoords(cm.getCursor('from'),'local');
+      return Math.abs((r.top+r.bottom)/2-info.top-info.clientHeight/2)<4;
+    }""")
     bar.locator('.note-find-next').click()
     assert bar.locator('.note-find-count').inner_text()=='43 / 165'
     bar.locator('.note-find-prev').click()
@@ -94,6 +98,7 @@ with sync_playwright() as pw:
     bar.locator('.note-find-go').click()
     assert bar.locator('.note-find-count').inner_text()=='100 / 165'
     assert page.evaluate("CSS.highlights.get('wiki-find-current').size")==1
+    page.wait_for_function("""()=>{const p=document.querySelector('#preview'),r=[...CSS.highlights.get('wiki-find-current')][0].getBoundingClientRect(),b=p.getBoundingClientRect();return Math.abs(r.top+r.height/2-b.top-p.clientHeight/2)<4;}""")
     bar.locator('.note-find-close').click()
     assert bar.count()==0
     assert page.evaluate("!CSS.highlights.has('wiki-find-all')")
@@ -250,7 +255,7 @@ with sync_playwright() as pw:
     page.locator('#view-split').click()
     page.wait_for_function("""()=>{
       const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75');
-      return Math.abs(h.getBoundingClientRect().top-p.getBoundingClientRect().top-24)<5;
+      const r=h.getBoundingClientRect();return Math.abs(r.top+r.height/2-p.getBoundingClientRect().top-p.clientHeight/2)<5;
     }""")
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_top)<2
