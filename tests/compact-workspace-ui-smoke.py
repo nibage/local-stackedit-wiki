@@ -224,6 +224,24 @@ with sync_playwright() as pw:
     assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
     assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-editor_top)<2
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
+    # Changing typography must preserve the visible source line and the
+    # preview's independent reading block with sync disabled.
+    page.evaluate("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+      const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 36');
+      cm.scrollTo(null,cm.heightAtLine(260,'local')+3);
+      p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-20;
+    }""")
+    page.wait_for_timeout(100)
+    line_expr="()=>{const cm=window.LocalWikiDebug.editor.cm;return cm.lineAtHeight(cm.getScrollInfo().top,'local')}"
+    offset_expr="()=>{const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 36');return h.getBoundingClientRect().top-p.getBoundingClientRect().top}"
+    line_before=page.evaluate(line_expr)
+    offset_before=page.evaluate(offset_expr)
+    for theme in ['dark','stackedit','light','stackedit']:
+        page.locator('#theme-select').select_option(theme)
+        page.wait_for_timeout(150)
+        assert abs(page.evaluate(line_expr)-line_before)<=1
+        assert abs(page.evaluate(offset_expr)-offset_before)<5
     # Preserve the typed newline across all themes without changing
     # paragraphs, fenced code or consecutive standalone attachments.
     for theme in ['light','dark','stackedit']:
@@ -241,6 +259,14 @@ with sync_playwright() as pw:
         assert result['headings']==[3,17],result
         assert result['embeds']==[10,11,12],result
         assert result['callout']==14,result
+        tasks=page.evaluate(r"""()=>{
+          const host=document.createElement('div');
+          window.LocalWikiRender.render('- [ ] item\n- [x] done\n\n<input type="text" onfocus="alert(1)">',host);
+          return {states:[...host.querySelectorAll('.wiki-task-checkbox')].map(e=>[e.textContent,e.getAttribute('aria-checked')]),
+            inputs:host.querySelectorAll('input').length};
+        }""")
+        assert tasks['states']==[['☐','false'],['☑','true']],tasks
+        assert tasks['inputs']==0,tasks
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
     page.locator('#view-edit').click()
     assert page.locator('#scroll-sync-toggle').is_disabled()

@@ -152,7 +152,7 @@
 :root{--wiki-back-color:#bd3c39;}
 :root[data-theme="dark"]{--wiki-back-color:#f0a34a;}
 :root[data-theme="stackedit"]{--wiki-back-color:#0c93e4;}
-:root[data-theme] :is(#toolbar-back,#nav-back,#toc-back){color:var(--wiki-back-color)!important;border-color:var(--wiki-back-color)!important;background:color-mix(in srgb,var(--wiki-back-color) 12%,var(--panel))!important;}
+:root[data-theme] :is(#toolbar-back,#nav-back,#search-back){color:var(--wiki-back-color)!important;border-color:var(--wiki-back-color)!important;background:color-mix(in srgb,var(--wiki-back-color) 12%,var(--panel))!important;}
 
 /* One interaction accent per active theme. */
 :root[data-theme="light"]{--accent:#bd3c39;--accent-strong:#922e2b;}
@@ -235,3 +235,6 @@
 .canvas-editor .canvas-editor-zoom input.viewer-zoom-input{
   flex-basis:40px;width:40px!important;max-width:40px!important;font-size:11px!important;
 }
+
+/* Search and Links share the same filled Back button in StackEdit. */
+:root[data-theme="stackedit"] .sidebar :is(#nav-back,#search-back){background:#0c93e4!important;border-color:#0c93e4!important;color:#fff!important;}

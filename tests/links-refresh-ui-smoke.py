@@ -108,7 +108,10 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#filename').textContent==='Docs/Other.md'")
     assert page.locator('#side-search').is_visible()
     assert page.locator('#search-back').is_visible()
-    assert page.locator('#search-back').evaluate('el=>getComputedStyle(el).color')=='rgb(12, 147, 228)'
+    assert page.locator('#search-back').evaluate('el=>getComputedStyle(el).color')=='rgb(255, 255, 255)'
+    button_style="el=>{const s=getComputedStyle(el);return [s.color,s.backgroundColor,s.borderColor]}"
+    assert page.locator('#search-back').evaluate(button_style)==page.locator('#nav-back').evaluate(button_style)
+    assert page.locator('#search-back').evaluate('el=>getComputedStyle(el).backgroundColor')=='rgb(12, 147, 228)'
     assert page.locator('#fulltext-query').input_value()=='Other'
     page.locator('#search-back').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Home.md'")

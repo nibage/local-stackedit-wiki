@@ -101,6 +101,21 @@
       if (node.nodeType === Node.COMMENT_NODE) { node.remove(); return; }
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       const tag = node.tagName;
+      // Marked emits disabled inputs for GFM tasks. Convert only those
+      // inside a list item into inert, export-safe text. Never retain an
+      // input element, arbitrary attributes, event handlers or form state.
+      if(tag==='INPUT'&&node.getAttribute('type')?.toLowerCase()==='checkbox'&&
+         node.hasAttribute('disabled')&&node.parentElement?.closest('li')){
+        const checked=node.hasAttribute('checked');
+        const box=document.createElement('span');
+        box.className='wiki-task-checkbox';
+        box.setAttribute('role','checkbox');
+        box.setAttribute('aria-checked',String(checked));
+        box.setAttribute('aria-disabled','true');
+        box.textContent=checked?'☑':'☐';
+        node.replaceWith(box);
+        return;
+      }
       if (REMOVE.has(tag)) { node.remove(); return; }
       if (!ALLOWED.has(tag)) {
         const fragment = document.createDocumentFragment();

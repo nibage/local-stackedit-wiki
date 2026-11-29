@@ -242,8 +242,14 @@
 .sidebar .search-title-row .search-label{flex:1;min-width:0;margin:0;}
 .sidebar .sidebar-history-back{white-space:nowrap;color:var(--accent)!important;}
 :root[data-theme="stackedit"] .sidebar .sidebar-history-back{color:#0c93e4!important;}
-.sidebar .result-item{position:relative;padding-right:24px;}
-.sidebar .result-open-arrow{position:absolute;right:5px;top:50%;transform:translateY(-50%);visibility:hidden;color:var(--accent);font-size:15px;line-height:1;}
+ .sidebar .result-item{position:relative;padding-right:33px;}
+ .sidebar .result-open-arrow{position:absolute;right:5px;top:50%;transform:translateY(-50%);visibility:hidden;display:grid;place-items:center;box-sizing:border-box;width:24px;height:24px;border:1px solid var(--wiki-back-color,var(--accent));border-radius:5px;background:color-mix(in srgb,var(--wiki-back-color,var(--accent)) 18%,var(--panel));color:var(--wiki-back-color,var(--accent));font-size:17px;font-weight:700;line-height:1;}
 .sidebar .result-item.result-armed{background:color-mix(in srgb,var(--accent) 10%,var(--panel));}
 .sidebar .result-item.result-armed .result-open-arrow{visibility:visible;}
-:root[data-theme="stackedit"] .sidebar .result-open-arrow{color:#0c93e4;}
+:root[data-theme="stackedit"] .sidebar .result-open-arrow{color:#fff;background:#0c93e4;border-color:#0c93e4;}
+/* Inert GFM task glyphs survive both the sanitizer and offline export. */
+.markdown-preview .wiki-task-checkbox{
+  display:inline-block;min-width:1em;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;
+  font-size:1em;line-height:1;vertical-align:baseline;
+}
+.markdown-preview li:has(> .wiki-task-checkbox),.markdown-preview li:has(> p > .wiki-task-checkbox){list-style-type:none;}

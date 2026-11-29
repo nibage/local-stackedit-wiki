@@ -36,6 +36,7 @@
   let previewPosition = null, previewPositionObserver = null;
   let previewPositionScheduled = false;
   let previewPositionResizeObserver=null, previewPositionExpiry=null;
+  let themeScrollRestore=null;
   function stopPreviewPositionTracking() {
     previewPositionObserver?.disconnect();
     previewPositionObserver = null;
@@ -191,12 +192,71 @@
     document.documentElement.style.setProperty('--wiki-global-preview-size',getComputedStyle(ui.preview).fontSize);
     document.documentElement.style.setProperty('--wiki-global-preview-family',getComputedStyle(ui.preview).fontFamily);
   }
-  function applyTheme() {
-    document.documentElement.dataset.theme = themeSelect.value === 'system'
-      ? (mediaDark.matches ? 'dark' : 'light') : themeSelect.value;
-    editor.setFormattingHighlight(document.documentElement.dataset.theme==='stackedit');
-    updateGlobalViewerSize();
+  function captureThemeScroll(){
+    const cm=editor.cm,info=cm.getScrollInfo();
+    const line=cm.lineAtHeight(info.top,'local');
+    const lineTop=cm.heightAtLine(line,'local');
+    const nextTop=line<cm.lastLine()?cm.heightAtLine(line+1,'local'):info.height;
+    const rect=ui.preview.getBoundingClientRect();
+    const block=Array.from(ui.preview.children).find(el=>el.getBoundingClientRect().bottom>rect.top+1);
+    const box=block?.getBoundingClientRect();
+    const offset=box?box.top-rect.top:0;
+    return {path:activePath,sequence:renderSequence,mode:selectedMode,
+      line,left:info.left,editorTop:info.top,
+      lineFraction:Math.max(0,Math.min(1,(info.top-lineTop)/Math.max(1,nextTop-lineTop))),
+      block,offset,blockFraction:box&&offset<0?Math.min(1,-offset/Math.max(1,box.height)):null,
+      previewTop:ui.preview.scrollTop};
   }
+  function restoreThemeScroll(position){
+    if(themeScrollRestore!==position||activePath!==position.path||
+       renderSequence!==position.sequence||selectedMode!==position.mode)return false;
+    const cm=editor.cm;
+    if(selectedMode!=='preview'){
+      editor.refresh();
+      const info=cm.getScrollInfo(),line=Math.min(cm.lastLine(),position.line);
+      const top=cm.heightAtLine(line,'local');
+      const end=line<cm.lastLine()?cm.heightAtLine(line+1,'local'):info.height;
+      cm.scrollTo(position.left,position.editorTop<=1?0:top+position.lineFraction*Math.max(0,end-top));
+      scrollSyncEcho.editor=cm.getScrollInfo().top;
+    }
+    if(selectedMode!=='edit'){
+      const box=position.block?.isConnected?position.block.getBoundingClientRect():null;
+      const offset=box&&position.blockFraction!==null?-position.blockFraction*box.height:position.offset;
+      const top=box?ui.preview.scrollTop+box.top-ui.preview.getBoundingClientRect().top-offset:position.previewTop;
+      ui.preview.scrollTop=position.previewTop<=1?0:Math.max(0,top);
+      scrollSyncEcho.preview=ui.preview.scrollTop;
+    }
+    return true;
+  }
+  function applyTheme() {
+    const next=themeSelect.value==='system'?(mediaDark.matches?'dark':'light'):themeSelect.value;
+    const old=document.documentElement.dataset.theme;
+    const changedMetrics=old!==next&&(old==='stackedit'||next==='stackedit');
+    const pending=themeScrollRestore;
+    const position=activePath&&changedMetrics?
+      (pending&&pending.path===activePath&&pending.sequence===renderSequence&&pending.mode===selectedMode?
+        pending:captureThemeScroll()):null;
+    themeScrollRestore=position;
+    if(position)stopPreviewPositionTracking();
+    document.documentElement.dataset.theme=next;
+    editor.setFormattingHighlight(next==='stackedit');
+    updateGlobalViewerSize();
+    if(position){
+      // Refresh CodeMirror's line heights before restoring the first visible
+      // source line. Preserve each pane independently, even with sync on.
+      restoreThemeScroll(position);
+      requestAnimationFrame(()=>{
+        if(!restoreThemeScroll(position))return;
+        requestAnimationFrame(()=>{
+          if(!restoreThemeScroll(position))return;
+          themeScrollRestore=null;
+        });
+      });
+    }
+  }
+  for(const pane of [ui.editor,ui.preview])
+    for(const event of ['wheel','touchstart','pointerdown','keydown'])
+      pane.addEventListener(event,()=>{themeScrollRestore=null;},{passive:true,capture:true});
   themeSelect.addEventListener('change', () => { safeStore('local-wiki-theme', themeSelect.value); applyTheme(); });
   if (mediaDark.addEventListener) mediaDark.addEventListener('change', applyTheme);
   applyTheme();
@@ -279,7 +339,7 @@
   if(window.ResizeObserver){
     new ResizeObserver(alignLineNumberGutter).observe(editor.cm.getWrapperElement());
   }
-  themeSelect.addEventListener('change',()=>requestAnimationFrame(()=>editor.refresh()));
+  themeSelect.addEventListener('change',()=>requestAnimationFrame(()=>{if(!themeScrollRestore)editor.refresh();}));
   function applyDisplaySettings() {
     updateDisplayControlAvailability();
     document.documentElement.dataset.centered=String(centerToggle.checked);
@@ -800,6 +860,7 @@
     }
   }
   function renderPreview(fromEditor = false, manual = false) {
+    themeScrollRestore=null;
     clearTimeout(renderTimer); renderTimer = null;
     const previousPosition=previewPosition;
     const preserveReading=manual&&selectedMode!=='edit'&&ui.preview.clientHeight>0;
@@ -2249,7 +2310,7 @@
     return a[target]+fraction*(b[target]-a[target]);
   }
   function scrollSyncActive(){
-    return !restoringWorkspace&&!returningHistory&&!resultNavigationBusy&&scrollSyncEnabled&&activePath&&selectedMode==='split';
+    return !themeScrollRestore&&!restoringWorkspace&&!returningHistory&&!resultNavigationBusy&&scrollSyncEnabled&&activePath&&selectedMode==='split';
   }
   function mappedPaneTop(info,origin,top){
     const targetMaximum=origin==='editor'?Math.max(0,ui.preview.scrollHeight-ui.preview.clientHeight):
@@ -2348,7 +2409,7 @@
     writeSyncedTop('preview',Math.max(0,Math.min(ui.preview.scrollHeight-ui.preview.clientHeight,top)));
   }
   function setView(mode) {
-    if(mode!==selectedMode){cancelManualPreviewRestore();scrollSyncEcho.editor=scrollSyncEcho.preview=null;}
+    if(mode!==selectedMode){themeScrollRestore=null;cancelManualPreviewRestore();scrollSyncEcho.editor=scrollSyncEcho.preview=null;}
     if(!restoringWorkspace&&workspaceReady&&mode!==selectedMode)persistWorkspace();
     selectedMode = mode; ui.grid.dataset.layout = mode;
     for (const button of document.querySelectorAll('.view-switch button[data-view]')) {
