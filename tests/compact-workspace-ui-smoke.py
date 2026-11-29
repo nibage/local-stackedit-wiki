@@ -50,6 +50,8 @@ with sync_playwright() as pw:
     assert page.locator('.edit-pane .pane-title').count()==0
     assert page.locator('.preview-pane .pane-title').count()==0
     assert page.locator('.format-toolbar #scroll-sync-toggle').count()==1
+    assert page.locator('.format-toolbar #autojump-toggle').count()==1
+    assert not page.locator('#autojump-toggle').is_checked()
     header=page.locator('.topbar').bounding_box()
     assert header['height']<=75,header
     positions=page.evaluate("""() => ({
@@ -362,8 +364,17 @@ with sync_playwright() as pw:
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
     # A click in the rendered document reverses the one-shot reveal.
     h=page.locator('#preview h2',has_text='Paragraph 75')
+    # Autojump defaults off; clicking still records the source position.
+    page.evaluate("""()=>{
+      const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75');
+      p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientHeight*.65;
+    }""")
+    before_click=page.locator('#preview').evaluate('el=>el.scrollTop')
+    before_editor=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
     h.click(position={'x':40,'y':10})
-    page.wait_for_timeout(300)
+    page.wait_for_timeout(350)
+    assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-before_click)<2
+    assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-before_editor)<2
     clicked_line=int(h.get_attribute('data-source-line'))
     preview_top=page.locator('#preview').evaluate('el=>el.scrollTop')
     page.locator('#view-split').click()
@@ -371,6 +382,22 @@ with sync_playwright() as pw:
     assert page.evaluate('window.LocalWikiDebug.editor.cm.hasFocus()')
     assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-preview_top)<2
     assert page.locator('#scroll-sync-toggle').get_attribute('aria-pressed')=='false'
+    # Opt in to automatic positioning: the clicked heading should move
+    # to the upper quarter, without dragging the unsynchronized source.
+    jump=page.locator('#autojump-toggle')
+    jump.check()
+    page.evaluate("""()=>{
+      const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75');
+      p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientHeight*.65;
+    }""")
+    before_editor=page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')
+    h.click(position={'x':40,'y':10})
+    page.wait_for_function("""()=>{
+      const p=document.querySelector('#preview'),h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph 75'),r=h.getBoundingClientRect();
+      return Math.abs(r.top+r.height/2-p.getBoundingClientRect().top-p.clientHeight*.25)<15;
+    }""")
+    assert abs(page.evaluate('window.LocalWikiDebug.editor.cm.getScrollInfo().top')-before_editor)<2
+    jump.uncheck()
     # Changing typography must preserve the visible source line and the
     # preview's independent reading block with sync disabled.
     page.evaluate("""()=>{

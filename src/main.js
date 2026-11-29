@@ -293,6 +293,13 @@
     serif:'Georgia,"Times New Roman",serif',mono:'"Roboto Mono",monospace'};
   const initialFont=safeStored('local-wiki-font','default');
   fontSelect.value=Object.hasOwn(readerFonts,initialFont)?initialFont:'default';
+  const autojumpToggle=$('autojump-toggle');
+  // Opt in to automatic click positioning; explicit navigation is separate.
+  autojumpToggle.checked=safeStored('local-wiki-autojump','off')==='on';
+  autojumpToggle.addEventListener('change',()=>{
+    safeStore('local-wiki-autojump',autojumpToggle.checked?'on':'off');
+    cancelClickCenter();
+  });
   const autoRerenderToggle=$('auto-rerender-toggle');
   autoRerenderToggle.checked=safeStored('local-wiki-auto-rerender','on')!=='off';
   function updateRerenderUI() {
@@ -2620,10 +2627,11 @@
   editor.cm.getWrapperElement().addEventListener('keydown',()=>{lastPreviewClick=null;updateScrollSyncButton();},true);
   function queueClickCenter(action){
     cancelClickCenter();
+    if(!autojumpToggle.checked)return;
     const path=activePath,sequence=renderSequence,mode=selectedMode;
     clickCenterTimer=setTimeout(()=>{
       clickCenterTimer=null;
-      if(activePath!==path||renderSequence!==sequence||selectedMode!==mode||document.querySelector('dialog[open]'))return;
+      if(!autojumpToggle.checked||activePath!==path||renderSequence!==sequence||selectedMode!==mode||document.querySelector('dialog[open]'))return;
       action();
     },250);
   }
