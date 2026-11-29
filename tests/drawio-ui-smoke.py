@@ -83,7 +83,7 @@ with sync_playwright() as pw:
     assert 'Georgia' in label.evaluate('(el)=>getComputedStyle(el).fontFamily')
     family.select_option('default')
     assert page.locator('.wiki-drawio-viewer > .drawio-hint').count()==1
-    assert page.locator('.wiki-drawio-viewer > .drawio-hint').evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
+    assert page.locator('.wiki-drawio-viewer > .drawio-hint').evaluate('(el)=>getComputedStyle(el).textAlign')=='left'
     native_size=label.evaluate('(el)=>getComputedStyle(el).fontSize')
     font.select_option('24')
     assert label.evaluate('(el)=>getComputedStyle(el).fontSize')=='24px'

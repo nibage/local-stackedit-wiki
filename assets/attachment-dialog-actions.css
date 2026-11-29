@@ -37,13 +37,13 @@
   border-color:var(--line)!important;box-shadow:none!important;
 }
 #attachment-dialog .dialog-actions .asset-exit-pending{
-  border-color:#58a36a!important;background:color-mix(in srgb,#58a36a 13%,var(--panel))!important;
-  box-shadow:inset 0 0 0 1px #58a36a66!important;
+  border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 13%,var(--panel))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)!important;
 }
 #attachment-dialog .dialog-actions .asset-footer-save:not(:disabled),
 #attachment-dialog .canvas-editor-save-stack button:not(:disabled){
-  border-color:#58a36a!important;background:color-mix(in srgb,#58a36a 11%,var(--panel))!important;
-  box-shadow:inset 0 0 0 1px #58a36a66!important;
+  border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 11%,var(--panel))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)!important;
 }
 #attachment-dialog .dialog-actions :is(.asset-footer-save,.asset-footer-discard):disabled,
 #attachment-dialog .canvas-editor-save-stack button:disabled{

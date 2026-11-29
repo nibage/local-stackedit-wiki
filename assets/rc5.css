@@ -1,18 +1,18 @@
 /* RC5 - explicit, keyboard-accessible drag-and-drop mode for Markdown notes. */
 [data-theme] .file-actions #rename-file.move-enabled,
 [data-theme] .file-actions #rename-file.move-enabled:hover {
-  border: 1px solid #54b273 !important;
-  box-shadow: inset 0 0 0 1px #54b273, 0 0 0 1px #54b273 !important;
+  border: 1px solid var(--accent) !important;
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent) !important;
   color: var(--text) !important;
-  background: color-mix(in srgb, #54b273 16%, var(--panel)) !important;
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel)) !important;
 }
 [data-theme] .tree-row.tree-draggable { cursor: grab; }
 [data-theme] .tree-row.tree-draggable:active { cursor: grabbing; }
 [data-theme] .tree-row.tree-drag-source { opacity: .52; }
 [data-theme] .tree-row.tree-drop-target {
-  outline: 2px dashed #54b273 !important;
+  outline: 2px dashed var(--accent) !important;
   outline-offset: -2px;
-  background: color-mix(in srgb,#54b273 21%,var(--panel)) !important;
+  background: color-mix(in srgb,var(--accent) 21%,var(--panel)) !important;
   border-radius: 4px;
 }
 [data-theme] .file-actions #rename-file:focus-visible,
@@ -92,7 +92,7 @@
    Green active borders are retained, including in the light theme. */
 [data-theme] .sidebar-tabs button.active,
 [data-theme="dark"] .sidebar-tabs button.active {
-  border:1px solid #58a36a !important;
+  border:1px solid var(--accent) !important;
   background:var(--panel-alt) !important;
   color:var(--text) !important;
 }
@@ -158,9 +158,9 @@
 .file-actions #new-file {flex-grow:initial;}
 [data-theme] .file-actions #delete-toggle.move-enabled,
 [data-theme] .file-actions #delete-toggle.move-enabled:hover {
-  border:1px solid #54b273 !important;
-  box-shadow:inset 0 0 0 1px #54b273,0 0 0 1px #54b273 !important;
-  background:color-mix(in srgb,#54b273 13%,var(--panel)) !important;
+  border:1px solid var(--accent) !important;
+  box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent) !important;
+  background:color-mix(in srgb,var(--accent) 13%,var(--panel)) !important;
   color:var(--text) !important;
 }
 

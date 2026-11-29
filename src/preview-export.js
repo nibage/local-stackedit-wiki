@@ -430,6 +430,7 @@
       await Promise.race([Promise.all(pending),new Promise(resolve=>setTimeout(resolve,2500))]);
       await Promise.all(Array.from(doc.fonts).filter(face=>/Lato|Roboto Mono/.test(face.family)).map(face=>face.load()));
       await doc.fonts.ready;
+      await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{})));
       return {node:light,frame};
     } catch(error) {
       frame.remove();
@@ -887,7 +888,7 @@
     const name=validTitle(title);
     // Inline style snapshot is self-contained; no libraries, fonts, network or
     // scripts are referenced. Print-specific rules only remove viewport clipping.
-    const fontStyles=Array.from(document.styleSheets).flatMap(sheet=>{
+    const fontStyles=global.LocalWikiFontStyles||Array.from(document.styleSheets).flatMap(sheet=>{
       try{return Array.from(sheet.cssRules).filter(rule=>rule.type===5&&/data:font\//.test(rule.cssText)).map(rule=>rule.cssText);}
       catch(_){return [];}
     }).join('\n');
@@ -898,7 +899,7 @@
       '<meta name="referrer" content="no-referrer">'+
       '<title>'+escapeHtml(name)+'</title>\n<style>'+
       fontStyles+headingRules+
-      'html{background:'+background+';color:'+color+';-webkit-text-size-adjust:100%;text-size-adjust:100%;}'+
+      'html{--export-accent:'+(rootStyle.getPropertyValue('--accent').trim()||'#bd3c39')+';background:'+background+';color:'+color+';-webkit-text-size-adjust:100%;text-size-adjust:100%;}'+
       'body{margin:0;padding:0;background:'+background+';color:'+color+';'+
       'font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;-webkit-font-smoothing:'+renderedStyle.getPropertyValue('-webkit-font-smoothing')+';}'+
       '.wiki-export-preview{margin:0 auto;max-width:100%;width:'+width+'px;'+
@@ -1007,8 +1008,8 @@
       'font:13px system-ui,Arial,sans-serif}'+
       '.wiki-html-preview-toolbar a,.wiki-html-preview-toolbar button{'+
       'display:inline-flex;align-items:center;padding:7px 12px;'+
-      'border:1px solid #58a36a;border-radius:6px;background:#fff;'+
-      'color:#24372c;text-decoration:none;cursor:pointer;font:inherit}'+
+      'border:1px solid var(--export-accent,#bd3c39);border-radius:6px;background:#fff;'+
+      'color:inherit;text-decoration:none;cursor:pointer;font:inherit}'+
       '.wiki-html-attachment-header{display:flex;align-items:center;justify-content:space-between;'+
       'flex-wrap:wrap;gap:6px 12px;margin:0 0 8px;min-width:0;}'+
       '.wiki-export-preview .wiki-html-attachment-header>.wiki-export-attachment-label{'+

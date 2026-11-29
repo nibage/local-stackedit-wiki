@@ -1,4 +1,4 @@
-"""Chromium smoke: green layout state and self-contained HTML / offline PDF download flow."""
+"""Chromium smoke: theme-accent layout state and self-contained HTML / offline PDF download flow."""
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 from playwright.sync_api import sync_playwright
@@ -62,7 +62,7 @@ with sync_playwright() as pw:
           .filter(b=>b.getAttribute('aria-pressed')==='true').length""")
         assert active==1
         border=page.locator(selector).evaluate("(el)=>getComputedStyle(el).borderTopColor")
-        assert border=='rgb(88, 163, 106)',(value,border)
+        assert border==page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}"""),(value,border)
     # Export is a split arrow directly beside Preview, not in the pane title.
     assert page.locator('#view-preview + .preview-export-menu #preview-export-toggle').count()==1
     assert page.locator('.preview-pane .preview-export-toggle').count()==0
@@ -178,6 +178,6 @@ with sync_playwright() as pw:
     printable.close()
     assert not errors,errors
     assert not unexpected,unexpected
-    print('PASS: green mode selection, HTML inline assets, offline re-open and direct PDF download')
+    print('PASS: theme-accent mode selection, HTML inline assets, offline re-open and direct PDF download')
     context.close()
     browser.close()

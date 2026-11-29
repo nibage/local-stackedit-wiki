@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     assert not page.locator('#tree-delete-overlay').is_visible()
     page.locator('#delete-toggle').click()
     assert page.locator('#delete-toggle').get_attribute('aria-pressed')=='true'
-    assert page.locator('#delete-toggle').evaluate("(e)=>getComputedStyle(e).borderTopColor")=='rgb(84, 178, 115)'
+    assert page.locator('#delete-toggle').evaluate("(e)=>getComputedStyle(e).borderTopColor")==page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}""")
     page.locator('.tree-row[aria-label="Main.md"]').hover()
     assert page.locator('#tree-delete-overlay').is_visible()
     page.locator('#delete-toggle').click()

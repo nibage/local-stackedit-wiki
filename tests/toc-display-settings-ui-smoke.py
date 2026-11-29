@@ -63,7 +63,7 @@ with sync_playwright() as pw:
       border:getComputedStyle(el).borderColor,
       background:getComputedStyle(el).backgroundColor
     })""")
-    assert highlighted['border']=='rgb(88, 163, 106)',highlighted
+    assert highlighted['border']==page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}"""),highlighted
     page.locator('#read-only-toggle').uncheck()
     page.locator('#recent-folder-toggle').click()
     page.locator('#recent-folder-options [role="menuitem"]',has_text='Wiki').click()
@@ -112,6 +112,10 @@ with sync_playwright() as pw:
     for theme in ['light','dark','stackedit']:
         page.locator('#theme-select').select_option(theme)
         page.locator('#view-preview').click()
+        expected_accent=page.evaluate("""()=>{const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}""")
+        assert page.locator('#view-preview').evaluate('(el)=>getComputedStyle(el).borderTopColor')==expected_accent
+        for control in ['#center-content-toggle','#auto-rerender-toggle']:
+            assert page.locator(control).evaluate('(el)=>getComputedStyle(el).accentColor')==expected_accent
         page.locator('#center-content-toggle').check()
         centered=page.locator('#preview').evaluate('(el)=>parseFloat(getComputedStyle(el).paddingLeft)')
         assert centered>50,(theme,centered)

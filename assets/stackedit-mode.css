@@ -20,7 +20,7 @@
 [data-theme="stackedit"] .sidebar-panel,
 [data-theme="stackedit"] .sidebar-bottom {background:#ececec;}
 [data-theme="stackedit"] .sidebar-tabs button.active {
-  background:#fff!important;color:#343434!important;border-color:#58a36a!important;
+  background:#fff!important;color:#343434!important;border-color:var(--accent)!important;
 }
 [data-theme="stackedit"] .sidebar input {background:#fff;color:#333;border-color:#c9c9c9;}
 [data-theme="stackedit"] .editor-bar {
@@ -32,8 +32,8 @@
   color:#f4f4f4;border-color:#626262;background:#3d3d3d;
 }
 [data-theme="stackedit"] .editor-bar .view-switch button.active {
-  color:#f3fff6!important;background:#31573c!important;
-  border-color:#72bd83!important;
+  color:var(--text)!important;background:color-mix(in srgb,var(--accent) 17%,var(--panel))!important;
+  border-color:var(--accent)!important;
 }
 [data-theme="stackedit"] .editor-bar .preview-export-options {
   background:#363636;border-color:#707070;
