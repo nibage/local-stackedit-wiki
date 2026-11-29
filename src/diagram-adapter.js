@@ -160,7 +160,8 @@
           const mermaid = global.mermaid;
           if (!mermaid.__localWikiConfigured) {
             mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral',
-              flowchart: { htmlLabels: false } });
+              flowchart: { htmlLabels: false },
+              sequence:{actorFontSize:18,actorFontFamily:'"trebuchet ms",verdana,arial,sans-serif',actorFontWeight:700} });
             mermaid.__localWikiConfigured = true;
           }
           const id = `local-wiki-mermaid-${++nextId}`;

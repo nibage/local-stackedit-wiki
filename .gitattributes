@@ -1,6 +1,7 @@
 * text=auto
 vendor/** linguist-vendored
 vendor/** -text
+assets/math-export-styles.js -text
 *.png binary
 *.jpg binary
 *.jpeg binary

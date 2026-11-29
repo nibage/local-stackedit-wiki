@@ -29,6 +29,12 @@
   display:block;background:rgba(0,0,0,.05);padding:.5em;
   font-size:inherit;border-radius:3px;overflow-x:auto;white-space:pre;
 }
+/* YAML metadata uses the same readable code typography as fenced blocks. */
+:root[data-theme="stackedit"] #preview.markdown-preview .obsidian-properties {font-size:inherit;}
+:root[data-theme="stackedit"] #preview.markdown-preview .obsidian-properties summary {font-size:12px;}
+:root[data-theme="stackedit"] #preview.markdown-preview .obsidian-properties pre {
+  background:rgba(0,0,0,.05);padding:.5em;border-radius:3px;
+}
 :root[data-theme="stackedit"] #preview.markdown-preview :is(th,td):last-child {border-right:0;}
 :root[data-theme="stackedit"] .edit-pane :is(.cm-link,.cm-url) {color:rgba(0,0,0,.8);}
 :root[data-theme="stackedit"] .edit-pane .cm-formatting {color:rgba(0,0,0,.28);font-weight:400;}

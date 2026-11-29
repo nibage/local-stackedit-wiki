@@ -15,7 +15,8 @@
 
 /* Center standalone Markdown images, including local SVG files, while
    leaving ordinary paragraphs and embedded inline icons untouched. */
-.markdown-preview p:has(> img:only-child) > img:only-child {
+.markdown-preview p:has(> img:only-child) > img:only-child,
+.markdown-preview p.wiki-image-frame > img {
   display:block;
   max-width:100%;
   height:auto;
@@ -28,6 +29,10 @@
 .markdown-preview p.wiki-image-frame {
   box-sizing:border-box;width:100%;padding:12px;border:1px solid var(--line);
   border-radius:9px;background:var(--panel-alt);
+}
+.markdown-preview p.wiki-image-frame > .attachment-label {
+  display:block;margin:0 0 8px;font-size:.85em;line-height:1.4;color:var(--muted);
+  overflow-wrap:anywhere;
 }
 .markdown-preview table:not(.bases-table) {
   width:max-content;

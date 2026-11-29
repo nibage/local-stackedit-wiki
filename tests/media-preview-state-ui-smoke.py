@@ -28,6 +28,7 @@ with sync_playwright() as pw:
     icon=page.locator('#preview p.wiki-image-frame > img')
     box=icon.bounding_box();parent=icon.locator('..').bounding_box()
     assert abs(box['x']+box['width']/2-parent['x']-parent['width']/2)<2,(box,parent)
+    assert icon.locator('..').locator(':scope > .attachment-label').text_content()=='Attachments/icon.svg'
     music=page.locator('#preview .visualization-abc svg').evaluate("""svg=>{
       const box=svg.querySelector('.abcjs-staff-wrapper').getBBox();
       return {center:box.x+box.width/2,width:svg.viewBox.baseVal.width};

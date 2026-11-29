@@ -69,7 +69,7 @@
       for(const r of range.getClientRects())if(r.height>0&&r.height<height)
         result.push([r.top-base.top,r.bottom-base.top]);
     }
-    for(const el of root.querySelectorAll('tr,h1,h2,h3,h4,h5,h6,img,svg,math[display="block"],.wiki-export-static-graph,.MathJax_Display,.visualization,.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,.wiki-pdf-media-slot,blockquote')){
+    for(const el of root.querySelectorAll('tr,h1,h2,h3,h4,h5,h6,img,svg,math[display="block"],.wiki-export-math[data-math-display="true"],.wiki-export-static-graph,.MathJax_Display,.visualization,.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,.wiki-pdf-media-slot,blockquote')){
       if(el.parentElement.closest('.wiki-pdf-media-slot'))continue;
       if(el.closest('svg')!==el&&el.closest('svg'))continue;
       const r=rectOf(el,root);
@@ -123,7 +123,7 @@
     const walker=doc.createTreeWalker(root,4),range=doc.createRange();
     while(walker.nextNode()){
       const node=walker.currentNode,parent=node.parentElement;
-      if(!node.textContent.trim()||parent.closest('style,script,.wiki-export-original-pdf'))continue;
+      if(!node.textContent.trim()||parent.closest('style,script,.wiki-export-original-pdf,.katex-mathml'))continue;
       const css=doc.defaultView.getComputedStyle(parent);
       if(css.visibility!=='visible'||css.display==='none'||css.opacity==='0')continue;
       const clips=[];
@@ -316,6 +316,14 @@
       await doc.fonts.ready;
       await Promise.all(Array.from(doc.images).map(img=>img.decode().catch(()=>{})));
       const contentHeight=PAGE.height-2*PAGE.margin;
+      for(const math of root.querySelectorAll('.wiki-export-math[data-math-display="true"]')){
+        const art=math.querySelector('.katex-html');
+        const width=art?.getBoundingClientRect().width||0;
+        if(width>PAGE.width-2*PAGE.margin){
+          const ratio=(PAGE.width-2*PAGE.margin)/width;
+          math.style.setProperty('font-size',parseFloat(doc.defaultView.getComputedStyle(math).fontSize)*ratio+'px','important');
+        }
+      }
       for(const math of root.querySelectorAll('math[display="block"]')){
         const children=Array.from(math.children).map(child=>child.getBoundingClientRect());
         const width=children.length?Math.max(...children.map(r=>r.right))-Math.min(...children.map(r=>r.left)):0;

@@ -602,6 +602,11 @@
         img.src = url;
         delete img.dataset.exportPending;
         img.title = path;
+        const frame=img.closest('p.wiki-image-frame');
+        if(frame&&!frame.querySelector(':scope > .attachment-label')){
+          const label=frame.ownerDocument.createElement('span');
+          label.className='attachment-label';label.textContent=path;frame.prepend(label);
+        }
       } catch (_) {
         if (current()) img.replaceWith(document.createTextNode(`[unable to load image: ${raw}]`));
       }

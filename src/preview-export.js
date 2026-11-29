@@ -118,6 +118,7 @@
     .wiki-export-preview .bases-column-grip {display:none!important;}
     .wiki-export-preview table:not(.bases-table) {
       display:block!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;
+      height:auto!important;min-height:0!important;max-height:none!important;overflow-y:visible!important;
     }
     @supports (transform:scale(tan(atan2(100px,200px)))) and (width:1cqw) {
       .wiki-export-preview .wiki-canvas-viewer {container-type:inline-size;}
@@ -775,6 +776,19 @@
         copy.replaceWith(img);
       }catch(_){ /* Keep the non-raster canvas fallback if extraction is blocked. */ }
     }
+    const mathStyles=global.LocalWikiMathExport?await global.LocalWikiMathExport.render(source,cloned):'';
+    // A scrolling preview table must become a full document table. Reset the
+    // captured viewport height on the table and its row groups/cells, while
+    // leaving content inside the deliberately captured Canvas camera intact.
+    for(const table of cloned.querySelectorAll('table')){
+      if(table.closest('.canvas-node'))continue;
+      for(const element of [table,...table.querySelectorAll('thead,tbody,tfoot,tr,th,td')]){
+        element.style.setProperty('height','auto','important');
+        element.style.setProperty('min-height','0','important');
+        element.style.setProperty('max-height','none','important');
+        element.style.setProperty('overflow-y','visible','important');
+      }
+    }
     flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible,cameras);
     if(global.LocalWikiPdfExport)
       await global.LocalWikiPdfExport.render(cloned,budget,{maxBytes:MAX_TOTAL_BYTES,originalPages:format==='pdf'});
@@ -823,8 +837,10 @@
     // Standalone image paragraphs get the same media frame, but inline
     // icons and images inside prose or structured viewers stay untouched.
     for(const paragraph of cloned.querySelectorAll('p')){
-      const img=paragraph.querySelector(':scope > img:only-child');
-      if(!img||paragraph.textContent.trim()||paragraph.closest('.wiki-export-structured,.wiki-attachment-embed,.visualization'))continue;
+      const img=paragraph.querySelector(':scope > img');
+      const standalone=paragraph.classList.contains('wiki-image-frame')||
+        img?.matches(':only-child')&&!paragraph.textContent.trim();
+      if(!img||!standalone||paragraph.closest('.wiki-export-structured,.wiki-attachment-embed,.visualization'))continue;
       paragraph.classList.add('wiki-export-image-frame');
       const path=img.getAttribute('title');
       if(path&&img.hasAttribute('data-local-source')){
@@ -882,6 +898,7 @@
     for(const warnings of cloned.querySelectorAll('.bases-warnings')){
       if(!warnings.children.length)warnings.remove();
     }
+    cloned.querySelectorAll('.attachment-label,.wiki-export-attachment-label').forEach(node=>node.remove());
     cloned.querySelectorAll(REMOVE+',.drawio-tabs,.drawio-controls,.drawio-summary,'+
       '.bases-tabs,.bases-intro,.bases-status,.structured-embed-header,'+
       '.canvas-controls,.canvas-summary,.canvas-hint,.drawio-hint,.bases-controls-row,.bases-column-grip').forEach(node=>node.remove());
@@ -947,7 +964,7 @@
       '<meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<meta name="referrer" content="no-referrer">'+
       '<title>'+escapeHtml(name)+'</title>\n<style>'+
-      fontStyles+headingRules+
+      fontStyles+mathStyles+headingRules+
       'html{--export-accent:'+(rootStyle.getPropertyValue('--accent').trim()||'#bd3c39')+';background:'+background+';color:'+color+';-webkit-text-size-adjust:100%;text-size-adjust:100%;}'+
       'body{margin:0;padding:0;background:'+background+';color:'+color+';'+
       'font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;-webkit-font-smoothing:'+renderedStyle.getPropertyValue('-webkit-font-smoothing')+';}'+
