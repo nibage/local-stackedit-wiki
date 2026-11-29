@@ -553,7 +553,9 @@
     }
     return true;
   }
-  async function loadImages(imageNodes, sourcePath, sequence) {
+  async function loadImages(imageNodes, sourcePath, sequence, context = null) {
+    const current=context?.current||(()=>sequence===renderSequence);
+    const imageCache=context?.imageCache||previewImageCache,urls=context?.urls||blobURLs;
     for (const img of imageNodes) {
       img.dataset.exportPending='true';
       const raw = img.dataset.localSource;
@@ -587,30 +589,31 @@
         continue;
       }
       try {
-        let url = previewImageCache.get(path);
+        let url = imageCache.get(path);
         if (!url) {
           const blob = await bridge.readAsset(path);
-          if (sequence !== renderSequence) return;
+          if (!current()) return;
           url = URL.createObjectURL(blob);
-          previewImageCache.set(path, url);
-          blobURLs.push(url);
+          imageCache.set(path, url);
+          urls.push(url);
         }
-        if (sequence !== renderSequence) return;
-        img.addEventListener('load', queuePreviewPositionRestore, {once:true});
+        if (!current()) return;
+        if(!context)img.addEventListener('load', queuePreviewPositionRestore, {once:true});
         img.src = url;
         delete img.dataset.exportPending;
         img.title = path;
       } catch (_) {
-        if (sequence === renderSequence) img.replaceWith(document.createTextNode(`[unable to load image: ${raw}]`));
+        if (current()) img.replaceWith(document.createTextNode(`[unable to load image: ${raw}]`));
       }
     }
   }
-  async function loadAttachments(nodes, sourcePath, sequence) {
+  async function loadAttachments(nodes, sourcePath, sequence, context = null) {
+    const current=context?.current||(()=>sequence===renderSequence),urls=context?.urls||blobURLs;
     // Avoid accidentally spawning hundreds of viewers or repeated Bases scans.
     const MAX_INLINE_STRUCTURED = 6;
     let structuredCount = 0;
     for (const placeholder of nodes || []) {
-      if (sequence !== renderSequence) return;
+      if (!current()) return;
       placeholder.dataset.exportPending='true';
       let path;
       try { path = resolveAttachment(placeholder.dataset.localAttachment || '', sourcePath, true); }
@@ -642,9 +645,9 @@
           placeholder.classList.add('wiki-structured-embed');
           placeholder.replaceChildren(header,body);
           const file = await bridge.readAsset(path);
-          if (sequence !== renderSequence || !placeholder.isConnected) return;
+          if (!current() || !placeholder.isConnected) return;
           const content = await attachmentTextPreview(file, path);
-          if (sequence !== renderSequence || !placeholder.isConnected) {
+          if (!current() || !placeholder.isConnected) {
             disposeStructured(content); return;
           }
           body.replaceChildren(content);
@@ -652,16 +655,16 @@
           continue;
         }
         const file = await bridge.readAsset(path);
-        if (sequence !== renderSequence) return;
+        if (!current()) return;
         const label = document.createElement('span'); label.className = 'attachment-label'; label.textContent = path;
-        const url = URL.createObjectURL(file); blobURLs.push(url);
+        const url = URL.createObjectURL(file); urls.push(url);
         const media = attachmentMedia(path, file, url);
         if (media) placeholder.replaceChildren(label, media);
         else placeholder.textContent = '[unsupported attachment]';
         delete placeholder.dataset.exportPending;
       } catch (error) {
         delete placeholder.dataset.exportPending;
-        if (sequence === renderSequence && placeholder.isConnected) {
+        if (current() && placeholder.isConnected) {
           placeholder.textContent = '[attachment failed to load: '+(error?.message||'unknown error')+']';
         }
       }
@@ -1984,6 +1987,55 @@
   }
   $('preview-export-html').addEventListener('click',()=>startPreviewExport('html'));
   $('preview-export-pdf').addEventListener('click',()=>startPreviewExport('pdf'));
+  async function exportWholeWiki(){
+    closePreviewExportMenu();
+    if(previewExporting||!operations.acquire('wiki-html-export'))return;
+    previewExporting=true;updatePreviewExportEnabled();
+    const currentSource=activePath,currentText=editor.getValue();
+    const context={current:()=>true,imageCache:new Map(),urls:[]};
+    const host=document.createElement('iframe');host.setAttribute('aria-hidden','true');host.tabIndex=-1;
+    host.style.cssText='position:fixed;left:-300vw;top:0;width:'+Math.max(900,ui.preview.clientWidth)+'px;height:1000px;border:0;pointer-events:none;';
+    document.body.append(host);
+    const doc=host.contentDocument;
+    doc.open();doc.write('<!doctype html><html><head></head><body></body></html>');doc.close();
+    Object.assign(doc.documentElement.dataset,document.documentElement.dataset);
+    doc.documentElement.style.cssText=document.documentElement.style.cssText;
+    const pending=[];
+    for(const original of document.querySelectorAll('link[rel="stylesheet"],style')){
+      const copy=original.cloneNode(true);
+      if(copy.localName==='link'){
+        copy.href=original.href;
+        pending.push(new Promise((resolve,reject)=>{copy.onload=resolve;copy.onerror=()=>reject(new Error('Export stylesheet could not load.'));}));
+      }
+      doc.head.append(copy);
+    }
+    const preview=doc.createElement('div');preview.id='preview';preview.className=ui.preview.className;
+    preview.style.cssText='display:block!important;width:100%!important;height:1000px!important;overflow:auto!important;';
+    doc.body.append(preview);redrawDirty();
+    try{
+      await Promise.all(pending);
+      const entries=await bridge.exportEntries();
+      const blob=await window.LocalWikiHtmlExport.build({entries,
+        onProgress:message=>notice(message,'info'),
+        renderNote:async(path,file,mapLink)=>{
+          const text=path===currentSource?currentText:new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+          const result=window.LocalWikiRender.render(text,preview);
+          await loadImages(result.imageNodes,path,null,context);
+          await loadAttachments(result.attachmentNodes,path,null,context);
+          await window.LocalWikiPreviewExport.waitForReady(preview);
+          if(window.MathJax?.Hub?.Queue)await new Promise(resolve=>window.MathJax.Hub.Queue(resolve));
+          try{return await window.LocalWikiPreviewExport.build(preview,{title:basename(path),mapLink});}
+          finally{disposeStructured(preview);preview.replaceChildren();context.imageCache.clear();context.urls.forEach(url=>URL.revokeObjectURL(url));context.urls.length=0;}
+        }});
+      window.LocalWikiHtmlExport.download(blob,bridge.getTree().name);
+      notice('Whole wiki exported to HTML ZIP. Extract it, then open index.html or any exported note.','success');
+    }catch(error){notice('Wiki export failed: '+error.message,'error');}
+    finally{
+      disposeStructured(preview);host.remove();context.urls.forEach(url=>URL.revokeObjectURL(url));
+      operations.release('wiki-html-export');previewExporting=false;updatePreviewExportEnabled();redrawDirty();
+    }
+  }
+  $('preview-export-wiki').addEventListener('click',()=>void exportWholeWiki());
   let scrollSyncEnabled=safeStored('local-wiki-scroll-sync','off')==='on';
   let scrollSyncLock=false;
   function updateScrollSyncButton() {

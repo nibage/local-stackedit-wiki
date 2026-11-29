@@ -25,6 +25,10 @@
 
 /* Tables use their natural width when they fit; overly wide tables keep the
    existing horizontal scrollbar rather than spilling beyond the preview. */
+.markdown-preview p.wiki-image-frame {
+  box-sizing:border-box;width:100%;padding:12px;border:1px solid var(--line);
+  border-radius:9px;background:var(--panel-alt);
+}
 .markdown-preview table:not(.bases-table) {
   width:max-content;
   max-width:100%;

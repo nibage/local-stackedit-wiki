@@ -29,7 +29,7 @@ jobs:
       - name: Install Chromium for actual renderer smoke tests
         run: |
           python -m pip install playwright==1.55.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps chromium firefox
       - name: Verify bundled Mermaid and ABCjs render into SVG without network
         run: python tests/real-renderers-release-smoke.py --zip local-stackedit-wiki-offline.zip
       - name: Verify nonempty Canvas/SVG/draw.io export and unclipped A4 print geometry
@@ -40,6 +40,12 @@ jobs:
         run: python tests/pdf-export-ui-smoke.py
       - name: Verify native offline PDF generation, original pages and link destinations
         run: python tests/pdf-writer-ui-smoke.py
+      - name: Verify text selection and link positions in native Firefox PDF viewer
+        run: python tests/pdf-firefox-ui-smoke.py
+      - name: Verify whole-wiki HTML ZIP and offline cross-file navigation
+        run: python tests/wiki-html-export-ui-smoke.py
+      - name: Verify centered SVG/music and current diagram camera in PDF
+        run: python tests/media-preview-state-ui-smoke.py
       - name: Capture current dark-mode screenshot from real offline app
         run: python tests/marketing-screenshot.py --zip local-stackedit-wiki-offline.zip --out marketing-current.jpg
       - name: Verify workspace layout, sidebar resizing and theme colors
