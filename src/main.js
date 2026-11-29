@@ -2686,10 +2686,21 @@
     if(!range||range.startContainer.nodeType!==Node.TEXT_NODE||!ui.preview.contains(range.startContainer))return;
     const rect=range.getBoundingClientRect();
     if(!rect.height||event.clientY<rect.top-2||event.clientY>rect.bottom+2)return;
-    lastPreviewClick=previewClickPosition(range);updateScrollSyncButton();
+    const target=previewClickPosition(range);
+    lastPreviewClick=target;updateScrollSyncButton();
     queueClickCenter(()=>{
       if(!window.getSelection()?.isCollapsed||!range.startContainer.isConnected)return;
       beginCenteredNavigation();
+      // A preview Autojump in split mode also establishes the editing
+      // position at the end of the matched source line. Do not steal
+      // focus or scroll the editor when Scroll sync is disabled.
+      if(selectedMode==='split'&&target?.path===activePath&&target.handle){
+        const cm=editor.cm,line=cm.getLineNumber(target.handle);
+        if(line!=null){
+          const pos={line,ch:cm.getLine(line).length};
+          cm.setSelection(pos,pos,{scroll:false});
+        }
+      }
       centerPreviewRect(range.getBoundingClientRect());
       syncCenteredMatch('preview',range.getBoundingClientRect());
     });
