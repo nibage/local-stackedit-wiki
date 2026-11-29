@@ -6,6 +6,7 @@ The test exports from Editor-only, where the actual preview is display:none.
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 from playwright.sync_api import sync_playwright
+from base64 import b64decode
 
 ROOT=Path(__file__).resolve().parent.parent
 def serve(route):
@@ -340,6 +341,18 @@ with sync_playwright() as pw:
     assert printed.locator('pre code').last.locator('..').evaluate('(el)=>getComputedStyle(el).whiteSpace')=='pre-wrap'
     pdf=printed.pdf(print_background=True,format='A4',prefer_css_page_size=True)
     assert pdf.startswith(b'%PDF') and len(pdf)>4000,len(pdf)
+    # The direct offline PDF writer must also accept the full hidden preview,
+    # including real Canvas DOM geometry, Bases, draw.io, SVG and code blocks.
+    composed=page.evaluate("""async()=>{
+      const html=await LocalWikiPreviewExport.build(document.querySelector('#preview'),{format:'pdf'});
+      const bytes=await LocalWikiPdfWriter.build(html);
+      const doc=await PDFLib.PDFDocument.load(bytes);
+      let s='';for(const b of bytes)s+=String.fromCharCode(b);
+      return {data:btoa(s),pages:doc.getPageCount()};
+    }""")
+    assert 1 <= composed['pages'] <= 30, composed['pages']
+    output=ROOT/'dist/pdf-qa';output.mkdir(parents=True,exist_ok=True)
+    (output/'rich-attachments.pdf').write_bytes(b64decode(composed['data']))
     assert not errors,errors
     print('PASS: hidden Editor preview exports nonempty Mermaid, ABC, Canvas and draw.io, with unclipped A4 content')
     browser.close()

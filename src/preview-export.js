@@ -86,6 +86,13 @@
     }
     .wiki-export-preview .wiki-attachment-embed > video{height:auto!important;}
     .wiki-export-preview .wiki-export-base-note {font-size:inherit;}
+    .wiki-export-preview details.obsidian-properties :is(summary,pre) {
+      width:auto!important;max-width:100%!important;min-width:0!important;
+    }
+    .wiki-export-preview pre code {
+      display:block!important;max-width:100%!important;min-width:0!important;
+      white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word!important;
+    }
     .wiki-export-preview .wiki-bases-viewer,.wiki-export-preview .bases-table-scroll {
       display:block!important;box-sizing:border-box!important;width:100%!important;
       max-width:100%!important;min-width:0!important;height:auto!important;
@@ -351,10 +358,10 @@
       const doc=frame.contentDocument;
       doc.documentElement.dataset.theme=theme==='light'?'light':
         (document.documentElement.dataset.theme||'light');
-      for(const key of ['centered','wikiTextSize','lineNumbers'])
+      for(const key of ['centered','wikiTextSize','wikiFont','lineNumbers'])
         if(document.documentElement.dataset[key]!==undefined)
           doc.documentElement.dataset[key]=document.documentElement.dataset[key];
-      for(const key of ['--wiki-user-text-size','--wiki-global-preview-size']){
+      for(const key of ['--wiki-user-text-size','--wiki-global-preview-size','--wiki-user-font-family']){
         const size=document.documentElement.style.getPropertyValue(key);
         if(size)doc.documentElement.style.setProperty(key,size);
       }
@@ -407,9 +414,13 @@
       const wrapper=doc.createElement('section');
       wrapper.className='pane preview-pane';
       const light=doc.importNode(preview,true);
+      // PDF plug-ins are unnecessary in a measurement copy and can keep its
+      // load/font-ready lifecycle pending indefinitely, especially on file://.
+      for(const object of light.querySelectorAll('object'))object.type='application/x-wiki-export-placeholder';
       wrapper.append(light);doc.body.append(wrapper);
       // CSS is loaded from the same offline bundle, not the network.
       await Promise.race([Promise.all(pending),new Promise(resolve=>setTimeout(resolve,2500))]);
+      await doc.fonts.ready;
       return {node:light,frame};
     } catch(error) {
       frame.remove();
@@ -419,6 +430,14 @@
   function copyStyle(source,target) {
     if (!source || !target || source.nodeType!==1 || target.nodeType!==1) return;
     const css=source.ownerDocument.defaultView.getComputedStyle(source);
+    // MathML's UA display values are context-dependent. Serializing computed
+    // `block math` on each mrow/mi/mfrac destroys its native mathematical layout.
+    if(source.namespaceURI==='http://www.w3.org/1998/Math/MathML'){
+      if(source.localName==='math'){
+        target.style.color=css.color;target.style.fontSize=css.fontSize;
+      }
+      return;
+    }
     for(const name of STYLES) {
       const value=css.getPropertyValue(name);
       if (!value || value==='initial' || value==='normal' && name==='background-image') continue;
@@ -637,7 +656,8 @@
       }
     }
   }
-  async function build(preview,{title='Wiki preview',theme='current'}={}) {
+  async function build(preview,{title='Wiki preview',theme='current',format='html'}={}) {
+    await document.fonts.ready;
     if (!preview || !preview.isConnected) throw new Error('No rendered preview is available.');
     // Always copy from a genuinely laid-out offscreen document, even in
     // Editor-only mode where the onscreen preview's width/height are zero.
@@ -679,7 +699,8 @@
         // The offscreen snapshot has a different viewport width and may
         // resolve responsive font sizes differently from the visible app.
         const actual=liveStyles[i];
-        if(actual?.tag===original.localName&&liveStyles.length===originals.length){
+        if(actual?.tag===original.localName&&liveStyles.length===originals.length&&
+          original.namespaceURI!=='http://www.w3.org/1998/Math/MathML'){
           typography.forEach((key,j)=>{
             if(actual.values[j])copy.style.setProperty(key,actual.values[j]);
           });
@@ -709,7 +730,7 @@
     }
     flattenVisualsForDocument(cloned,theme,layoutWidth,visualMetrics,liveVisible);
     if(global.LocalWikiPdfExport)
-      await global.LocalWikiPdfExport.render(cloned,budget,{maxBytes:MAX_TOTAL_BYTES});
+      await global.LocalWikiPdfExport.render(cloned,budget,{maxBytes:MAX_TOTAL_BYTES,originalPages:format==='pdf'});
     // The live Markdown renderer nests structured attachment <span>s inside
     // <p>s. Its snapshot copied a fixed, scroll-viewport-sized height to BOTH
     // elements. Simply removing the grey span is not enough: the leftover <p>
@@ -856,10 +877,17 @@
     const name=validTitle(title);
     // Inline style snapshot is self-contained; no libraries, fonts, network or
     // scripts are referenced. Print-specific rules only remove viewport clipping.
-    const html='<!doctype html>\n<html lang="cs"><head><meta charset="utf-8">'+
+    const fontStyles=Array.from(document.styleSheets).flatMap(sheet=>{
+      try{return Array.from(sheet.cssRules).filter(rule=>rule.type===5&&/data:font\//.test(rule.cssText)).map(rule=>rule.cssText);}
+      catch(_){return [];}
+    }).join('\n');
+    const stackedit=document.documentElement.dataset.theme==='stackedit'&&theme==='current';
+    const headingRules=stackedit?'.wiki-export-preview :is(h1,h2)::after{content:"";display:block;position:relative;top:.33em;border-bottom:1px solid rgba(128,128,128,.33);}':'';
+    const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'+
       '<meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<meta name="referrer" content="no-referrer">'+
       '<title>'+escapeHtml(name)+'</title>\n<style>'+
+      fontStyles+headingRules+
       'html{background:'+background+';color:'+color+';-webkit-text-size-adjust:100%;text-size-adjust:100%;}'+
       'body{margin:0;padding:0;background:'+background+';color:'+color+';'+
       'font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;}'+

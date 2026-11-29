@@ -1,0 +1,50 @@
+/* Styling derived from StackEdit, Copyright 2013-2019 Benoit Schweblin.
+   Apache-2.0; see vendor/stackedit-fonts/RobotoMono-APACHE-2.0.txt.
+   Source: benweet/stackedit src/styles/{variables,base,markdownHighlighting}.scss.
+   Keep the user's text-size override; use the same default at every viewport. */
+:root[data-theme="stackedit"] #preview.markdown-preview {
+  font-family:Lato,"Helvetica Neue",Helvetica,sans-serif;
+  font-size:18px;line-height:1.67;color:rgba(0,0,0,.75);
+}
+:root[data-theme="stackedit"] .edit-pane .CodeMirror {
+  font-family:Lato,"Helvetica Neue",Helvetica,sans-serif;
+  font-size:18px;line-height:1.67;color:rgba(0,0,0,.8);
+}
+:root[data-theme="stackedit"] #preview.markdown-preview :is(h1,h2,h3,h4,h5,h6) {
+  font-weight:600;color:inherit;line-height:1.33;margin:1.8em 0;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview :is(h1,h2)::after {
+  content:"";display:block;position:relative;top:.33em;
+  border-bottom:1px solid rgba(128,128,128,.33);
+}
+:root[data-theme="stackedit"] #preview.markdown-preview :is(ul ul,ul ol,ol ul,ol ol) {margin:0;}
+:root[data-theme="stackedit"] #preview.markdown-preview :is(code,pre,samp) {
+  font-family:"Roboto Mono","Lucida Sans Typewriter","Lucida Console",monaco,monospace;
+  font-size:.85em;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview pre {
+  background:transparent;padding:0;border-radius:0;line-height:1.67;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview pre > code {
+  display:block;background:rgba(0,0,0,.05);padding:.5em;
+  font-size:inherit;border-radius:3px;overflow-x:auto;white-space:pre;
+}
+:root[data-theme="stackedit"] #preview.markdown-preview :is(th,td):last-child {border-right:0;}
+:root[data-theme="stackedit"] .edit-pane :is(.cm-link,.cm-url) {color:rgba(0,0,0,.8);}
+:root[data-theme="stackedit"] .edit-pane .cm-formatting {color:rgba(0,0,0,.28);font-weight:400;}
+:root[data-theme="stackedit"] .edit-pane .cm-header {color:rgba(0,0,0,.8);font-weight:600;line-height:1.33;}
+:root[data-theme="stackedit"] .edit-pane .cm-header-1 {font-size:2em;}
+:root[data-theme="stackedit"] .edit-pane .cm-header-2 {font-size:1.5em;}
+:root[data-theme="stackedit"] .edit-pane .cm-header-3 {font-size:1.17em;}
+:root[data-theme="stackedit"] .edit-pane .cm-header-4 {font-size:1em;}
+:root[data-theme="stackedit"] .edit-pane .cm-header-5 {font-size:.83em;}
+:root[data-theme="stackedit"] .edit-pane .cm-header-6 {font-size:.75em;}
+:root[data-theme="stackedit"] .edit-pane :is(.cm-comment,.cm-code) {
+  font-family:"Roboto Mono",monospace;font-size:.85em;
+}
+/* Extra attachment viewers use the same quiet paper palette. Their independent
+   content-size settings and geometry remain controlled by the existing UI. */
+:root[data-theme="stackedit"] .markdown-preview :is(.wiki-attachment-embed,.wiki-bases-viewer,.wiki-canvas-viewer,.wiki-drawio-viewer) {
+  --panel:#fff;--panel-alt:#fafafa;--text:rgba(0,0,0,.75);--muted:#808080;
+  --line:#dcdcdc;--accent:#0c93e4;font-family:Lato,"Helvetica Neue",Helvetica,sans-serif;
+}

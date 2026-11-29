@@ -73,7 +73,7 @@
   background:var(--panel);border:1px solid var(--line);border-radius:6px;
   padding:4px 6px;box-sizing:border-box;
 }
-.markdown-preview .wiki-bases-viewer .bases-table-scroll{width:100%;margin-inline:0;}
+.markdown-preview .wiki-bases-viewer .bases-table-scroll{width:100%;margin-inline:auto;}
 
 /* Font value and scope form one compact toolbar item in all three viewers. */
 .viewer-font-controls{

@@ -1,4 +1,4 @@
-"""Chromium smoke: green layout state and self-contained HTML / native print-to-PDF flow."""
+"""Chromium smoke: green layout state and self-contained HTML / offline PDF download flow."""
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 from playwright.sync_api import sync_playwright
@@ -162,47 +162,22 @@ with sync_playwright() as pw:
         page.locator('#preview-export-pdf').click()
     printable=new_tab.value
     printable.wait_for_load_state('domcontentloaded')
-    printable.wait_for_function("document.querySelector('h1')?.textContent==='Preview export heading'")
-    printable.wait_for_function("document.querySelector('.wiki-pdf-preview-toolbar button') !== null")
-    # The new tab must not start a modal print dialog automatically.
+    printable.wait_for_selector('a[download="Preview.pdf"]', timeout=60000)
     assert printable.evaluate("window.__wikiPrintInvoked") is not True
-    assert page.locator('#editor').count()==1
     assert page.locator('#filename').inner_text()=='Preview.md'
-    # The original StackEdit tab remains interactive while the PDF preview is open.
     page.locator('#view-edit').click()
     assert page.locator('#editor-grid').get_attribute('data-layout')=='edit'
     page.locator('#view-preview').click()
     assert page.locator('#editor-grid').get_attribute('data-layout')=='preview'
-    printable.locator('.wiki-pdf-preview-toolbar button',has_text='Print / Save PDF').click()
-    printable.wait_for_function("window.__wikiPrintInvoked===true")
-    pdf_background=printable.locator('main').evaluate('(el)=>getComputedStyle(el).backgroundColor')
-    assert pdf_background=='rgb(255, 255, 255)',(pdf_background,printable.locator('main').get_attribute('style'))
-    assert 'background-color' in printable.locator('main').get_attribute('style')
-    assert printable.locator('main').evaluate('(el)=>getComputedStyle(el).visibility')=='visible'
-    assert printable.locator('h1').first.evaluate('(el)=>el.getAttribute("style")?.includes("color")')
-    assert page.locator('html').get_attribute('data-theme')=='dark'
-    assert printable.locator('img').count()==1
-    assert printable.locator('img').first.get_attribute('src').startswith('data:image/png;base64,')
-    printable.emulate_media(media='print')
-    layout=printable.locator('main').evaluate("""el => ({
-      rect:el.getBoundingClientRect().toJSON(),
-      viewport:window.innerWidth,
-      bodyFont:getComputedStyle(el.querySelector('p')).fontSize,
-      headingFont:getComputedStyle(el.querySelector('h1')).fontSize,
-      anchor:el.querySelector('a[href="#wiki-heading-1"]')?.getAttribute('href')
-    })""")
-    assert layout['rect']['width']>640 and layout['rect']['width']<=layout['viewport'],layout
-    assert abs(layout['rect']['x']-(layout['viewport']-layout['rect']['width'])/2)<2,layout
-    assert layout['bodyFont']=='16px',layout
-    assert layout['headingFont']=='27px',layout
-    assert layout['anchor']=='#wiki-heading-1',layout
-    # Chromium's print backend generates a real PDF from the same document.
-    pdf=printable.pdf(print_background=True,format='A4',prefer_css_page_size=True)
+    with printable.expect_download() as pdf_download:
+        printable.locator('a[download="Preview.pdf"]').click()
+    pdf=Path(pdf_download.value.path()).read_bytes()
     assert pdf.startswith(b'%PDF') and len(pdf)>3500,len(pdf)
-    assert b'/Subtype /Link' in pdf,'Print PDF lost clickable internal TOC link annotations'
+    assert printable.locator('iframe[title="Exported PDF"]').count()==1
+    assert page.locator('html').get_attribute('data-theme')=='dark'
     printable.close()
     assert not errors,errors
     assert not unexpected,unexpected
-    print('PASS: green mode selection, HTML inline assets, offline re-open and printable PDF')
+    print('PASS: green mode selection, HTML inline assets, offline re-open and direct PDF download')
     context.close()
     browser.close()

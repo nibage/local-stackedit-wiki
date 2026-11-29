@@ -1,0 +1,72 @@
+# Offline PDF export
+
+Choose **Preview → PDF…**, then **Download PDF** in the new tab. No print dialog,
+network service, installation, or source-file change is needed. The original
+editor remains available while the PDF is assembled. Closing the preparing tab
+cancels the export at the next page boundary.
+
+## Appearance
+
+The selected theme, Font and Text size are captured when export begins. StackEdit
+uses the upstream Lato and Roboto Mono WOFF files and its base typography,
+spacing, heading rules, table borders and colors. Fonts are bundled as data
+URLs, so neither the live app nor standalone HTML requires installed fonts or a
+network connection. Light and Dark retain their current preview palettes.
+The Font selector offers Theme default, Lato, System, Serif and Roboto Mono.
+Existing per-attachment text sizes and diagram geometry are captured too.
+
+Note pages use A4 with 12 mm margins. Text reflows to the page width at its
+selected CSS pixel size (18 px becomes 13.5 PDF points). Text baselines, ordinary
+table rows and fitting figures are kept intact. Headings stay with the start of
+the following block. Tables wrap and repeat their own header on continuation
+pages. Display math, tables and rich graphics are centered. Large diagrams are
+reduced to fit the available width/height; long prose and tables flow across
+pages. A single table row taller than a page may continue across pages.
+
+## Original PDF attachments
+
+Each local PDF appears at the attachment's position in the note. Its actual
+pages are copied directly into the output: media/crop boxes, orientation,
+rotation, blank pages, original text and vector graphics are retained. They are
+not rendered as images or placed inside an additional A4 page. Prose resumes
+on the following note page. Attached PDFs may therefore produce mixed page
+sizes in one document.
+
+TOC/chapter links in the note become explicit PDF destinations after pagination
+and attachment insertion. External HTTP(S) and email links use PDF URI actions.
+Direct and named destinations inside copied PDF pages are remapped to their
+new page references. Links to other wiki notes are outside the exported
+document and are not converted into chapter destinations. Attached PDF outlines
+and document-level forms are not imported.
+
+## Rendering and limits
+
+The local compositor paints note pages through Chromium's SVG/foreignObject
+renderer at **288 dpi**, then assembles them with bundled MIT-licensed
+`pdf-lib` 1.17.1. This keeps browser typography, MathML, SVG, Canvas cards and
+theme colors consistent without relying on a remote PDF renderer. It does not
+reproduce StackEdit's server-side wkhtmltopdf engine byte for byte.
+
+**Note-page text is rasterized and is not selectable or searchable.** Clickable
+links are separate PDF annotations. Original inserted PDFs retain their own
+text and vectors. Standalone HTML remains available when selectable note text
+is needed.
+
+The exporter limits the result to 400 pages and 192 MiB of generated page
+images. Source attachments retain the existing 32 MiB per-resource and 64 MiB
+aggregate input budgets. Encrypted or unreadable PDF attachments stop export
+with an error instead of silently omitting pages. Runtime resources are local;
+HTML export continues to use PDF.js page images for standalone compatibility.
+
+## Verification
+
+- `node --test tests/*.test.cjs`
+- `python tests/pdf-writer-ui-smoke.py`
+- `python tests/preview-export-ui-smoke.py`
+- `python tests/pdf-export-ui-smoke.py`
+- `python tests/preview-export-visuals-ui-smoke.py`
+
+The writer test parses actual PDF bytes, checks original mixed page sizes,
+rotation and blank pages, verifies internal destinations (including copied
+attachment links), tests three themes/font sizes, verifies native MathML
+geometry, and renders output pages with PDF.js to reject blank note pages.

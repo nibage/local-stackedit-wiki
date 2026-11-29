@@ -58,10 +58,20 @@
     }
     return false;
   }
-  async function render(cloned,budget,{maxBytes=64*1024*1024}={}){
+  async function render(cloned,budget,{maxBytes=64*1024*1024,originalPages=false}={}){
     const pdfs=Array.from(cloned.querySelectorAll('object[data]')).filter(el=>
       /^data:application\/pdf;base64,/i.test(el.getAttribute('data')||''));
     if(!pdfs.length)return;
+    if(originalPages){
+      for(const object of pdfs){
+        const marker=document.createElement('section');
+        marker.className='wiki-export-original-pdf';
+        marker.dataset.pdf=object.getAttribute('data');
+        marker.setAttribute('aria-label','Original PDF pages');
+        replaceAsBlock(object,marker);
+      }
+      return;
+    }
     let pdfjs=null;
     try{pdfjs=await library();}catch(_){}
     for(const object of pdfs){
