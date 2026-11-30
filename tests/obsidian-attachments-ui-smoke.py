@@ -107,9 +107,13 @@ with sync_playwright() as pw:
     area.dispatch_event('wheel',{'deltaY':delta,'bubbles':True,'cancelable':True})
     assert area.evaluate('el=>el.scrollTop')==0
     assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-outer_before)>10
-    area.click(position={'x':40,'y':20})
-    assert page.locator('#preview .wiki-structured-embed.wiki-scroll-active').count()==1
     assert area.evaluate('el=>el.scrollHeight>el.clientHeight'), 'Test fixture must actually overflow'
+    # Activate via the real pointerdown gate on the scrolling wrapper.
+    # A click on a sortable header rebuilds the table from its one genuine
+    # row and removes the temporary overflow fixture.
+    area.dispatch_event('pointerdown',{'bubbles':True,'pointerId':1,'button':0,'isPrimary':True})
+    assert page.locator('#preview .wiki-structured-embed.wiki-scroll-active').count()==1
+    assert area.evaluate('el=>el.scrollHeight>el.clientHeight'), 'Activating the table must preserve rows'
     area.hover()
     page.mouse.wheel(0,120)
     page.wait_for_function("document.querySelector('#preview .bases-table-scroll').scrollTop>0")
