@@ -15,6 +15,14 @@ test('pagination breaks between adjacent rows without retreating through earlier
   assert.equal(writer.chooseCut(0,120,[[0,20],[20,50],[50,110]]),120);
   assert.equal(writer.chooseCut(0,100,[[70,90],[70,115]]),70);
 });
+test('padded inline code and full table rows are protected at page edges',()=>{
+  const writer=api();
+  const rows=[[45.25,79.5],[79.5,124.75],[124.75,168]];
+  assert.equal(writer.chooseCut(0,100,[[86,97]],rows),79.5);
+  assert.equal(writer.chooseCut(79.5,160,[],rows),124.75);
+  assert.equal(writer.chooseCut(0,100,[[91,103]],[]),91);
+  assert.throws(()=>writer.chooseCut(0,100,[],[[0,125]]),/taller/);
+});
 test('the bundled PDF writer matches its versioned provenance',()=>{
   const record=JSON.parse(fs.readFileSync(path.join(root,'vendor/pdf-lib/SOURCE.json'),'utf8'));
   assert.equal(record.version,'1.17.1');
