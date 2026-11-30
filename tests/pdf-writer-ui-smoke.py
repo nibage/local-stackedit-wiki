@@ -39,7 +39,10 @@ with sync_playwright() as pw:
         '<math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>+</mo><mi>x</mi><mo>=</mo><mn>3</mn></math>'+
         '<table><thead><tr><th>Item</th><th>Description</th></tr></thead><tbody>'+
         Array.from({length:45},(_,i)=>'<tr><td>Row '+i+'</td><td>A readable table cell with longer text.</td></tr>').join('')+
-        '</tbody></table><h2 id="chapter">Chapter after the table</h2><p>Destination text.</p>'+
+        '</tbody></table><ol><li>First list after table</li><li>Second list after table</li></ol>'+
+        '<details class="obsidian-callout obsidian-callout--warning"><summary class="obsidian-callout-title">Folded warning</summary><p>Hidden warning body must print.</p></details>'+
+        '<details class="obsidian-callout obsidian-callout--note"><summary class="obsidian-callout-title">Folded note</summary><p>Hidden note body must print.</p></details>'+
+        '<h2 id="chapter">Chapter after the table</h2><p>Destination text.</p>'+
         '<div class="visualization"><svg xmlns="http://www.w3.org/2000/svg" width="500" height="160" viewBox="0 0 500 160">'+
         '<rect width="500" height="160" rx="12" fill="#cceeff"/><text x="160" y="85">Centered diagram</text></svg></div>';
     }""")
@@ -64,7 +67,13 @@ with sync_playwright() as pw:
     page.evaluate("""data => {
       const preview=document.querySelector('#preview');
       const image='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="2500"><rect width="600" height="2500" fill="#89cdef"/><rect y="2300" width="600" height="200" fill="#00cc44"/><text x="20" y="2450">BOTTOM OF COMPLETE MEDIA</text></svg>');
-      preview.insertAdjacentHTML('beforeend','<p><img src="'+image+'" alt="Tall attachment" width="600" height="2500"></p>');
+      const frame=document.createElement('div');frame.className='wiki-structured-embed';
+      const source='views:\\n  - type: table\\n    name: Example\\n    order:\\n      - file.name\\n      - note.description';
+      const rows=Array.from({length:42},(_,i)=>LocalWikiBases.fileData('Base-'+i+'.md',
+        {description:i%4===0?'Long text that wraps across multiple lines. '.repeat(5):'Short value.'}));
+      frame.append(LocalWikiBases.render(source,rows));
+      preview.append(frame);
+      preview.insertAdjacentHTML('beforeend','<p>First paragraph after Base</p><p><img src="'+image+'" alt="Tall attachment" width="600" height="2500"></p>');
       preview.insertAdjacentHTML('beforeend','<p><span class="wiki-attachment-embed"><object type="application/x-test-pdf" data="'+data+'"></object></span></p>'+
         '<h2 id="after-pdf">After original PDF</h2><p><a href="#chapter">Back to chapter</a></p>');
     }""", attachment)
@@ -72,6 +81,7 @@ with sync_playwright() as pw:
     for theme, size in [('stackedit',18),('light',22),('dark',16)]:
         result = page.evaluate("""async ({theme,size}) => {
           document.documentElement.dataset.theme=theme;
+          document.documentElement.dataset.centered=String(theme!=='dark');
           const font=document.querySelector('#workspace-font');
           font.value=theme==='light'?'serif':theme==='dark'?'mono':'default';
           font.dispatchEvent(new Event('change'));
@@ -80,16 +90,24 @@ with sync_playwright() as pw:
           const preview=document.querySelector('#preview');
           await document.fonts.ready;
           const html=await LocalWikiPreviewExport.build(preview,{title:'Test.md',format:'pdf'});
-          let mathLayout,media=[],tableGeometry=[];const plan=[];
+          const liveFolded=[...preview.querySelectorAll('details.obsidian-callout')].every(el=>!el.open);
+          let mathLayout,media=[],tableGeometry=[],expanded=false;const plan=[];
           const bytes=await LocalWikiPdfWriter.build(html,{title:'Theme '+theme,onProgress:(message,item)=>{
             if(item)plan.push(item);
             if(mathLayout)return;
             const doc=[...document.querySelectorAll('iframe')].at(-1).contentDocument;
             media=[...doc.querySelectorAll('.wiki-pdf-media-slot')].map(el=>({y:el.getBoundingClientRect().y,height:el.getBoundingClientRect().height}));
             const root=doc.querySelector('.wiki-export-preview'),base=root.getBoundingClientRect();
+            expanded=[...root.querySelectorAll('details.obsidian-callout')].every(el=>el.open&&el.querySelector('p').getBoundingClientRect().height>0);
             tableGeometry=[...root.querySelectorAll('table')].map(table=>{
               const rect=table.getBoundingClientRect(),css=doc.defaultView.getComputedStyle(table);
+              const frame=table.closest('.wiki-export-structured')||table;
+              const next=frame.nextElementSibling;
+              const cell=table.rows[table.rows.length-1].cells[0],cellStyle=doc.defaultView.getComputedStyle(cell);
               return {display:css.display,overflow:css.overflowY,bottom:rect.bottom-base.top,
+                frameBottom:frame.getBoundingClientRect().bottom-base.top,
+                gap:next?next.getBoundingClientRect().top-rect.bottom:null,
+                bottomBorder:parseFloat(cellStyle.borderBottomWidth),
                 rows:[...table.querySelectorAll('tr')].map(row=>{
                   const r=row.getBoundingClientRect();return {top:r.top-base.top,bottom:r.bottom-base.top};
                 })};
@@ -154,7 +172,7 @@ with sync_playwright() as pw:
             }
           }
           let binary='';for(const b of bytes)binary+=String.fromCharCode(b);
-          return {data:btoa(binary),pages,links,ink,text,artwork,linkPixels,destinations,mathLayout,media,tableGeometry,marginInk,plan,htmlSize:html.length,
+          return {data:btoa(binary),pages,links,ink,text,artwork,linkPixels,destinations,mathLayout,media,tableGeometry,marginInk,plan,expanded,liveFolded,htmlSize:html.length,
             font:getComputedStyle(preview).fontFamily,size:getComputedStyle(preview).fontSize};
         }""", {'theme':theme,'size':size})
         (OUT / f'{theme}.pdf').write_bytes(b64decode(result.pop('data')))
@@ -169,12 +187,18 @@ with sync_playwright() as pw:
         assert any(colors['blue']>50 and colors['green']>10 for colors in result['artwork']), result['artwork']
         math = result['mathLayout']
         assert all(ink==0 for ink in result['marginInk']),result['marginInk']
+        assert result['expanded'] and result['liveFolded'],result
+        assert len(result['tableGeometry'])==2,result['tableGeometry']
         for table in result['tableGeometry']:
             assert table['display']=='table' and table['overflow']=='visible',table
             assert table['rows'][-1]['bottom']<=table['bottom']+1,table
+            assert table['frameBottom']>=table['bottom']-1 and table['bottomBorder']>=1,table
+            assert table['gap'] is not None and table['gap']>=8,table
             for row in table['rows']:
-                if row['bottom']-row['top']>700: continue
-                assert not any(entry['kind']=='note' and row['top']+1<entry['end']<row['bottom']-1 for entry in result['plan']),(row,result['plan'])
+                assert not any(entry['kind']=='note' and row['top']+.1<entry['end']<row['bottom']-.1 for entry in result['plan']),(row,result['plan'])
+        printed=' '.join(' '.join(result['text']).split())
+        for phrase in ['First list after table','Second list after table','Hidden warning body must print.','Hidden note body must print.','First paragraph after Base','Base-41']:
+            assert phrase in printed,phrase
         for medium in result['media']:
             containing=[entry for entry in result['plan'] if entry['kind']=='note' and entry['start']<=medium['y']+1 and entry['end']>=medium['y']+medium['height']-1]
             assert len(containing)==1, (medium,result['plan'])
@@ -182,7 +206,7 @@ with sync_playwright() as pw:
         assert math['fractionY'] <= math['plusY'] <= math['fractionBottom'], math
         original = [i for i,p in enumerate(result['pages']) if p['width'] == 350]
         assert len(original) == 1, result
-        assert len(result['pages']) < 12, result
+        assert len(result['pages']) < 22, result
         first = original[0]
         assert 'Original landscape page' in result['text'][first], result
         assert 'Original rotated page' in result['text'][first+1], result
