@@ -1,0 +1,45 @@
+name: Prune reviewed obsolete branches
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  prune:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'cleanup: prune reviewed branches'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prune ancestors and explicitly reviewed superseded heads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin --prune
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | .head.ref' > /tmp/open-pr-heads
+          # Exact reviewed SHA only. These branches were merged by squash,
+          # or their closed PRs explicitly document a superseding implementation.
+          cat > /tmp/reviewed-heads <<'EOF'
+          fix/canvas-confirm-export-math-index-scroll-polish cb2218d79bbc1b25df72d135f65ecc3ad93269ac
+          EOF
+          while read -r ref sha; do
+            branch="${ref#refs/remotes/origin/}"
+            [[ "$branch" == main || "$branch" == HEAD ]] && continue
+            if grep -Fxq "$branch" /tmp/open-pr-heads; then
+              echo "Preserve open PR: $branch"
+              continue
+            fi
+            if git merge-base --is-ancestor "$sha" origin/main || grep -Fxq "$branch $sha" /tmp/reviewed-heads; then
+              # Force-with-lease protects work pushed after the review.
+              echo "Pruning $branch at $sha"
+              git push --force-with-lease="refs/heads/$branch:$sha" origin ":refs/heads/$branch"
+            else
+              echo "Preserve unmerged work: $branch"
+            fi
+          done < <(git for-each-ref --format='%(refname) %(objectname)' refs/remotes/origin/)
