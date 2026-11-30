@@ -16,9 +16,9 @@
   border-left:3px solid #c78b2d; }
 .drawio-warning[hidden] { display:none; }
 .drawio-viewport { position:relative; overflow:hidden; height:min(56vh,620px); min-height:300px;
-  width:100%; border:1px solid var(--line); border-radius:9px; touch-action:none; cursor:grab;
+  width:100%; border:1px solid var(--line); border-radius:9px; touch-action:none; cursor:crosshair;
   background:var(--panel-alt); background-image:radial-gradient(circle,color-mix(in srgb,var(--muted) 25%,transparent) 1px,transparent 1px); background-size:20px 20px; }
-.drawio-viewport:active { cursor:grabbing; }
+.drawio-viewport:active { cursor:crosshair; }
 .drawio-viewport:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .drawio-board { position:absolute; inset:0 auto auto 0; transform-origin:0 0; }
 .drawio-graph { display:block; overflow:visible; background:transparent; }
