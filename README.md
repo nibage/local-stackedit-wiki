@@ -45,12 +45,12 @@ Compact, theme-aware controls, keyboard-accessible navigation, crosshair diagram
 ## Getting started
 
 1. Download the tested `local-stackedit-wiki-offline.zip` from [versioned GitHub Releases](https://github.com/nibage/local-stackedit-wiki/releases) when available, or choose a successful [GitHub Actions build](https://github.com/nibage/local-stackedit-wiki/actions/workflows/offline-release.yml). GitHub may require sign-in for Actions artifacts.
-2. Extract the ZIP to a permanent application folder. The ZIP contains **only the offline application runtime** (index.html, assets, src, vendor) and legally required upstream library licenses; it excludes documentation, screenshots, demo data, tests and build tools.
+2. Extract the ZIP to a permanent application folder. The application-only ZIP contains **only the offline application runtime** (index.html, assets, src, vendor) and legally required upstream library licenses; the separate demo ZIP adds the example wiki. Neither package includes development tests or build tools.
 3. Open **`index.html`** directly in a current version of Chrome or Edge (preferably on desktop).
 4. Select **Open folder** and grant the browser access to a folder you own. Keep a backup of your original data before writing or moving files.
 5. Choose **Side by side**, **Editor** or **Preview**. Edits autosave after approximately five seconds when permitted; **Ctrl+S** saves immediately. The Markdown preview refreshes after three seconds without further typing, to avoid images flashing during rapid edits.
 
-**Tip:** The source repository includes `demo-wiki/` for experiments, but the lean user ZIP intentionally does not bundle the large testing vault. Clone the source repository to explore the demo.
+**Try the demo:** The application-only ZIP is intentionally lean. The separate `local-stackedit-wiki-demo.zip` release package includes the same verified application and the English `demo-wiki/` folder. Extract it, open `index.html` in Chrome or Edge, and choose `demo-wiki` using **Open folder**. The demonstration contains fictional data, local media, diagrams, YAML, and a long table for testing PDF pagination. You can also browse the demo in the source repository.
 
 ### Navigation and file safety
 
