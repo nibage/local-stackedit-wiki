@@ -98,7 +98,8 @@ with sync_playwright() as pw:
     })""")
     assert banner['height']+1>=banner['scrollHeight'],banner
     assert banner['clamp'] in ('none','unset'),banner
-    assert banner['overflow']=='visible',banner
+    # The compact top bar intentionally makes longer notices scrollable.
+    assert banner['overflow'] in ('visible','auto'),banner
     filename_box=page.locator('#root-name').bounding_box()
     assert banner['rect']['x']>=filename_box['x']+filename_box['width']-2,(filename_box,banner)
     page.locator('#notice').evaluate('(el)=>el.hidden=true')
