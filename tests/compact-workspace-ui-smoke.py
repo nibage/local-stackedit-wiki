@@ -70,6 +70,25 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="Guide.md"]').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Guide.md'")
     page.wait_for_function("document.querySelector('#preview h2')")
+    # All ordinary workspace buttons use the same theme hover palette.
+    original_theme=page.locator('#theme-select').input_value()
+    for theme in ['light','dark','stackedit']:
+        page.locator('#theme-select').select_option(theme)
+        for selector in ['#expand-all','#collapse-all','[data-side="files"]','[data-side="search"]',
+                         '#refresh','#view-split','#view-preview','#view-edit','[data-format="bold"]']:
+            button=page.locator(selector)
+            if not button.is_enabled(): continue
+            button.hover()
+            assert button.evaluate("""el=>{
+              const active=el.matches('.active,[aria-pressed="true"],[aria-expanded="true"]');
+              const sample=document.createElement('span');
+              sample.style.backgroundColor='color-mix(in srgb,var(--accent) '+(active?28:18)+'%,var(--panel-alt))';
+              el.append(sample);
+              const expected=getComputedStyle(sample).backgroundColor;sample.remove();
+              return getComputedStyle(el).backgroundColor===expected;
+            }"""),(theme,selector)
+    page.locator('#theme-select').select_option(original_theme)
+    page.mouse.move(0,0)
     # Note-local find is shared by both panes, with exact counts and Go to.
     page.locator('#view-edit').click()
     # Long unwrapped source lines must not push the reading column offscreen.
