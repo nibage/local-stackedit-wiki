@@ -49,7 +49,7 @@ $$
 
 ## Explore the wiki
 
-Switch the sidebar to **Fulltext** and search for the word `Python` or `music`.
+Switch the sidebar to **Search** and search for the word `Python` or `music`.
 
 The **Links** panel displays outbound and inbound links. Open `Programming/Python.md` and find out which other notes link to it.
 
@@ -81,7 +81,7 @@ Open the [two-page diagram](Attachments/example.drawio). Page one contains plain
 ![[Attachments/example.drawio]]
 ![icon](Attachments/icon.svg)
 > [!WARNING]- Expand to see the hidden note
-> This warning is collapsed by default. Click its title to reveal the text, then collapse it again. Compare the behavior in the live preview and HTML export.
+> This warning is collapsed by default. Click its title to reveal the text, then collapse it again. Compare the behavior in the live preview, HTML export and expanded PDF output.
 
 ![[Attachments/sample.pdf]]
 ![[Attachments/video.webm]]
