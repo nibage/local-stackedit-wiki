@@ -13,9 +13,9 @@
   overflow:hidden; border:1px solid var(--line); border-radius:9px; touch-action:none;
   background-color:var(--panel-alt);
   background-image:radial-gradient(circle,color-mix(in srgb,var(--muted) 28%,transparent) .8px,transparent 1px);
-  background-size:18px 18px; cursor:grab;
+  background-size:18px 18px; cursor:crosshair;
 }
-.canvas-viewport:active { cursor:grabbing; }
+.canvas-viewport:active { cursor:crosshair; }
 .canvas-viewport:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .canvas-board { position:absolute; inset:0 auto auto 0; transform-origin:0 0; }
 .canvas-connections,.canvas-cards { position:absolute; inset:0; overflow:visible; }
