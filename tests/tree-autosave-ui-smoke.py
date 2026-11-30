@@ -31,7 +31,16 @@ with sync_playwright() as pw:
     # A temporary message belongs inside the brand, not over the file controls.
     assert page.locator('.topbar .brand #notice').count()==1
     assert page.locator('#notice').evaluate("(el)=>getComputedStyle(el).position")=='static'
-    assert page.evaluate("document.querySelector('.workspace').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom < 2")
+    # Additional header commands can reveal the existing whole-row scrollbar.
+    # Only that slim track may separate the header from the workspace.
+    assert page.evaluate("""() => {
+      const header=document.querySelector('.topbar').getBoundingClientRect();
+      const track=document.querySelector('#topbar-scroll-track');
+      const bounds=track.getBoundingClientRect();
+      const top=document.querySelector('.workspace').getBoundingClientRect().top;
+      return track.hidden ? Math.abs(top-header.bottom)<2 :
+        bounds.height<=10 && Math.abs(bounds.top-header.bottom)<2 && Math.abs(top-bounds.bottom)<2;
+    }""")
     assert page.locator('[data-side="search"]').inner_text()=='Search'
     page.evaluate("""() => {
       function file(name,body){return {kind:'file',name,body,lastModified:100,
