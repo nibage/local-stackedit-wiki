@@ -3743,7 +3743,7 @@
           if(snapshot.path!==activePath||snapshot.revision!==pluginRevision||snapshot.text!==editor.getValue())throw new Error('The note changed after the plugin snapshot. Retry the command.');
           const from=kind==='text'?0:snapshot.selection?.from,to=kind==='text'?editor.getValue().length:snapshot.selection?.to;
           if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<from||to>editor.getValue().length)throw new Error('Invalid plugin selection.');
-          editor.cm.operation(()=>editor.cm.replaceRange(text,editor.cm.posFromIndex(from),editor.cm.posFromIndex(to),'+plugin'));editor.focus();
+          editor.cm.operation(()=>editor.cm.replaceRange(text,editor.cm.posFromIndex(from),editor.cm.posFromIndex(to),'plugin'));editor.focus();
         }},onError:error=>notice('Plugin '+error.id+': '+error.message,'error')});
     pluginUI=window.LocalWikiPluginUI.mount({host:pluginHost,button:$('plugins-toggle'),menu:$('plugins-menu'),dialog:$('plugins-dialog'),list:$('plugins-list'),notice});
     void pluginHost.start();

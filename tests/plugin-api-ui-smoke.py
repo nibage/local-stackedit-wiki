@@ -57,6 +57,14 @@ with sync_playwright() as pw:
     assert 'ALPHA' in page.evaluate('LocalWikiDebug.editor.getValue()')
     page.evaluate('LocalWikiDebug.editor.cm.undo()')
     assert 'Alpha' in page.evaluate('LocalWikiDebug.editor.getValue()')
+    history=page.evaluate("""()=>{
+      const api=testPluginAPIs['note-tools'],before=LocalWikiDebug.editor.getValue();
+      api.editor.replaceText(before+' First command.',api.editor.snapshot());
+      api.editor.replaceText(before+' Second command.',api.editor.snapshot());
+      LocalWikiDebug.editor.cm.undo();const one=LocalWikiDebug.editor.getValue();
+      LocalWikiDebug.editor.cm.undo();return {one,original:LocalWikiDebug.editor.getValue(),before};
+    }""")
+    assert history['one']==history['before']+' First command.' and history['original']==history['before'],history
     page.locator('#plugins-toggle').click();page.get_by_role('menuitem',name='Insert timestamp').click()
     assert 'Stamp: ' in page.evaluate('LocalWikiDebug.editor.getValue()')
     # Plugin writes use the buffer; normal Save must still refuse an external edit.

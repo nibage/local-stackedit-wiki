@@ -97,6 +97,10 @@ does not expose raw disk writers. Normal dirty tracking, Undo and guarded
 autosave/Save apply to plugin edits. `editor:write` includes access to the active
 buffer; it does not grant the host API access to other files.
 
+For asynchronous transformations, take the snapshot **before** waiting and pass
+that same snapshot to the write; do not take a new snapshot after processing old
+content. Every API edit is its own undoable history entry.
+
 `commands.when(context)` is a synchronous availability predicate; `run(context)`
 can be asynchronous. Registration returns an unregister function. Plugin
 activation may return a disposer, or register disposers through `onDispose`.
