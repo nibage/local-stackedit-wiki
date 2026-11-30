@@ -96,7 +96,8 @@ with sync_playwright() as pw:
     # tall table; the fixture still has exactly one real matching note.
     area=page.locator('#preview .bases-table-scroll')
     area.evaluate("""el=>{
-      el.style.maxHeight='90px';
+      el.style.setProperty('max-height','90px','important');
+      el.style.setProperty('overflow-y','auto','important');
       const tbody=el.querySelector('tbody'),row=tbody.firstElementChild;
       for(let i=0;i<20;i++){const copy=row.cloneNode(true);copy.classList.add('wheel-test-row');tbody.append(copy);}
     }""")
@@ -108,6 +109,7 @@ with sync_playwright() as pw:
     assert abs(page.locator('#preview').evaluate('el=>el.scrollTop')-outer_before)>10
     area.click(position={'x':40,'y':20})
     assert page.locator('#preview .wiki-structured-embed.wiki-scroll-active').count()==1
+    assert area.evaluate('el=>el.scrollHeight>el.clientHeight'), 'Test fixture must actually overflow'
     area.hover()
     page.mouse.wheel(0,120)
     page.wait_for_function("document.querySelector('#preview .bases-table-scroll').scrollTop>0")
@@ -115,7 +117,7 @@ with sync_playwright() as pw:
     assert page.locator('#preview .wiki-scroll-active').count()==0
     area.evaluate("""el=>{
       el.querySelectorAll('.wheel-test-row').forEach(row=>row.remove());
-      el.style.removeProperty('max-height');el.scrollTop=0;
+      el.style.removeProperty('max-height');el.style.removeProperty('overflow-y');el.scrollTop=0;
     }""")
     assert page.locator('#preview .wiki-structured-embed').count()==2
     assert page.locator('#preview .wiki-structured-embed .structured-embed-open').count()==2
