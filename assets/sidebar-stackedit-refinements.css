@@ -348,3 +348,36 @@
   padding-block:3px;
   gap:4px;
 }
+
+/* One hover palette for workspace controls. Keep the active-state outline
+   and keyboard focus ring; never make a disabled action appear available.
+   The theme supplies the hue (Light red, Dark amber, StackEdit blue). */
+:root[data-theme] :is(header.topbar,.sidebar,.main-area>.format-toolbar)
+  button:not(:disabled):not(.primary):not(.tree-row):not(.result-item):not(.toc-item):not(.tree-delete):hover {
+  background:color-mix(in srgb,var(--accent) 18%,var(--panel-alt))!important;
+  border-color:var(--accent)!important;
+  color:var(--text)!important;
+}
+:root[data-theme] :is(header.topbar,.sidebar,.main-area>.format-toolbar)
+  button:is(.active,[aria-pressed="true"],[aria-expanded="true"]):not(:disabled):not(.primary):not(.tree-row):not(.result-item):not(.toc-item):not(.tree-delete):hover {
+  background:color-mix(in srgb,var(--accent) 28%,var(--panel-alt))!important;
+  border-color:var(--accent)!important;
+}
+:root[data-theme] .sidebar #side-files .file-actions > button:hover:not(:disabled) {
+  background:color-mix(in srgb,var(--accent) 18%,var(--panel-alt))!important;
+  border-color:var(--accent)!important;
+}
+:root[data-theme] .sidebar #side-files .file-actions > button[aria-pressed="true"]:hover:not(:disabled) {
+  background:color-mix(in srgb,var(--accent) 28%,var(--panel-alt))!important;
+}
+:root[data-theme] .main-area>.format-toolbar .format-tools > button:hover:not(:disabled) {
+  color:var(--text)!important;
+  background:color-mix(in srgb,var(--accent) 18%,var(--panel-alt))!important;
+  box-shadow:inset 0 0 0 1px var(--accent);
+}
+:root[data-theme] .topbar .history-switch button:hover:not(:disabled) {
+  color:var(--text)!important;
+}
+:root[data-theme] :is(header.topbar,.sidebar,.main-area>.format-toolbar) button.primary:hover:not(:disabled) {
+  background:var(--accent-strong)!important;border-color:var(--accent-strong)!important;filter:none;
+}
