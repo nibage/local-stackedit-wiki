@@ -136,7 +136,7 @@
           <span class="toolbar-divider" aria-hidden="true"></span>
           </div>
           <div class="workspace-display-controls" role="group" aria-label="Editor and preview display settings">
-            <label class="workspace-display-size" title="Font size for editor and preview">Text size
+            <label class="workspace-display-size" title="Font size for editor and preview">Size
               <select id="workspace-text-size" aria-label="Editor and preview text size">
                 <option value="default">Default</option>
                 <option value="12">12 px</option><option value="14">14 px</option>
@@ -152,12 +152,12 @@
                 <option value="mono">Roboto Mono</option>
               </select>
             </label>
-            <label class="workspace-display-check" title="Show or hide editor line numbers"><input id="line-numbers-toggle" type="checkbox" checked> Line numbers</label>
+            <label class="workspace-display-check" title="Show or hide editor line numbers"><input id="line-numbers-toggle" type="checkbox" aria-label="Line numbers" checked> Line #</label>
             <label class="workspace-display-check" title="Center editor and preview text in the available pane"><input id="center-content-toggle" type="checkbox" checked> Center</label>
-            <label class="workspace-display-check" title="Wrap long editor lines without inserting newlines"><input id="line-wrap-toggle" type="checkbox" checked> Wrap lines</label>
+            <label class="workspace-display-check" title="Wrap long editor lines without inserting newlines"><input id="line-wrap-toggle" type="checkbox" aria-label="Wrap lines" checked> Wrap</label>
             <span class="workspace-display-divider" aria-hidden="true">|</span>
-            <label class="workspace-display-check" title="Automatically place clicked text one quarter of the way down the pane. Independent of Scroll sync and explicit navigation."><input id="autojump-toggle" type="checkbox"> Autojump</label>
-            <label class="workspace-display-check" title="Automatically re-render the Markdown preview 3 seconds after editing"><input id="auto-rerender-toggle" type="checkbox" checked> Auto re-render</label>
+            <label class="workspace-display-check" title="Automatically place clicked text one quarter of the way down the pane. Independent of Scroll sync and explicit navigation."><input id="autojump-toggle" type="checkbox" aria-label="Autojump"> Jump</label>
+            <label class="workspace-display-check" title="Automatically re-render the Markdown preview 3 seconds after editing"><input id="auto-rerender-toggle" type="checkbox" aria-label="Auto re-render" checked> Render</label>
             <button id="render-now" class="workspace-render-now" type="button" title="Rebuild preview now from current editor text (does not reread or change files)">Render</button>
             <button id="scroll-sync-toggle" class="scroll-sync-toggle" type="button" aria-pressed="false" title="Synchronize scrolling between editor and preview in Side by side mode">Scroll sync: Off</button>
             <span class="workspace-display-divider" aria-hidden="true">|</span>
