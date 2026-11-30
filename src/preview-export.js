@@ -142,7 +142,7 @@
     }
     .wiki-export-preview .wiki-attachment-embed > video{height:auto!important;}
     .wiki-export-preview .wiki-export-base-note {font-size:inherit;}
-    .wiki-export-preview details.obsidian-properties :is(summary,pre) {
+    .wiki-export-preview details.obsidian-properties :is(summary,pre):not(.wiki-export-camera *) {
       width:auto!important;max-width:100%!important;min-width:0!important;
     }
     .wiki-export-preview pre code {
@@ -482,7 +482,7 @@
       const light=doc.importNode(preview,true);
       // Measure YAML in the expanded state used by every export, not the
       // closed live disclosure's zero-height descendants.
-      for(const properties of light.querySelectorAll('details.obsidian-properties'))properties.open=true;
+      for(const properties of light.querySelectorAll('details.obsidian-properties:not(.canvas-node *)'))properties.open=true;
       // PDF plug-ins are unnecessary in a measurement copy and can keep its
       // load/font-ready lifecycle pending indefinitely, especially on file://.
       for(const object of light.querySelectorAll('object'))object.type='application/x-wiki-export-placeholder';
@@ -939,7 +939,7 @@
     }
     // YAML is visible by default in both HTML and PDF. Native disclosure
     // remains interactive in the exported HTML; the live note is unchanged.
-    for(const details of cloned.querySelectorAll('details.obsidian-properties')){
+    for(const details of cloned.querySelectorAll('details.obsidian-properties:not(.wiki-export-camera *)')){
       details.open=true;
       for(const key of ['height','max-height','min-height','overflow','overflow-x','overflow-y'])
         details.style.removeProperty(key);
@@ -1104,11 +1104,11 @@
       '.wiki-export-preview .visualization{overflow:visible!important;}'+
       '.wiki-export-preview .wiki-export-structured{background:transparent;'+
       'border:0;padding:0;overflow:visible;}'+
-      '.wiki-export-preview details.obsidian-properties{height:auto!important;'+
+      '.wiki-export-preview details.obsidian-properties:not(.wiki-export-camera *){height:auto!important;'+
       'max-height:none!important;overflow:visible!important;}'+
-      '.wiki-export-preview details.obsidian-properties>summary{display:list-item!important;'+
+      '.wiki-export-preview details.obsidian-properties>summary:not(.wiki-export-camera *){display:list-item!important;'+
       'height:auto!important;overflow:visible!important;cursor:pointer!important;}'+
-      '.wiki-export-preview details.obsidian-properties pre{display:block!important;'+
+      '.wiki-export-preview details.obsidian-properties pre:not(.wiki-export-camera *){display:block!important;'+
       'height:auto!important;max-height:none!important;white-space:pre-wrap!important;'+
       'overflow:visible!important;}'+
       '.wiki-export-preview .wiki-bases-viewer{height:auto!important;'+
