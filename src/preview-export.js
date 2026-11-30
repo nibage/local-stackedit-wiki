@@ -83,7 +83,19 @@
     }
     .wiki-export-preview .wiki-export-structured:has(.bases-table) {
       display:flow-root!important;min-height:0!important;max-height:none!important;
-      height:auto!important;margin-block:16px!important;overflow:visible!important;
+      height:auto!important;margin-block:1.15em!important;overflow:visible!important;
+    }
+    .wiki-export-preview table:not(.bases-table):not(.canvas-node *) {
+      margin-block:1em!important;
+    }
+    .wiki-export-preview :is(table,.wiki-export-structured:has(.bases-table)) + :is(ul,ol,p,h1,h2,h3,h4,h5,h6,blockquote,.obsidian-callout,section) {
+      margin-top:1em!important;
+    }
+    .wiki-export-preview[data-export-theme="stackedit"] details.obsidian-properties:not(.wiki-export-camera *) {
+      background:#e9e9e9!important;
+    }
+    .wiki-export-preview[data-export-theme="stackedit"] details.obsidian-properties:not(.wiki-export-camera *) > :is(summary,pre) {
+      background:transparent!important;
     }
     .wiki-export-preview[data-export-theme="dark"] .visualization-mermaid :is(.messageText,.loopText) {
       fill:#e7edf5!important;stroke:none!important;
@@ -409,7 +421,7 @@
       reader.readAsDataURL(blob);
     });
   }
-  async function themeSnapshot(preview,theme) {
+  async function themeSnapshot(preview,theme,format) {
     // Create an off-screen same-origin document with the actual light-theme
     // stylesheets. Never change the application's selected theme or print dark
     // inline CSS values. No scripts are copied, no external hosts are allowed.
@@ -482,7 +494,9 @@
       const light=doc.importNode(preview,true);
       // Measure YAML in the expanded state used by every export, not the
       // closed live disclosure's zero-height descendants.
-      for(const properties of light.querySelectorAll('details.obsidian-properties:not(.canvas-node *)'))properties.open=true;
+      for(const details of light.querySelectorAll('details.obsidian-properties:not(.canvas-node *),'+
+        (format==='pdf'?'details.obsidian-callout:not(.canvas-node *)':'details.obsidian-properties:not(.canvas-node *)')))
+        details.open=true;
       // PDF plug-ins are unnecessary in a measurement copy and can keep its
       // load/font-ready lifecycle pending indefinitely, especially on file://.
       for(const object of light.querySelectorAll('object'))object.type='application/x-wiki-export-placeholder';
@@ -810,7 +824,7 @@
     const livePreviewStyle=preview.ownerDocument.defaultView.getComputedStyle(preview);
     const liveWidth=preview.clientWidth;
     const liveInnerWidth=liveWidth-(parseFloat(livePreviewStyle.paddingLeft)||0)-(parseFloat(livePreviewStyle.paddingRight)||0);
-    const snapshot=await themeSnapshot(preview,theme);
+    const snapshot=await themeSnapshot(preview,theme,format);
     const source=snapshot.node;
     try {
     const visualMetrics=Array.from(source.querySelectorAll('.visualization svg')).map(svg=>{
@@ -958,6 +972,14 @@
         content.style.setProperty('max-height','none','important');
         content.style.setProperty('overflow','visible','important');
         content.style.setProperty('white-space','pre-wrap','important');
+      }
+    }
+    // PDF is a complete reading copy. Expand folded document callouts,
+    // but do not change the prepared camera or the live note.
+    if(format==='pdf')for(const details of cloned.querySelectorAll('details.obsidian-callout:not(.wiki-export-camera *)')){
+      details.open=true;
+      for(const el of [details,...details.children]){
+        for(const key of ['height','min-height','max-height','overflow','overflow-x','overflow-y'])el.style.removeProperty(key);
       }
     }
     // Bases uses buttons for interactive row navigation. Removing every
