@@ -41,6 +41,7 @@ with sync_playwright() as pw:
     }""")
     page.locator('#open-folder').click();page.wait_for_function("document.querySelector('#filename').textContent==='index.md'")
     page.locator('#plugins-toggle').click();page.get_by_role('menuitem',name='Manage plugins…').click()
+    assert page.locator('.plugin-enable').first.evaluate("el=>{const a=el.querySelector('input').getBoundingClientRect(),b=el.querySelector('strong').getBoundingClientRect();return a.width<25&&Math.abs(a.y+a.height/2-b.y-b.height/2)<3}")
     page.get_by_role('checkbox',name='Enable Note tools').check()
     page.wait_for_function("LocalWikiDebug.pluginHost.list().find(p=>p.id==='note-tools').status==='enabled'")
     page.get_by_role('checkbox',name='Enable Reading info').check()
