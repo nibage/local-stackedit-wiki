@@ -339,3 +339,12 @@
   padding-block:3px;min-height:22px;gap:5px;
 }
 :root[data-sidebar-collapsed="true"] .sidebar-head {padding:3px 1px;gap:0;}
+
+/* Reclaim the remaining vertical space around the Files controls. */
+.sidebar #side-files {
+  padding-top:3px;
+}
+.sidebar #side-files .tree-expand-controls {
+  padding-block:3px;
+  gap:4px;
+}
