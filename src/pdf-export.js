@@ -109,6 +109,31 @@
     const r=el.getBoundingClientRect(),base=root.getBoundingClientRect();
     return {x:r.left-base.left,y:r.top-base.top,width:r.width,height:r.height};
   }
+  function freezeTables(root){
+    // Establish fixed column geometry BEFORE recording page boundaries,
+    // links and selectable text. Painting then clones this very same table.
+    const doc=root.ownerDocument;
+    for(const table of root.querySelectorAll('table:not(.canvas-node *)')){
+      const rect=table.getBoundingClientRect(),rows=[...table.rows];
+      if(!rect.width||!rect.height||!rows.length)continue;
+      const first=rows.find(row=>row.cells.length&&[...row.cells].every(cell=>cell.colSpan===1));
+      if(first&&rows.every(row=>row.cells.length===first.cells.length&&[...row.cells].every(cell=>cell.colSpan===1))){
+        const widths=[...first.cells].map(cell=>cell.getBoundingClientRect().width);
+        const group=doc.createElement('colgroup');
+        for(const width of widths){
+          const col=doc.createElement('col');
+          col.style.setProperty('width',width+'px','important');
+          group.append(col);
+        }
+        table.querySelectorAll(':scope > colgroup').forEach(el=>el.remove());
+        table.prepend(group);
+        table.style.setProperty('table-layout','fixed','important');
+        table.style.setProperty('width',rect.width+'px','important');
+      }
+      const heights=rows.map(row=>row.getBoundingClientRect().height);
+      rows.forEach((row,i)=>row.style.setProperty('height',heights[i]+'px','important'));
+    }
+  }
   // Protect text baselines, table rows and complete figures whenever they fit.
   // Oversized text blocks flow across pages; ordinary figures stay together.
   function intervals(root,height){
@@ -282,38 +307,6 @@
     copy.style.setProperty('position','relative','important');
     copy.style.setProperty('width',root.getBoundingClientRect().width+'px','important');
     copy.style.setProperty('height','auto','important');
-    const sourceTables=[...root.querySelectorAll('table:not(.canvas-node *)')];
-    const targetTables=[...copy.querySelectorAll('table:not(.canvas-node *)')];
-    // Freeze the table's column and row geometry for foreignObject painting.
-    // Font metric or automatic table sizing differences must not move any
-    // painted row away from the pagination boundary measured in the iframe.
-    sourceTables.forEach((table,index)=>{
-      const target=targetTables[index];
-      const rect=table.getBoundingClientRect();
-      if(!target||!rect.width||!rect.height)return;
-      const rows=[...table.rows];
-      const first=rows.find(row=>row.cells.length&&[...row.cells].every(cell=>cell.colSpan===1));
-      if(first&&rows.every(row=>row.cells.length===first.cells.length&&[...row.cells].every(cell=>cell.colSpan===1))){
-        const group=doc.createElement('colgroup');
-        for(const cell of first.cells){
-          const col=doc.createElement('col');
-          col.style.setProperty('width',cell.getBoundingClientRect().width+'px','important');
-          group.append(col);
-        }
-        target.querySelectorAll(':scope > colgroup').forEach(el=>el.remove());
-        target.prepend(group);
-        target.style.setProperty('table-layout','fixed','important');
-        target.style.setProperty('width',rect.width+'px','important');
-      }
-      rows.forEach((row,i)=>{
-        const cloned=target.rows[i];
-        if(!cloned)return;
-        cloned.style.setProperty('height',row.getBoundingClientRect().height+'px','important');
-        [...row.cells].forEach((cell,j)=>{
-          if(cloned.cells[j])cloned.cells[j].style.setProperty('height',cell.getBoundingClientRect().height+'px','important');
-        });
-      });
-    });
     const slots=root.querySelectorAll('.wiki-pdf-media-slot'),copies=copy.querySelectorAll('.wiki-pdf-media-slot');
     slots.forEach((slot,index)=>{
       const r=rectOf(slot,root);
@@ -325,11 +318,11 @@
     wrapper.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
     // A constant viewport prevents vh/media-query/container layout from changing
     // between measurement and the painting of a short page fragment.
-    const viewportHeight=doc.defaultView.innerHeight||1200;
-    wrapper.style.cssText='display:flow-root;width:'+root.getBoundingClientRect().width+'px;height:'+viewportHeight+'px;overflow:hidden;background:'+background;
+    const viewportHeight=doc.defaultView.innerHeight||1200,viewportWidth=doc.defaultView.innerWidth||Math.ceil(width);
+    wrapper.style.cssText='display:flow-root;width:'+viewportWidth+'px;height:'+viewportHeight+'px;overflow:hidden;background:'+background;
     const style=doc.createElement('style');style.textContent=css;wrapper.append(style,copy);
     const xml=new XMLSerializer().serializeToString(wrapper);
-    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+viewportHeight+'">'+
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+viewportWidth+'" height="'+viewportHeight+'">'+
       '<foreignObject width="100%" height="100%">'+xml+'</foreignObject></svg>';
     const img=new Image();
     // A data URL keeps foreignObject canvas output origin-clean on file:// too.
@@ -516,6 +509,7 @@
       }
       // Source PDFs become ordered zero-height boundaries; their bytes must
       // never enter the SVG page painter or be rasterized a second time.
+      freezeTables(root);
       const originals=Array.from(root.querySelectorAll('.wiki-export-original-pdf')).map(el=>{
         const record={kind:'pdf',start:rectOf(el,root).y,data:el.dataset.pdf};
         el.removeAttribute('data-pdf');return record;
