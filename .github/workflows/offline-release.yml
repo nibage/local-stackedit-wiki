@@ -104,7 +104,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: v1.0.0-rc.1')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -118,4 +118,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" local-stackedit-wiki-offline.zip --verify-tag --generate-notes
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            gh release create "$GITHUB_REF_NAME" local-stackedit-wiki-offline.zip --verify-tag --generate-notes
+          else
+            gh release create v1.0.0-rc.1 local-stackedit-wiki-offline.zip --target "$GITHUB_SHA" --prerelease --title "Local StackEdit Wiki v1.0.0-rc.1" --generate-notes
+          fi
