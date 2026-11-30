@@ -21,8 +21,19 @@ with sync_playwright() as pw:
     assert page.evaluate("!window.MathJax")
     measure="""root=>{
       const display=root.querySelector('.katex-display');
-      const art=display.querySelector('.katex-html .base').getBoundingClientRect();
-      return art.left-display.getBoundingClientRect().left;
+      const visual=display.querySelector('.katex-html');
+      if(!visual)throw Error('Missing visible display math');
+      // Measure the actual painted expression, not a KaTeX internal class
+      // whose presence depends on the bundled renderer version.
+      const walker=visual.ownerDocument.createTreeWalker(visual,4),rects=[];
+      while(walker.nextNode()){
+        if(!walker.currentNode.textContent.trim())continue;
+        const range=visual.ownerDocument.createRange();
+        range.selectNodeContents(walker.currentNode);
+        rects.push(...[...range.getClientRects()].filter(r=>r.width>0&&r.height>0));
+      }
+      if(!rects.length)throw Error('Display math contains no measurable glyphs');
+      return Math.min(...rects.map(r=>r.left))-display.getBoundingClientRect().left;
     }"""
     page.evaluate("()=>document.documentElement.dataset.centered='true'")
     assert page.locator('#preview').evaluate(measure)>20
@@ -78,7 +89,15 @@ with sync_playwright() as pw:
     assert target.locator('.katex-error').count()==0
     flow_check="""root=>{
       const math=root.querySelector('.wiki-export-math[data-math-display="true"]');
-      const bases=[...math.querySelectorAll('.katex-html .base')].map(el=>el.getBoundingClientRect());
+      const visual=math.querySelector('.katex-html');
+      const walker=visual.ownerDocument.createTreeWalker(visual,4),bases=[];
+      while(walker.nextNode()){
+        if(!walker.currentNode.textContent.trim())continue;
+        const range=visual.ownerDocument.createRange();
+        range.selectNodeContents(walker.currentNode);
+        bases.push(...[...range.getClientRects()].filter(r=>r.width>0&&r.height>0));
+      }
+      if(!bases.length)throw Error('Exported display math contains no measurable glyphs');
       const left=Math.min(...bases.map(r=>r.left)),right=Math.max(...bases.map(r=>r.right));
       const art={left,width:right-left,top:Math.min(...bases.map(r=>r.top)),bottom:Math.max(...bases.map(r=>r.bottom))};
       const display=math.getBoundingClientRect();
