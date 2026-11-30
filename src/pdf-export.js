@@ -130,6 +130,13 @@
       for(const r of range.getClientRects())if(r.width>0&&r.height>0)
         add(r.top-base.top,r.bottom-base.top);
     }
+    // Inline code's painted background includes padding/borders outside
+    // the text Range. Protect each actual line fragment, not just its glyphs.
+    for(const el of root.querySelectorAll('code:not(pre code),kbd,samp,mark')){
+      if(el.closest('.wiki-pdf-media-slot,.canvas-node')||!visible(el))continue;
+      for(const r of el.getClientRects())if(r.width>0&&r.height>0)
+        add(r.top-base.top,r.bottom-base.top);
+    }
     for(const el of root.querySelectorAll('tr,h1,h2,h3,h4,h5,h6,img,svg,hr,math[display="block"],.wiki-export-math[data-math-display="true"],.wiki-export-static-graph,.MathJax_Display,.visualization,.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,.wiki-pdf-media-slot,blockquote,.obsidian-callout')){
       if(el.parentElement.closest('.wiki-pdf-media-slot,.canvas-node')||!visible(el))continue;
       if(el.closest('svg')!==el&&el.closest('svg'))continue;
@@ -162,7 +169,7 @@
     }
     return {protectedRanges:result,ink,rows};
   }
-  function chooseCut(start,end,protectedRanges,rows){
+  function chooseCut(start,end,protectedRanges,rows=[]){
     let cut=end;
     for(let pass=0;pass<protectedRanges.length+1;pass++){
       const previous=cut;
@@ -275,6 +282,38 @@
     copy.style.setProperty('position','relative','important');
     copy.style.setProperty('width',root.getBoundingClientRect().width+'px','important');
     copy.style.setProperty('height','auto','important');
+    const sourceTables=[...root.querySelectorAll('table:not(.canvas-node *)')];
+    const targetTables=[...copy.querySelectorAll('table:not(.canvas-node *)')];
+    // Freeze the table's column and row geometry for foreignObject painting.
+    // Font metric or automatic table sizing differences must not move any
+    // painted row away from the pagination boundary measured in the iframe.
+    sourceTables.forEach((table,index)=>{
+      const target=targetTables[index];
+      const rect=table.getBoundingClientRect();
+      if(!target||!rect.width||!rect.height)return;
+      const rows=[...table.rows];
+      const first=rows.find(row=>row.cells.length&&[...row.cells].every(cell=>cell.colSpan===1));
+      if(first&&rows.every(row=>row.cells.length===first.cells.length&&[...row.cells].every(cell=>cell.colSpan===1))){
+        const group=doc.createElement('colgroup');
+        for(const cell of first.cells){
+          const col=doc.createElement('col');
+          col.style.setProperty('width',cell.getBoundingClientRect().width+'px','important');
+          group.append(col);
+        }
+        target.querySelectorAll(':scope > colgroup').forEach(el=>el.remove());
+        target.prepend(group);
+        target.style.setProperty('table-layout','fixed','important');
+        target.style.setProperty('width',rect.width+'px','important');
+      }
+      rows.forEach((row,i)=>{
+        const cloned=target.rows[i];
+        if(!cloned)return;
+        cloned.style.setProperty('height',row.getBoundingClientRect().height+'px','important');
+        [...row.cells].forEach((cell,j)=>{
+          if(cloned.cells[j])cloned.cells[j].style.setProperty('height',cell.getBoundingClientRect().height+'px','important');
+        });
+      });
+    });
     const slots=root.querySelectorAll('.wiki-pdf-media-slot'),copies=copy.querySelectorAll('.wiki-pdf-media-slot');
     slots.forEach((slot,index)=>{
       const r=rectOf(slot,root);
