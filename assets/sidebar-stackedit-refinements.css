@@ -284,3 +284,24 @@
 :root[data-theme] .topbar .history-switch button:hover:not(:disabled){color:var(--accent);border-color:var(--accent);z-index:1;}
 :root[data-theme] .topbar .history-switch button:disabled{color:var(--muted);opacity:.48;cursor:default;}
 .topbar .history-switch svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+
+/* File actions are in a paint-contained row. Outside shadows/focus rings
+   can be clipped to a stray accent line at its lower edge. Use only inset
+   active and keyboard-focus decoration, and explicitly clear inactive state. */
+:root[data-theme] .sidebar #side-files .file-actions > button {
+  border:1px solid var(--line)!important;
+  background:var(--panel-alt)!important;
+  color:var(--text)!important;
+  box-shadow:none!important;outline:none!important;
+}
+:root[data-theme] .sidebar #side-files .file-actions > button:hover:not(:disabled) {
+  background:color-mix(in srgb,var(--accent) 6%,var(--panel-alt))!important;
+}
+:root[data-theme] .sidebar #side-files .file-actions > button:is(#rename-file,#delete-toggle)[aria-pressed="true"] {
+  border-color:var(--accent)!important;
+  background:color-mix(in srgb,var(--accent) 15%,var(--panel-alt))!important;
+  box-shadow:inset 0 0 0 1px var(--accent)!important;
+}
+:root[data-theme] .sidebar #side-files .file-actions > button:focus-visible {
+  outline:2px solid var(--accent)!important;outline-offset:-4px!important;
+}
