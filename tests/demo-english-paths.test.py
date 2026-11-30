@@ -25,6 +25,13 @@ assert (demo/'Attachments'/'Bases-Record-Planned.md').is_file()
 assert not (demo/'Programovani').exists()
 assert not (demo/'Diagramy').exists()
 assert not (demo/'obrazky').exists()
+# Check all human-readable sample sources, not only filenames or Markdown.
+for file in demo.rglob('*'):
+    if not file.is_file() or file.suffix.lower() not in {'.md','.base','.canvas','.drawio','.svg','.txt','.yaml','.yml'}:
+        continue
+    text=file.read_text(encoding='utf-8')
+    assert not re.search(r'[ěščřžýáíéúůďťňĚŠČŘŽÝÁÍÉÚŮĎŤŇ]',text),file
+    assert not re.search(r'\\basddsf\\b',text,re.I),file
 for file in notes:
     name=file.relative_to(demo).as_posix()
     assert name.isascii(),name
