@@ -24,6 +24,8 @@ jobs:
           python tests/offline-release-build.test.py
           python tests/windows-path-portability.test.py
           python tests/demo-english-paths.test.py
+          python tools/build-plugin-catalog.py --check
+          python tests/plugin-catalog.test.py
       - name: Download and validate pinned renderers; build complete ZIP
         run: python tools/build-offline-release.py --output local-stackedit-wiki-offline.zip
       - name: Install Chromium for actual renderer smoke tests
@@ -44,6 +46,8 @@ jobs:
         run: python tests/pdf-firefox-ui-smoke.py
       - name: Verify whole-wiki HTML ZIP and offline cross-file navigation
         run: python tests/wiki-html-export-ui-smoke.py
+      - name: Verify offline plugin activation, guarded edits, cleanup and exports
+        run: python tests/plugin-api-ui-smoke.py
       - name: Verify centered SVG/music and current diagram camera in PDF
         run: python tests/media-preview-state-ui-smoke.py
       - name: Verify static KaTeX math, YAML typography and full document tables

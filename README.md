@@ -1,5 +1,12 @@
 # Local StackEdit Wiki
 
+Local extensions use **[Plugin API v1](assets/plugins/README.md)**. Put each
+plugin in `assets/plugins/<id>/` with a `plugin.json` manifest and `plugin.js`,
+run `python tools/build-plugin-catalog.py`, reload, and enable it through
+**Plugins → Manage plugins**. The bundled Note tools and Reading info examples
+start disabled. They demonstrate guarded editor commands, settings, lifecycle
+cleanup and preview content that is included in HTML/PDF and whole-wiki export.
+
 **Your notes. Your files. Your computer.**
 
 Inspired by the original StackEdit editor and Obsidian's local-file knowledge workflow, Local StackEdit Wiki is a fully offline, portable Markdown knowledge base for Chrome and Edge. Write in a familiar editor, browse your own folder tree, and preview diagrams, math, media and connected notes — **without creating an account or uploading your wiki**.

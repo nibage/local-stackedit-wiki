@@ -1,0 +1,13 @@
+{
+  "id": "note-tools",
+  "name": "Note tools",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Insert a timestamp or uppercase the selected text using the guarded editor API.",
+  "entry": "plugin.js",
+  "permissions": ["editor:write"],
+  "settings": [
+    {"key": "prefix", "label": "Timestamp prefix", "type": "string", "default": "Updated: "},
+    {"key": "seconds", "label": "Include seconds", "type": "boolean", "default": false}
+  ]
+}

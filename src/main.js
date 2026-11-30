@@ -10,6 +10,8 @@
     mode: $('mode'), rootName: $('root-name'), count: $('count'), grid: $('editor-grid')
   };
   const editor = window.LocalWikiEditor.make(ui.editor);
+  let pluginHost=null,pluginUI=null,pluginRevision=0,pluginFrame=0,lastPluginPreviewNote=null,hadPluginPreview=false;
+  editor.cm.on('change',()=>{pluginRevision++;});
   const noteFind=window.LocalWikiNoteFind.make({cm:editor.cm,preview:ui.preview,beforeNavigate:beginCenteredNavigation,afterNavigate:syncCenteredMatch,viewportFraction:0.25,
     canReplace:()=>Boolean(activePath)&&bridge.getMode()==='readwrite'&&!operations.isBusy()&&!editor.cm.getOption('readOnly'),
     showSource:()=>{if(selectedMode==='preview')setView('edit');}});
@@ -260,6 +262,7 @@
     themeScrollRestore=position;
     if(position)stopPreviewPositionTracking();
     document.documentElement.dataset.theme=next;
+    pluginHost?.emit('theme:changed',{theme:next});
     editor.setFormattingHighlight(next==='stackedit');
     updateGlobalViewerSize();
     if(position){
@@ -680,6 +683,7 @@
       .forEach(node => node.dispose?.());
   }
   function releaseImages(keepLocalImages = false) {
+    pluginHost?.clearPreview(ui.preview);lastPluginPreviewNote=null;hadPluginPreview=false;
     // Existing local image URLs remain valid during an ordinary source redraw.
     disposeStructured(ui.preview);
     if (!keepLocalImages) {
@@ -1079,7 +1083,9 @@
         if (rect.width > 0 && rect.height > 0)
           imageDimensions.set(img.dataset.localSource, {width:rect.width,height:rect.height});
       });
-      const result = window.LocalWikiRender.render(editor.getValue(), ui.preview, { onDiagramUpdate: report });
+      const renderedText=editor.getValue();
+      const result = window.LocalWikiRender.render(renderedText, ui.preview, { onDiagramUpdate: report });
+      lastPluginPreviewNote={path:activePath,text:renderedText,revision:pluginRevision,dirty:isDirty()};
       syncSourceHandles=new Map();
       for(const block of ui.preview.querySelectorAll(':scope > [data-source-line]')){
         const line=Number(block.dataset.sourceLine);
@@ -1130,8 +1136,8 @@
       report(result.diagrams);
       buildToc();
       if (!$('side-links').hidden) buildOutlinks();
-      void loadImages(result.imageNodes, activePath, sequence);
-      void loadAttachments(result.attachmentNodes, activePath, sequence);
+      void Promise.all([loadImages(result.imageNodes, activePath, sequence),loadAttachments(result.attachmentNodes, activePath, sequence)])
+        .then(()=>{if(sequence===renderSequence)requestPluginPreview();});
       noteFind.refreshPreview();
     } catch (err) {
       stopPreviewPositionTracking();
@@ -1197,6 +1203,7 @@
       for(let i=1;i<parts.length;i++) expanded.add(parts.slice(0,i).join('/'));
       redrawDirty(); renderTree(); renderPreview(); updatePreviewExportEnabled(); updateScrollSyncButton();
       updateRerenderUI();
+      pluginHost?.emit('note:opened',{path});
       if(!$('side-files').hidden)requestAnimationFrame(()=>{
         const row=Array.from(ui.tree.querySelectorAll('.tree-row'))
           .find(el=>el.getAttribute('aria-label')===path);
@@ -2062,6 +2069,7 @@
       (progress.skipped ? ` · inaccessible folders: ${progress.skipped}` : '') + ' (please wait)');
   }
   function applyOpen(result, options = {}) {
+    pluginHost?.emit('wiki:opened',{name:bridge.getTree().name,mode:result.mode});
     if(!options.preserveTree){workspaceReady=false;workspaceSnapshot='';workspacePositions=null;}
     operations.invalidateReads();
     if ($('image-dialog').open) $('image-dialog').close();
@@ -2491,15 +2499,16 @@
           const result=window.LocalWikiRender.render(text,preview);
           await loadImages(result.imageNodes,path,null,context);
           await loadAttachments(result.attachmentNodes,path,null,context);
+          await pluginHost?.renderPreview(preview,{path,text,revision:null,dirty:path===currentSource&&isDirty()},{format:'html'});
           await window.LocalWikiPreviewExport.waitForReady(preview);
           try{return await window.LocalWikiPreviewExport.build(preview,{title:basename(path),mapLink});}
-          finally{disposeStructured(preview);preview.replaceChildren();context.imageCache.clear();context.urls.forEach(url=>URL.revokeObjectURL(url));context.urls.length=0;}
+          finally{pluginHost?.clearPreview(preview);disposeStructured(preview);preview.replaceChildren();context.imageCache.clear();context.urls.forEach(url=>URL.revokeObjectURL(url));context.urls.length=0;}
         }});
       window.LocalWikiHtmlExport.download(blob,bridge.getTree().name);
       notice('Whole wiki exported to HTML ZIP. Extract it, then open index.html or any exported note.','success');
     }catch(error){notice('Wiki export failed: '+error.message,'error');}
     finally{
-      disposeStructured(preview);host.remove();context.urls.forEach(url=>URL.revokeObjectURL(url));
+      pluginHost?.clearPreview(preview);disposeStructured(preview);host.remove();context.urls.forEach(url=>URL.revokeObjectURL(url));
       operations.release('wiki-html-export');previewExporting=false;updatePreviewExportEnabled();redrawDirty();
     }
   }
@@ -2808,6 +2817,7 @@
     if(!restoringWorkspace&&workspaceReady&&mode!==selectedMode)persistWorkspace();
     if((mode==='preview'&&noteFind.active==='editor')||(mode==='edit'&&noteFind.active==='preview'))noteFind.close(false);
     selectedMode = mode; ui.grid.dataset.layout = mode;
+    pluginHost?.emit('view:changed',{view:mode});
     for (const button of document.querySelectorAll('.view-switch button[data-view]')) {
       const active=button.dataset.view===mode;
       button.classList.toggle('active',active);
@@ -3419,6 +3429,7 @@
   $('new-file').addEventListener('click', () => startDraft('file'));
   $('new-folder').addEventListener('click', () => startDraft('directory'));
   editor.onChange(() => {
+    queueMicrotask(()=>pluginHost?.emit('note:changed',{path:activePath,revision:pluginRevision}));
     lastPreviewClick=null;updateScrollSyncButton();
     redrawDirty();
     if (!activePath && bridge.getMode()==='readwrite' && !operations.isBusy() &&
@@ -3527,6 +3538,7 @@
         originalText = savedText;
         fingerprint = result.fingerprint;
         wikiIndex.update(path, savedText);
+        pluginHost?.emit('note:saved',{path});
         // Autosave must be quiet; manual Save retains immediate feedback.
         if (!automatic) {
           notice(editor.getValue() === savedText
@@ -3700,5 +3712,42 @@
     notice('Diagnostic JSON is ready to download. No wiki content or filenames are included.', 'success');
   });
 
-  window.LocalWikiDebug = { bridge, editor, operations, wikiIndex, selectFile, renderPreview, findDoc, setSideTab, createNew, renameActive, showMoveDialog, updateMoveModeUI }; // For reproducible offline smoke tests.
+  function pluginContext(){
+    return {wikiName:bridge.getTree().name,mode:bridge.getMode(),path:activePath,dirty:isDirty(),
+      writable:Boolean(activePath)&&bridge.getMode()==='readwrite'&&!operations.isBusy()&&!editor.cm.getOption('readOnly'),
+      busy:operations.isBusy(),hasSelection:editor.cm.somethingSelected(),theme:document.documentElement.dataset.theme,view:selectedMode};
+  }
+  function pluginNote(){return activePath?{path:activePath,text:editor.getValue(),revision:pluginRevision,dirty:isDirty()}:null;}
+  function requestPluginPreview(){
+    if(!pluginHost||pluginFrame||!lastPluginPreviewNote)return;
+    if(!pluginHost.hasPreviewRenderers()){
+      if(hadPluginPreview){hadPluginPreview=false;buildToc();noteFind.refreshPreview();}
+      return;
+    }
+    pluginFrame=requestAnimationFrame(()=>{
+      pluginFrame=0;const note=lastPluginPreviewNote;if(!note||note.path!==activePath)return;
+      hadPluginPreview=true;
+      void pluginHost.renderPreview(ui.preview,note,{format:'preview'}).then(()=>{if(note===lastPluginPreviewNote){buildToc();noteFind.refreshPreview();}});
+    });
+  }
+  try{
+    let storage;try{storage=localStorage;}catch(_){}
+    pluginHost=window.LocalWikiPlugins.createHost({catalog:window.LocalWikiPluginCatalog||[],
+      baseURL:new URL('assets/plugins/',document.baseURI).href,storage,storageKey:window.LocalWikiScope.storageKey,
+      adapter:{getContext:pluginContext,getActiveNote:pluginNote,listNotes:()=>bridge.getFilePaths(),listAttachments:()=>bridge.getAssetPaths(),
+        readNote:async path=>path===activePath?pluginNote():{path,text:(await bridge.read(path)).text,revision:null,dirty:false},
+        readAttachment:path=>bridge.readAsset(path),notify:notice,requestPreview:requestPluginPreview,
+        editorSnapshot:()=>{const note=pluginNote();return note?{...note,selection:{from:editor.cm.indexFromPos(editor.cm.getCursor('from')),to:editor.cm.indexFromPos(editor.cm.getCursor('to')),text:editor.cm.getSelection()}}:null;},
+        edit:(kind,text,snapshot)=>{
+          if(typeof text!=='string'||!snapshot||!pluginContext().writable)throw new Error('The active note is not writable.');
+          if(snapshot.path!==activePath||snapshot.revision!==pluginRevision||snapshot.text!==editor.getValue())throw new Error('The note changed after the plugin snapshot. Retry the command.');
+          const from=kind==='text'?0:snapshot.selection?.from,to=kind==='text'?editor.getValue().length:snapshot.selection?.to;
+          if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<from||to>editor.getValue().length)throw new Error('Invalid plugin selection.');
+          editor.cm.operation(()=>editor.cm.replaceRange(text,editor.cm.posFromIndex(from),editor.cm.posFromIndex(to),'+plugin'));editor.focus();
+        }},onError:error=>notice('Plugin '+error.id+': '+error.message,'error')});
+    pluginUI=window.LocalWikiPluginUI.mount({host:pluginHost,button:$('plugins-toggle'),menu:$('plugins-menu'),dialog:$('plugins-dialog'),list:$('plugins-list'),notice});
+    void pluginHost.start();
+    window.addEventListener('pagehide',event=>{if(!event.persisted){pluginHost.dispose();pluginUI.dispose();}});
+  }catch(error){$('plugins-toggle').disabled=true;console.error('Plugin host:',error);}
+  window.LocalWikiDebug = { bridge, editor, operations, wikiIndex, selectFile, renderPreview, findDoc, setSideTab, createNew, renameActive, showMoveDialog, updateMoveModeUI, pluginHost }; // For reproducible offline smoke tests.
 })();
