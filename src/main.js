@@ -511,6 +511,10 @@
     const allowed = bridge.getMode() === 'readwrite' && !operations.isBusy();
     if (bridge.getMode() !== 'readwrite') moveEnabled = false;
     toggle.disabled = !allowed;
+    // Creation is independent of Move/Delete, but cannot overlap a disk
+    // mutation. Restore all four controls whenever that mutation finishes.
+    $('new-file').disabled = !allowed;
+    $('new-folder').disabled = !allowed;
     toggle.classList.toggle('move-enabled', moveEnabled);
     toggle.setAttribute('aria-pressed', String(moveEnabled));
     toggle.setAttribute('aria-label', moveEnabled ? 'Disable drag and drop mode' : 'Enable drag and drop mode');
@@ -529,7 +533,7 @@
     button.title = deleteEnabled
       ? 'Hide trash icons (deleting still requires confirmation)'
       : 'Enable trash icons on hover or keyboard focus';
-    if (!deleteEnabled) hideTreeDelete();
+    if (!deleteEnabled || !allowed) hideTreeDelete();
   }
   $('delete-toggle').addEventListener('click', event => {
     if (bridge.getMode() !== 'readwrite' || operations.isBusy()) return;
@@ -1753,9 +1757,26 @@
       } else notice('Folder created: ' + created, 'success');
     }
   }
+  function existingTreeFolder(path, root=bridge.getTree()) {
+    // A folder selected before deletion, refresh or workspace restoration
+    // may no longer exist. Find its nearest surviving ancestor.
+    let folder=root;
+    const found=[];
+    for(const segment of String(path||'').split('/').filter(Boolean)){
+      const child=folder.children?.find(node=>node.kind==='directory'&&node.name===segment);
+      if(!child)break;
+      found.push(segment);folder=child;
+    }
+    return found.join('/');
+  }
   function startDraft(kind) {
     if (bridge.getMode() !== 'readwrite' || operations.isBusy()) return;
-    const folder = selectedFolder;
+    // A previously scheduled tree click/read must not replace the new
+    // inline input or reset its destination after the user starts creating.
+    clearTimeout(treeClickTimer);treeClickTimer=null;
+    operations.invalidateReads();
+    if(inlineDraft)inlineDraft.finished=true;
+    const folder = selectedFolder = existingTreeFolder(selectedFolder);
     inlineDraft = { parent: folder, kind, finished: false };
     ui.search.value = '';
     setSideTab('files');
@@ -1772,7 +1793,8 @@
     const input = document.createElement('input');
     input.className = 'tree-name-input'; input.type = 'text'; input.spellcheck = false;
     input.setAttribute('aria-label', draft.kind === 'rename' ? 'Rename file' : 'New item name');
-    input.value = draft.kind === 'rename' ? basename(draft.path) : (draft.kind === 'file' ? 'New note.md' : 'New folder');
+    input.value = draft.value ?? (draft.kind === 'rename' ? basename(draft.path) : (draft.kind === 'file' ? 'New note.md' : 'New folder'));
+    input.addEventListener('input',()=>{draft.value=input.value;});
     let cancelled = false;
     input.addEventListener('click', event => event.stopPropagation());
     input.addEventListener('keydown', event => {
@@ -1781,7 +1803,7 @@
       if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
     });
     input.addEventListener('blur', () => {
-      if (cancelled || draft.finished) return;
+      if (cancelled || draft.finished || inlineDraft!==draft || draft.input!==input) return;
       if (draft.kind === 'rename') {
         draft.finished = true; inlineDraft = null;
         const next = input.value.trim();
@@ -1792,19 +1814,22 @@
         }
       } else void completeDraft(draft, input.value);
     });
+    draft.input=input;
     parent.append(input);
     requestAnimationFrame(() => {
-      if (!input.isConnected) return;
-      input.focus();
+      if (!input.isConnected || inlineDraft!==draft || draft.input!==input) return;
+      input.focus({preventScroll:true});
       const dot = input.value.lastIndexOf('.');
-      input.setSelectionRange(0, draft.kind !== 'directory' && dot > 0 ? dot : input.value.length);
+      const selection=draft.selection;
+      input.setSelectionRange(selection?.[0]??0,selection?.[1]??(draft.kind !== 'directory' && dot > 0 ? dot : input.value.length));
+      input.scrollIntoView({block:'nearest',inline:'nearest'});
     });
   }
   const floatingDelete = $('tree-delete-overlay');
   let deleteHover = null;
   function hideTreeDelete() { deleteHover = null; floatingDelete.hidden = true; }
   function positionTreeDelete() {
-    if (!deleteHover || !deleteEnabled || bridge.getMode() !== 'readwrite' || !deleteHover.row.isConnected) {
+    if (!deleteHover || !deleteEnabled || operations.isBusy() || bridge.getMode() !== 'readwrite' || !deleteHover.row.isConnected) {
       hideTreeDelete(); return;
     }
     const row = deleteHover.row.getBoundingClientRect();
@@ -1880,7 +1905,23 @@
     const horizontal=ui.tree.scrollLeft;
     hideTreeDelete();
     const root = bridge.getTree();
-    const needle = ui.search.value.trim().toLocaleLowerCase('cs');
+    selectedFolder=existingTreeFolder(selectedFolder,root);
+    // Rebuilding for Move, filtering or another tree refresh must not
+    // implicitly commit or erase an active name field.
+    if(inlineDraft){
+      const input=inlineDraft.input;
+      if(input?.isConnected){
+        inlineDraft.value=input.value;
+        inlineDraft.selection=[input.selectionStart,input.selectionEnd];
+        inlineDraft.input=null;
+      }
+      if(inlineDraft.kind!=='rename'){
+        inlineDraft.parent=existingTreeFolder(inlineDraft.parent,root);
+        const parts=inlineDraft.parent.split('/').filter(Boolean);
+        for(let i=0;i<=parts.length;i++)expanded.add(parts.slice(0,i).join('/'));
+      }
+    }
+    const needle = inlineDraft?'':ui.search.value.trim().toLocaleLowerCase('cs');
     ui.tree.replaceChildren();
     const make = (node, parent) => {
       if (!filteredNode(node, needle)) return;
@@ -3348,10 +3389,17 @@
     if (refreshed && old && bridge.hasFile(old)) await selectFile(old);
     else if (refreshed) await openIndexIfPresent();
   });
-  $('rename-file').addEventListener('click', () => {
+  // Mode switches do not submit an unfinished name merely by taking
+  // pointer focus. Re-clicking a creation button starts a fresh draft.
+  for(const button of document.querySelectorAll('.file-actions > button'))
+    button.addEventListener('mousedown',event=>{
+      if(event.button===0&&inlineDraft?.input===document.activeElement)event.preventDefault();
+    });
+  $('rename-file').addEventListener('click', event => {
     if (bridge.getMode() !== 'readwrite' || operations.isBusy()) return;
     moveEnabled = !moveEnabled;
-    draggedPath = null; clearDragHighlights();
+    draggedPath = null; draggedKind=null; clearDragHighlights();
+    if(event.detail>0)event.currentTarget.blur();
     updateMoveModeUI(); renderTree();
     notice(moveEnabled
       ? 'Move mode enabled. Drag notes or attachments onto a folder. Unsaved edits and collisions still block moves.'
