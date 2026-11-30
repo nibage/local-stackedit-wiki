@@ -550,6 +550,30 @@ with sync_playwright() as pw:
     assert recent.is_visible()
     assert recent.evaluate("el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&document.elementFromPoint(r.left+r.width/2,r.top+12)?.closest('#recent-folder-options')===el;}")
     page.locator('#recent-folder-toggle').click()
+    # Explicit Side by side reveal expands only the disclosure containing
+    # the editor caret; it does not change Markdown or open other callouts.
+    page.set_viewport_size({'width':1880,'height':1000})
+    page.locator('#view-split').click()
+    folded_source='---\nstatus: done\n---\n\n# Start\n\n'+('\n\n'.join('Before '+str(i) for i in range(35)))+'\n\n> [!NOTE]- First folded note\n> First hidden body\n\n> [!TIP]- Target folded note\n> Target hidden body\n\n'+('\n\n'.join('After '+str(i) for i in range(35)))
+    page.evaluate("source=>window.LocalWikiDebug.editor.cm.setValue(source)",folded_source)
+    page.locator('#render-now').click()
+    target=page.locator('#preview details.obsidian-callout',has_text='Target folded note')
+    first=page.locator('#preview details.obsidian-callout',has_text='First folded note')
+    assert not target.evaluate('el=>el.open')
+    line=folded_source.splitlines().index('> Target hidden body')
+    page.evaluate("line=>{const cm=window.LocalWikiDebug.editor.cm;cm.focus();cm.setCursor(line,3)}",line)
+    page.keyboard.press('End')
+    caret=page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')
+    page.locator('#view-split').click()
+    assert target.evaluate('el=>el.open')
+    assert not first.evaluate('el=>el.open')
+    assert target.locator('p').is_visible()
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getCursor()')==caret
+    assert page.evaluate('window.LocalWikiDebug.editor.cm.getValue()')==folded_source
+    page.evaluate("()=>{const cm=window.LocalWikiDebug.editor.cm;cm.focus();cm.setCursor(1,2)}")
+    page.keyboard.press('End')
+    page.locator('#view-split').click()
+    assert page.locator('#preview details.obsidian-properties').evaluate('el=>el.open')
     assert not errors,errors
     print('PASS: shared compact chrome, centered themes, StackEdit line numbers, source/HTML stats, two-way scroll sync')
     context.close()
