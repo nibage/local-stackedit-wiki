@@ -92,10 +92,14 @@
       margin-top:1em!important;
     }
     .wiki-export-preview[data-export-theme="stackedit"] details.obsidian-properties:not(.wiki-export-camera *) {
-      background:#e9e9e9!important;
+      background:transparent!important;border:0!important;border-left:5px solid #dadada!important;
+      border-radius:0!important;box-sizing:border-box!important;padding:0 1.5em!important;margin:1.25em 0!important;
     }
     .wiki-export-preview[data-export-theme="stackedit"] details.obsidian-properties:not(.wiki-export-camera *) > :is(summary,pre) {
-      background:transparent!important;
+      background:transparent!important;padding:0!important;border-radius:0!important;
+    }
+    .wiki-export-preview[data-export-theme="stackedit"] details.obsidian-properties:not(.wiki-export-camera *) > pre {
+      margin:.5em 0 0!important;
     }
     .wiki-export-preview[data-export-theme="dark"] .visualization-mermaid :is(.messageText,.loopText) {
       fill:#e7edf5!important;stroke:none!important;
