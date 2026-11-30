@@ -96,11 +96,40 @@ jobs:
         run: python tests/stackedit-theme-toolbar-ui-smoke.py
       - name: Verify green layout choice and self-contained HTML/PDF preview export
         run: python tests/preview-export-ui-smoke.py
+      - name: Package verified app with English demo wiki
+        run: |
+          python tests/demo-english-paths.test.py
+          python - <<'PY'
+          import hashlib
+          import shutil
+          import subprocess
+          import zipfile
+          from pathlib import Path
+          app=Path('local-stackedit-wiki-offline.zip')
+          demo=Path('local-stackedit-wiki-demo.zip')
+          shutil.copyfile(app,demo)
+          tracked=subprocess.check_output(['git','ls-files','-z','--','demo-wiki/']).decode('utf-8').split('\0')
+          with zipfile.ZipFile(demo,'a',compression=zipfile.ZIP_DEFLATED,compresslevel=8) as z:
+              for name in sorted(filter(None,tracked)):
+                  p=Path(name)
+                  assert p.is_file() and not p.is_symlink(),name
+                  z.write(p,'local-stackedit-wiki/'+p.as_posix())
+          with zipfile.ZipFile(demo) as z, zipfile.ZipFile(app) as source:
+              assert z.testzip() is None
+              assert 'local-stackedit-wiki/demo-wiki/index.md' in z.namelist()
+              assert len(z.namelist())==len(set(z.namelist()))
+              for name in source.namelist():
+                  assert z.read(name)==source.read(name),name
+          Path('SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in (app,demo)))
+          PY
       - name: Upload verified ZIP
         uses: actions/upload-artifact@v4
         with:
           name: local-stackedit-wiki-offline
-          path: local-stackedit-wiki-offline.zip
+          path: |
+            local-stackedit-wiki-offline.zip
+            local-stackedit-wiki-demo.zip
+            SHA256SUMS.txt
           if-no-files-found: error
 
   release:
@@ -115,16 +144,17 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: local-stackedit-wiki-offline
-      - name: Publish verified permanent ZIP to GitHub Releases
+      - name: Publish verified application and demo ZIPs to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
+          sha256sum -c SHA256SUMS.txt
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            gh release create "$GITHUB_REF_NAME" local-stackedit-wiki-offline.zip --verify-tag --generate-notes
+            gh release create "$GITHUB_REF_NAME" local-stackedit-wiki-offline.zip local-stackedit-wiki-demo.zip SHA256SUMS.txt --verify-tag --generate-notes
           else
-            gh release create v1.0.0-rc.2 local-stackedit-wiki-offline.zip --target "$GITHUB_SHA" --prerelease --title "Local StackEdit Wiki v1.0.0-rc.2" --generate-notes
+            gh release create v1.0.0-rc.2 local-stackedit-wiki-offline.zip local-stackedit-wiki-demo.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Local StackEdit Wiki v1.0.0-rc.2" --generate-notes
             # Retire only the previous release candidate's exact tag, if
             # it exists. Do this after publishing the verified replacement.
             if gh api "repos/$GH_REPO/git/ref/tags/v1.0.0-rc.1" >/dev/null 2>&1; then
