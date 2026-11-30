@@ -24,6 +24,10 @@ Compact, theme-aware controls, keyboard-accessible navigation, crosshair diagram
 
 ![Latest Local StackEdit Wiki in dark mode, showing Markdown, Mermaid diagrams and offline previews](docs/app-dark-diagrams.jpg)
 
+| StackEdit theme | Light theme |
+|---|---|
+| ![Current StackEdit workspace](docs/app-stackedit-diagrams.jpg) | ![Current Light workspace](docs/app-light-diagrams.jpg) |
+
 *Captured in Chromium from the actual current application and verified offline renderer bundle, with a curated demonstration note. No composited or generated UI elements.*
 
 | Write in Markdown | Connect your ideas | Explore visually |
