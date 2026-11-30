@@ -32,7 +32,7 @@
   }
   const LAYOUT=`
     html,body{margin:0!important;padding:0!important;width:100%!important;overflow:visible!important;}
-    .wiki-export-preview{box-sizing:border-box!important;width:100%!important;
+    .wiki-export-preview{display:flow-root!important;box-sizing:border-box!important;width:100%!important;
       max-width:100%!important;padding:0!important;margin:0!important;
       --export-media-scale:1!important;--export-diagram-growth:1!important;}
     .wiki-export-preview > :is(p,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,pre,section,div,nav,details){
@@ -41,13 +41,42 @@
     /* The custom PDF renderer uses a screen viewport, not @media print.
        Match or exceed the screen table selector specificity. Otherwise a
        Markdown table stays display:block with a native vertical scrollbar. */
-    .wiki-export-preview table:not(.bases-table){
+    .wiki-export-preview table:not(.bases-table):not(.canvas-node *){
       display:table!important;width:fit-content!important;max-width:100%!important;
       min-width:0!important;table-layout:auto!important;overflow:visible!important;
-      margin-inline:auto!important;
+      margin:1em auto!important;
     }
-    .wiki-export-preview[data-centered="false"] table:not(.bases-table){margin-left:0!important;margin-right:auto!important;}
-    .wiki-export-preview .bases-table{display:table!important;width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;overflow:visible!important;}
+    .wiki-export-preview[data-centered="false"] table:not(.bases-table):not(.canvas-node *){margin-left:0!important;margin-right:auto!important;}
+    .wiki-export-preview .bases-table{display:table!important;width:100%!important;min-width:0!important;max-width:100%!important;table-layout:fixed!important;overflow:visible!important;margin:0!important;}
+    /* Every row owns its complete bottom border, even at a page break.
+       Do not print the live scroll viewport's redundant rounded frame. */
+    .wiki-export-preview table:not(.canvas-node *) {
+      box-sizing:border-box!important;border-collapse:separate!important;border-spacing:0!important;
+      border:0!important;border-radius:0!important;box-shadow:none!important;
+    }
+    .wiki-export-preview table:not(.canvas-node *) :is(th,td) {
+      box-sizing:border-box!important;border:0!important;
+      border-left:1px solid var(--export-frame-line,#d9dde2)!important;
+      border-bottom:1px solid var(--export-frame-line,#d9dde2)!important;
+      box-shadow:none!important;border-radius:0!important;transform:none!important;
+    }
+    .wiki-export-preview table:not(.canvas-node *) :is(th,td):last-child {
+      border-right:1px solid var(--export-frame-line,#d9dde2)!important;
+    }
+    .wiki-export-preview table:not(.canvas-node *) > :first-child > tr:first-child > :is(th,td),
+    .wiki-export-preview table:not(.canvas-node *) > thead > tr:first-child > :is(th,td) {
+      border-top:1px solid var(--export-frame-line,#d9dde2)!important;
+    }
+    .wiki-export-preview :is(.wiki-export-structured:has(.bases-table),.wiki-bases-viewer,.bases-table-scroll) {
+      border:0!important;border-radius:0!important;padding:0!important;box-shadow:none!important;
+      background:transparent!important;
+    }
+    .wiki-export-preview .wiki-export-structured:has(.bases-table) {
+      display:flow-root!important;margin-block:1.15em!important;
+    }
+    .wiki-export-preview :is(table,.wiki-export-structured:has(.bases-table)) + :is(ul,ol,p,h1,h2,h3,h4,h5,h6,blockquote,.obsidian-callout,section) {
+      margin-top:1em!important;
+    }
     .wiki-export-preview :is(table,thead,tbody,tfoot,tr,th,td):not(.canvas-node *){
       height:auto!important;min-height:0!important;max-height:none!important;position:static!important;overflow:visible!important;
     }
@@ -59,11 +88,11 @@
       width:auto!important;min-width:0!important;max-width:100%!important;
       white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
     }
-    .wiki-export-preview thead{display:table-header-group!important;}
-    .wiki-export-preview tbody{display:table-row-group!important;}
-    .wiki-export-preview tfoot{display:table-footer-group!important;}
-    .wiki-export-preview tr{display:table-row!important;}
-    .wiki-export-preview :is(th,td){display:table-cell!important;}
+    .wiki-export-preview thead:not(.canvas-node *){display:table-header-group!important;}
+    .wiki-export-preview tbody:not(.canvas-node *){display:table-row-group!important;}
+    .wiki-export-preview tfoot:not(.canvas-node *){display:table-footer-group!important;}
+    .wiki-export-preview tr:not(.canvas-node *){display:table-row!important;}
+    .wiki-export-preview :is(th,td):not(.canvas-node *){display:table-cell!important;}
     .wiki-export-preview :is(.bases-table-scroll,.wiki-bases-viewer){
       display:block!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:100%!important;
       overflow:visible!important;height:auto!important;min-height:0!important;max-height:none!important;
@@ -83,7 +112,7 @@
   // Protect text baselines, table rows and complete figures whenever they fit.
   // Oversized text blocks flow across pages; ordinary figures stay together.
   function intervals(root,height){
-    const result=[],ink=[],doc=root.ownerDocument,base=root.getBoundingClientRect();
+    const result=[],ink=[],rows=[],doc=root.ownerDocument,base=root.getBoundingClientRect();
     const visible=el=>{
       const css=doc.defaultView.getComputedStyle(el);
       return css.display!=='none'&&css.visibility==='visible'&&css.opacity!=='0'&&el.getClientRects().length;
@@ -102,7 +131,7 @@
         add(r.top-base.top,r.bottom-base.top);
     }
     for(const el of root.querySelectorAll('tr,h1,h2,h3,h4,h5,h6,img,svg,hr,math[display="block"],.wiki-export-math[data-math-display="true"],.wiki-export-static-graph,.MathJax_Display,.visualization,.wiki-export-structured,.wiki-attachment-embed,.wiki-export-image-frame,.wiki-pdf-media-slot,blockquote,.obsidian-callout')){
-      if(el.parentElement.closest('.wiki-pdf-media-slot')||!visible(el))continue;
+      if(el.parentElement.closest('.wiki-pdf-media-slot,.canvas-node')||!visible(el))continue;
       if(el.closest('svg')!==el&&el.closest('svg'))continue;
       const r=rectOf(el,root);
       // A long table's surrounding frame is not itself content; otherwise
@@ -117,7 +146,12 @@
       }
     }
     for(const table of root.querySelectorAll('table')){
-      if(table.closest('.wiki-pdf-media-slot,.canvas-node'))continue;
+      if(table.closest('.wiki-pdf-media-slot,.canvas-node')||!visible(table))continue;
+      for(const row of table.rows){
+        if(!visible(row))continue;
+        const r=rectOf(row,root);
+        if(r.height>0)rows.push([r.y,r.y+r.height]);
+      }
       const frame=table.closest('.wiki-export-structured')||table;
       const first=table.querySelector('tbody tr'),last=table.querySelector('tbody tr:last-child');
       const outer=rectOf(frame,root);
@@ -126,9 +160,9 @@
       if(last){const r=rectOf(last,root);if(outer.y+outer.height-r.y<height)
         result.push([r.y,outer.y+outer.height]);}
     }
-    return {protectedRanges:result,ink};
+    return {protectedRanges:result,ink,rows};
   }
-  function chooseCut(start,end,protectedRanges){
+  function chooseCut(start,end,protectedRanges,rows){
     let cut=end;
     for(let pass=0;pass<protectedRanges.length+1;pass++){
       const previous=cut;
@@ -136,7 +170,15 @@
         if(top<cut-.1&&bottom>cut+.1&&top>start+.5)cut=Math.min(cut,top);
       if(cut===previous)break;
     }
-    return cut>start+.5?cut:end;
+    // Rows are hard boundaries. Never silently cut a cell in half.
+    for(let pass=0;pass<=rows.length;pass++){
+      const row=rows.find(([top,bottom])=>top<cut-.05&&bottom>cut+.05);
+      if(!row)return cut;
+      if(row[0]>start+.05){cut=row[0];continue;}
+      if(row[1]<=end+.05)return Math.min(end,row[1]);
+      throw new Error('A table row is taller than the available PDF page. Reduce its font size or shorten the cell text, then export again.');
+    }
+    throw new Error('Could not find a complete table-row boundary for PDF export.');
   }
   function linksAndTargets(root){
     const targets=new Map(),links=[];
@@ -227,17 +269,12 @@
   async function paint(doc,root,start,height,css,background,scale,visibleStart=start,visibleEnd=start+height){
     const width=PAGE.width-2*PAGE.margin;
     const copy=root.cloneNode(true);
-    // The painter must use exactly the measured block positions. Reflowing a
-    // clone inside an SVG viewport can collapse margins differently from the
-    // iframe and move the painted words away from their PDF links/text layer.
-    Array.from(root.children).forEach((element,index)=>{
-      const r=rectOf(element,root),target=copy.children[index];
-      for(const [key,value] of Object.entries({position:'absolute',left:r.x+'px',top:r.y+'px',
-        width:r.width+'px',height:r.height+'px',margin:'0',boxSizing:'border-box'}))
-        target.style.setProperty(key==='boxSizing'?'box-sizing':key,value,'important');
-    });
+    // Keep the identical normal-flow formatting context as measurement.
+    // Absolutely positioning tables changes native table sizing and margins.
+    // Translate the whole reading surface, not individual document blocks.
     copy.style.setProperty('position','relative','important');
-    copy.style.setProperty('height',root.getBoundingClientRect().height+'px','important');
+    copy.style.setProperty('width',root.getBoundingClientRect().width+'px','important');
+    copy.style.setProperty('height','auto','important');
     const slots=root.querySelectorAll('.wiki-pdf-media-slot'),copies=copy.querySelectorAll('.wiki-pdf-media-slot');
     slots.forEach((slot,index)=>{
       const r=rectOf(slot,root);
@@ -249,8 +286,8 @@
     wrapper.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
     // A constant viewport prevents vh/media-query/container layout from changing
     // between measurement and the painting of a short page fragment.
-    const viewportHeight=Math.ceil(PAGE.height-2*PAGE.margin+2*BLEED);
-    wrapper.style.cssText='width:'+width+'px;height:'+viewportHeight+'px;overflow:hidden;background:'+background;
+    const viewportHeight=doc.defaultView.innerHeight||1200;
+    wrapper.style.cssText='display:flow-root;width:'+root.getBoundingClientRect().width+'px;height:'+viewportHeight+'px;overflow:hidden;background:'+background;
     const style=doc.createElement('style');style.textContent=css;wrapper.append(style,copy);
     const xml=new XMLSerializer().serializeToString(wrapper);
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+viewportHeight+'">'+
@@ -445,8 +482,8 @@
         el.removeAttribute('data-pdf');return record;
       });
       const geometry=linksAndTargets(root),text=textGeometry(root);
-      const {protectedRanges:ranges,ink}=intervals(root,contentHeight);
-      const tables=Array.from(root.querySelectorAll('table')).map(table=>({
+      const {protectedRanges:ranges,ink,rows}=intervals(root,contentHeight);
+      const tables=Array.from(root.querySelectorAll('table')).filter(table=>!table.closest('.canvas-node,.wiki-pdf-media-slot')).map(table=>({
         rect:rectOf(table,root),head:table.querySelector('thead')&&rectOf(table.querySelector('thead'),root)
       })).filter(table=>table.head?.height>0&&table.head.height<contentHeight/3);
       const forced=Array.from(root.querySelectorAll('.page-break-after')).map(el=>{
@@ -460,7 +497,9 @@
           const continuation=tables.find(table=>start>=table.head.y+table.head.height-.1&&
             start<table.rect.y+table.rect.height-.5);
           const header=continuation?.head,headerHeight=header?.height||0;
-          const stop=chooseCut(start,Math.min(start+contentHeight-headerHeight,boundary.start),ranges);
+          const limit=Math.min(start+contentHeight-headerHeight,boundary.start);
+          const stop=chooseCut(start,limit,ranges,rows);
+          if(stop<=start+.05)throw new Error('PDF pagination did not advance at a table boundary.');
           if(ink.some(([top,bottom])=>Math.min(bottom,stop)-Math.max(top,start)>.5))
             plan.push({kind:'note',start,end:stop,header,headerHeight});
           start=stop;
