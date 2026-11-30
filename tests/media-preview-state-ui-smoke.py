@@ -8,8 +8,8 @@ with sync_playwright() as pw:
     page.route('http**://**/*',lambda route:route.abort())
     page.goto((ROOT/'index.html').as_uri())
     files={
-        'index.md':'# Media\n\n![[Attachments/example.canvas]]\n![[Attachments/example.drawio]]\n![icon](Attachments/icon.svg)\n\n```abc\nX:1\nT:Example\nM:4/4\nL:1/4\nK:C\nC D E F | G A B c |\n```',
-        **{f'Attachments/{name}':(ROOT/'demo-wiki/Attachments'/name).read_text(encoding='utf-8') for name in ['example.canvas','example.drawio','icon.svg']}
+        'index.md':'# Media\n\n![[Attachments/example.canvas]]\n![[Attachments/example.drawio]]\n![[Attachments/example.base]]\n![icon](Attachments/icon.svg)\n\n```abc\nX:1\nT:Example\nM:4/4\nL:1/4\nK:C\nC D E F | G A B c |\n```',
+        **{f'Attachments/{name}':(ROOT/'demo-wiki/Attachments'/name).read_text(encoding='utf-8') for name in ['example.canvas','example.drawio','example.base','Bases-YAML-Example.md','Bases-Record-Done.md','icon.svg']}
     }
     page.evaluate("""files=>{
       const dir=name=>({kind:'directory',name,entries:new Map(),async *values(){yield* this.entries.values()},async getFileHandle(n){return this.entries.get(n)},async getDirectoryHandle(n){return this.entries.get(n)}});
@@ -24,6 +24,15 @@ with sync_playwright() as pw:
     page.locator('#read-only-toggle').check();page.locator('#open-folder').click()
     page.wait_for_function("document.querySelector('#preview .drawio-board svg')&&document.querySelector('#preview .visualization-abc svg')")
     page.locator('#view-preview').click()
+    page.wait_for_function("""()=>document.querySelector('#preview .canvas-note-excerpt .canvas-note-properties pre')&&
+      document.querySelector('#preview .bases-table')&&document.querySelector('#preview .drawio-board svg')?.textContent.includes('Note properties (YAML)')""")
+    inline=page.locator('#preview .canvas-node-content .canvas-note-properties')
+    linked=page.locator('#preview .canvas-note-excerpt .canvas-note-properties')
+    assert inline.evaluate('el=>el.open') and linked.evaluate('el=>el.open')
+    assert 'status: in-progress' in inline.locator('pre').text_content()
+    assert 'status: done' in linked.locator('pre').text_content()
+    page.locator('#preview .bases-tab',has_text='Example properties').click()
+    assert 'Visible YAML note in Bases preview' in page.locator('#preview .bases-table').inner_text()
     page.wait_for_timeout(150)
     icon=page.locator('#preview p.wiki-image-frame > img')
     box=icon.bounding_box();parent=icon.locator('..').bounding_box()
