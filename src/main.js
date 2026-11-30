@@ -2689,9 +2689,20 @@
   ui.preview.addEventListener('wheel',event=>{
     if(event.ctrlKey||event.metaKey||event.shiftKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
     const embed=event.target.closest?.('.wiki-structured-embed:has(.wiki-bases-viewer)');
-    if(!embed||embed===activeScrollEmbed)return;
-    event.preventDefault();
+    if(!embed)return;
     const scale=event.deltaMode===1?16:event.deltaMode===2?ui.preview.clientHeight:1;
+    if(embed===activeScrollEmbed){
+      const area=event.target.closest('.bases-table-scroll');
+      if(!area)return;
+      const next=Math.max(0,Math.min(area.scrollHeight-area.clientHeight,area.scrollTop+event.deltaY*scale));
+      if(Math.abs(next-area.scrollTop)<.5)return;
+      // Route the active wheel into the actual table, even when a sticky
+      // header or a nested cell is under the pointer.
+      event.preventDefault();
+      area.scrollTop=next;
+      return;
+    }
+    event.preventDefault();
     ui.preview.scrollTop+=event.deltaY*scale;
   },{capture:true,passive:false});
   editor.cm.getWrapperElement().addEventListener('pointerdown',()=>{lastPreviewClick=null;updateScrollSyncButton();},true);
