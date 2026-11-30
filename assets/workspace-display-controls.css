@@ -397,3 +397,19 @@
 .toolbar-scroll-track input:hover::-webkit-slider-thumb,.toolbar-scroll-track input:focus-visible::-webkit-slider-thumb{background:var(--accent);}
 .toolbar-scroll-track input:hover::-moz-range-thumb,.toolbar-scroll-track input:focus-visible::-moz-range-thumb{background:var(--accent);}
 .toolbar-scroll-track input:focus-visible{outline:1px solid var(--accent);outline-offset:-1px;}
+
+/* Compact horizontal toolbar: preserve icon size and full hover titles,
+   but trim the unused space between actions and display preferences. */
+:root[data-theme] .main-area>.format-toolbar>.format-tools {
+  gap:1px;padding-inline:4px;
+}
+:root[data-theme] .main-area>.format-toolbar>.format-tools>button {
+  min-width:23px;padding-inline:3px;
+}
+:root[data-theme] .main-area>.format-toolbar>.format-tools>.toolbar-divider {
+  margin-inline:2px;
+}
+:root[data-theme] .main-area>.format-toolbar>.workspace-display-controls {
+  gap:5px;padding-inline:4px;
+}
+.workspace-display-check,.workspace-display-size {gap:3px;}
