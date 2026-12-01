@@ -222,7 +222,7 @@ with sync_playwright() as pw:
         assert standalone.locator(selector).first.evaluate('(el)=>getComputedStyle(el).fontSize')=='15px',selector
     assert standalone.locator('.viewer-font-controls').count()==0
     standalone.close()
-    # Real inline Bases exports have the font picker beside the filename,
+    # Real inline Bases exports have the font picker beside the generic type label,
     # and adjusting the export leaves the live wiki preference unchanged.
     with page.expect_popup() as base_popup:
         page.evaluate("""html=>{
@@ -231,7 +231,8 @@ with sync_playwright() as pw:
         }""",exported)
     html_preview=base_popup.value
     header=html_preview.locator('.wiki-export-structured:has(.wiki-bases-viewer) .wiki-html-attachment-header').first
-    assert header.locator('.wiki-export-attachment-label').inner_text()=='example.base'
+    assert header.locator('.wiki-export-attachment-label').inner_text()=='Bases'
+    assert 'example.base' not in header.inner_text()
     assert header.locator('select').count()==2
     font=header.get_by_role('combobox',name='Bases export font size')
     font.select_option('21')
