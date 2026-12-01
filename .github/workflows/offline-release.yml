@@ -121,7 +121,7 @@ jobs:
       - name: Verify TOC view preservation and Center/Line numbers/Text size display settings
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/toc-display-settings-ui-smoke.py
-      - name: Verify compact header, centered themes, statistics and bidirectional scroll sync
+      - name: Verify compact header, hover states, visible editor geometry and bidirectional scroll sync
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/compact-workspace-ui-smoke.py
       - name: Verify StackEdit reading theme and expanded Markdown/media toolbar
