@@ -275,7 +275,18 @@ with sync_playwright() as pw:
     cm=page.locator('.edit-pane .CodeMirror').evaluate('(e)=>e.getBoundingClientRect().toJSON()')
     # The CodeMirror line container now fills its scroller, fixing floating
     # line numbers. The Markdown text alone is inset to the centered article.
-    source=page.locator('.edit-pane .CodeMirror-line').first.evaluate("""el=>({
+    # CodeMirror also keeps hidden measurement nodes. Wait for a real
+    # rendered pre inside the visible line list and the async layout update.
+    live_line=page.locator('.edit-pane .CodeMirror-code pre.CodeMirror-line:visible').first
+    live_line.wait_for(state='visible')
+    page.wait_for_function("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm;
+      const line=cm.getWrapperElement().querySelector('.CodeMirror-code pre.CodeMirror-line');
+      return line && line.getBoundingClientRect().width>0 &&
+        Number.isFinite(parseFloat(getComputedStyle(line).paddingLeft)) &&
+        parseFloat(getComputedStyle(line).paddingLeft)>200;
+    }""")
+    source=live_line.evaluate("""el=>({
       padding:parseFloat(getComputedStyle(el).paddingLeft),
       x:el.getBoundingClientRect().x
     })""")
