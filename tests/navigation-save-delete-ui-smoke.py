@@ -89,11 +89,24 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#filename').textContent==='A.md'")
     assert 'Not yet saved' in page.evaluate("window.mockWiki.entries.get('B.md').body")
 
-    # A disabled Delete toggle leaves no green border/shadow or focus line.
+    # A deactivated Delete toggle must return to its neutral appearance
+    # once the pointer leaves. While hovered it deliberately uses the
+    # same theme accent as the other file action buttons.
     page.locator('#delete-toggle').click()
     assert page.locator('#delete-toggle').get_attribute('aria-pressed')=='true'
     page.locator('#delete-toggle').click()
     assert page.locator('#delete-toggle').get_attribute('aria-pressed')=='false'
+    assert page.locator('#delete-toggle').evaluate("e=>e.matches(':hover')")
+    assert page.locator('#delete-toggle').evaluate("""e=>{
+      const probe=document.createElement('span');
+      probe.style.color='var(--accent)';
+      e.append(probe);
+      const accent=getComputedStyle(probe).color;
+      probe.remove();
+      return getComputedStyle(e).borderBottomColor===accent;
+    }""")
+    page.mouse.move(0,0)
+    page.wait_for_function("!document.querySelector('#delete-toggle').matches(':hover')")
     inactive=page.locator('#delete-toggle').evaluate("""e=>({
       shadow:getComputedStyle(e).boxShadow,
       border:getComputedStyle(e).borderBottomColor,
