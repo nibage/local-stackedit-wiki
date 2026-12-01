@@ -80,7 +80,7 @@ with sync_playwright() as pw:
     label=page.locator('.drawio-label').first
     assert label.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
     assert label.locator('tspan').first.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
-    assert page.locator('#attachment-dialog .drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='grab'
+    assert page.locator('#attachment-dialog .drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='crosshair'
     family=page.locator('#attachment-dialog .viewer-font-family')
     family.select_option('serif')
     assert 'Georgia' in label.evaluate('(el)=>getComputedStyle(el).fontFamily')
@@ -171,7 +171,7 @@ with sync_playwright() as pw:
     assert page.locator('#preview .wiki-structured-embed .drawio-tab').count()==2
     inline=page.locator('#preview .wiki-structured-embed')
     assert inline.locator('.drawio-label').first.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
-    assert inline.locator('.drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='grab'
+    assert inline.locator('.drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='crosshair'
     header=inline.locator('.structured-embed-header')
     external=header.locator('.drawio-external-edit')
     larger=header.locator('.structured-embed-open')
