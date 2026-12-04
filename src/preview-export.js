@@ -463,12 +463,14 @@
           } catch (_) { /* Fall back to the original bundle-relative CSS link. */ }
           const relative=original.getAttribute('href')||'';
           // Only bundle-local relative stylesheets: never follow external URLs.
-          if (!relative || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(relative))continue;
+          if (!relative)continue;
           let uri,base;
           try {base=new URL(document.baseURI);uri=new URL(relative,base);}catch(_){continue;}
           const allowed=uri.protocol==='file:'&&base.protocol==='file:'||
             uri.origin===base.origin&&/^https?:$/.test(uri.protocol);
-          if(!allowed)continue;
+          // Plugin stylesheets use absolute local URLs. Permit only resources
+          // under this application's directory, including on opaque file://.
+          if(!allowed||!uri.href.startsWith(new URL('./',base).href))continue;
           const sheet=doc.createElement('link');
           sheet.rel='stylesheet';sheet.href=uri.href;
           pending.push(new Promise(resolve=>{

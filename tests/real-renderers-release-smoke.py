@@ -25,7 +25,7 @@ def prepare_root(zip_path, output):
         bad = archive.testzip()
         if bad:
             raise AssertionError(f'Poškozený soubor ZIP: {bad}')
-        allow_root = {'index.html'}
+        allow_root = {'index.html','tools/build-plugin-catalog.py'}
         allow_dirs = {'src', 'assets', 'vendor'}
         allow_images = set()
         shipped=set()
@@ -53,6 +53,8 @@ def run(root, browser_path=None):
     assert (root / 'index.html').is_file(), 'Chybí index.html'
     assert (root / 'vendor/mermaid/mermaid.min.js').stat().st_size > 100_000, 'Chybí originální Mermaid'
     assert (root / 'vendor/abcjs/abcjs-basic-min.js').stat().st_size > 50_000, 'Chybí originální ABCjs'
+    for item in ['src/plugin-host.js','assets/plugins/registry.js','assets/plugins/plugin-api.d.ts','assets/plugins/README.md']:
+        assert (root/item).is_file(), 'Missing plugin SDK resource: '+item
     failures = []
     with sync_playwright() as playwright:
         kwargs = {'headless': True, 'args': ['--no-sandbox']}

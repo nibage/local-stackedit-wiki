@@ -1,0 +1,25 @@
+.plugins-action{position:relative;flex:0 0 auto;}
+.topbar .plugins-action > button{font-size:11px;padding:6px 8px;white-space:nowrap;}
+.plugins-menu{position:absolute;right:0;top:calc(100% + 5px);z-index:1100;min-width:220px;max-width:min(360px,85vw);max-height:70vh;overflow:auto;padding:5px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:7px;box-shadow:0 7px 25px #0003;}
+.plugins-menu[hidden]{display:none;}
+[data-theme] .plugins-menu button{display:block;width:100%;background:transparent;color:var(--text);border:0;text-align:left;white-space:normal;padding:8px;font:13px/1.4 system-ui,sans-serif;}
+[data-theme] .plugins-menu button:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 12%,var(--panel));}
+.plugins-menu-empty{display:block;padding:8px;color:var(--muted);font-size:12px;}
+.plugins-dialog{width:min(650px,calc(100vw - 32px));max-height:85vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:20px;}
+.plugins-dialog::backdrop{background:#0007;}
+.plugins-dialog h2{margin:0 0 10px;}
+.plugins-description{color:var(--muted);font-size:13px;line-height:1.5;}
+.plugin-card{border:1px solid var(--line);border-radius:7px;padding:12px;margin:12px 0;background:var(--panel-alt);}
+.plugin-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.plugins-dialog .plugin-enable{display:flex;align-items:center;gap:8px;min-width:0;}
+.plugins-dialog .plugin-enable input[type="checkbox"],.plugins-dialog .plugin-settings input[type="checkbox"]{width:auto;flex:0 0 auto;margin:0;}
+.plugin-enable input,.plugin-settings input[type="checkbox"]{accent-color:var(--accent);}
+.plugin-version,.plugin-status,.plugin-permissions{color:var(--muted);font-size:12px;}
+.plugin-card p{margin:7px 0;font-size:13px;line-height:1.5;}
+.plugin-card .plugin-error{color:var(--accent);overflow-wrap:anywhere;}
+.plugin-settings{display:grid;gap:9px;margin-top:12px;}
+.plugins-dialog .plugin-settings label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;font-weight:400;}
+.plugins-dialog .plugin-settings label > span{flex:1;}
+.plugin-settings input:not([type="checkbox"]){width:55%;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:5px;}
+.plugins-dialog-footer{display:flex;justify-content:flex-end;margin-top:14px;}
+.wiki-plugin-block:empty{display:none;}

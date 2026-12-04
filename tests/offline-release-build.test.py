@@ -114,7 +114,8 @@ class OfflineReleaseTests(unittest.TestCase):
                 module.load_npm_bundle(spec, module.make_cache_fetch(d))
 
     def test_release_whitelist_omits_development_files_and_keeps_runtime(self):
-        yes = ('index.html','src/main.js','assets/rc5.css',
+        yes = ('index.html','src/main.js','assets/rc5.css','tools/build-plugin-catalog.py',
+               'assets/plugins/registry.js','assets/plugins/reading-info/plugin.json','assets/plugins/plugin-api.d.ts',
                'vendor/MathJax/MathJax.js','vendor/mermaid/LICENSE')
         no = ('tests/wiki-index.test.cjs','tools/release-audit.py','demo-wiki/x.md',
               '.github/workflows/offline-release.yml','docs/RC3_OPRAVY.md',
