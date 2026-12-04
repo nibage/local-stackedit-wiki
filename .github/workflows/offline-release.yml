@@ -29,76 +29,111 @@ jobs:
       - name: Download and validate pinned renderers; build complete ZIP
         run: python tools/build-offline-release.py --output local-stackedit-wiki-offline.zip
       - name: Install Chromium for actual renderer smoke tests
+        id: browser_setup
         run: |
           python -m pip install playwright==1.55.0
           python -m playwright install --with-deps chromium firefox
       - name: Verify bundled Mermaid and ABCjs render into SVG without network
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/real-renderers-release-smoke.py --zip local-stackedit-wiki-offline.zip
       - name: Verify nonempty Canvas/SVG/draw.io export and unclipped A4 print geometry
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/preview-export-visuals-ui-smoke.py
       - name: Verify centered rich media in live preview, standalone HTML and print
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/rich-media-centering-ui-smoke.py
       - name: Verify full Bases table and offline PDF page rendering in HTML export
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/pdf-export-ui-smoke.py
       - name: Verify native offline PDF generation, original pages and link destinations
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/pdf-writer-ui-smoke.py
       - name: Verify text selection and link positions in native Firefox PDF viewer
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/pdf-firefox-ui-smoke.py
       - name: Verify whole-wiki HTML ZIP and offline cross-file navigation
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/wiki-html-export-ui-smoke.py
       - name: Verify offline plugin activation, guarded edits, cleanup and exports
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/plugin-api-ui-smoke.py
       - name: Verify centered SVG/music and current diagram camera in PDF
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/media-preview-state-ui-smoke.py
       - name: Verify static KaTeX math, YAML typography and full document tables
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/export-math-note-ui-smoke.py
       - name: Capture current dark-mode screenshot from real offline app
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/marketing-screenshot.py --zip local-stackedit-wiki-offline.zip --out marketing-current.jpg
       - name: Verify workspace layout, sidebar resizing and theme colors
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/rc3-layout-storage-smoke.py
       - name: Verify RC5 English UI, drag-and-drop safety, inline creation, images and palettes
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/rc5-ui-smoke.py
       - name: Verify binary image moves and updated links
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/rc52-image-ui-smoke.py
       - name: Verify Obsidian attachments, previews, SVG isolation and binary media moves
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/obsidian-attachments-ui-smoke.py
       - name: Verify quick root-note creation, responsive sidebar/footer and StackEdit HTML fidelity
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/quick-note-sidebar-stackedit-ui-smoke.py
       - name: Verify tree controls, status layout and 5-second autosave
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/tree-autosave-ui-smoke.py
       - name: Verify live preview scroll, selected tree reveal and favicon
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/preview-navigation-ui-smoke.py
       - name: Verify safe navigation autosave and themed delete modal
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/navigation-save-delete-ui-smoke.py
       - name: Verify scrollable tree, stable Move button and responsive sidebar
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/tree-layout-scroll-ui-smoke.py
       - name: Verify Back navigation, expanded tree paths and manual/auto 3-second preview refresh
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/auto-rerender-navigation-ui-smoke.py
       - name: Verify Links navigation, Refresh tree state, status popups and diagnostics
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/links-refresh-ui-smoke.py
       - name: Verify folder moves and opt-in trash button
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/folder-move-ui-smoke.py
       - name: Verify offline draw.io XML, compressed pages and safe SVG rendering
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/drawio-ui-smoke.py
       - name: Verify Canvas editor Save, Undo/Redo, discard and external conflict
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/canvas-editor-ui-smoke.py
       - name: Verify condensed Canvas toolbar, inline discard, inspector and selection toggle
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/canvas-editor-compact-ui-smoke.py
       - name: Verify protected Canvas JSON and draw.io XML source editing
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/structured-source-editor-ui-smoke.py
       - name: Verify Canvas pointer dragging, live arrows and resize handles
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/canvas-drag-ui-smoke.py
       - name: Verify temporary Bases filters, sorting and column resizing
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/bases-interaction-ui-smoke.py
       - name: Verify guarded Base YAML editor and conflict handling
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/bases-editor-ui-smoke.py
       - name: Verify TOC view preservation and Center/Line numbers/Text size display settings
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/toc-display-settings-ui-smoke.py
-      - name: Verify compact header, centered themes, statistics and bidirectional scroll sync
+      - name: Verify compact header, hover states, visible editor geometry and bidirectional scroll sync
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/compact-workspace-ui-smoke.py
       - name: Verify StackEdit reading theme and expanded Markdown/media toolbar
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/stackedit-theme-toolbar-ui-smoke.py
       - name: Verify green layout choice and self-contained HTML/PDF preview export
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/preview-export-ui-smoke.py
       - name: Package verified app with English demo wiki
         run: |

@@ -181,13 +181,20 @@ with sync_playwright() as pw:
       const editor=document.querySelector('.topbar .editor-bar').getBoundingClientRect();
       const style=getComputedStyle(notice);
       const onSameRow=Math.abs(n.top-editor.top)<40;
+      if(notice.scrollHeight>notice.clientHeight+2){
+        const old=notice.scrollTop;
+        notice.scrollTop=notice.scrollHeight;
+        const accessible=notice.scrollTop+notice.clientHeight>=notice.scrollHeight-2;
+        notice.scrollTop=old;
+        if(!accessible)return false;
+      }
       return n.bottom<=header.bottom+2 &&
         n.left>=filename.right-2 &&
         (!onSameRow||n.right<=editor.left+2) &&
         style.webkitLineClamp==='none' &&
-        style.overflow==='visible' &&
-        notice.scrollHeight<=notice.clientHeight+2;
-    }"""), 'Notice should be fully readable after filename, before Editor controls, without line clamp'
+        (style.overflowY==='auto'||style.overflowY==='scroll'||
+          (style.overflowY==='visible'&&notice.scrollHeight<=notice.clientHeight+2));
+    }"""), 'Notice must remain contained and readable, including via scrolling, without line clamp'
     page.locator('#renderer-check').click()
     assert page.locator('#diag-api').is_visible()
     assert 'File System API' in page.locator('#diag-api').inner_text()

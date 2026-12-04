@@ -31,16 +31,27 @@ with sync_playwright() as pw:
     # A temporary message belongs inside the brand, not over the file controls.
     assert page.locator('.topbar .brand #notice').count()==1
     assert page.locator('#notice').evaluate("(el)=>getComputedStyle(el).position")=='static'
-    # Additional header commands can reveal the existing whole-row scrollbar.
-    # Only that slim track may separate the header from the workspace.
-    assert page.evaluate("""() => {
-      const header=document.querySelector('.topbar').getBoundingClientRect();
-      const track=document.querySelector('#topbar-scroll-track');
-      const bounds=track.getBoundingClientRect();
-      const top=document.querySelector('.workspace').getBoundingClientRect().top;
-      return track.hidden ? Math.abs(top-header.bottom)<2 :
-        bounds.height<=10 && Math.abs(bounds.top-header.bottom)<2 && Math.abs(top-bounds.bottom)<2;
+    # The explicit horizontal toolbar track occupies 10 px when the
+    # header overflows. Wait for its resize observer to settle, then
+    # measure the complete header rather than the toolbar alone.
+    page.wait_for_function("""()=>{
+      const bar=document.querySelector('.topbar'),track=document.querySelector('#topbar-scroll-track');
+      return track.hidden === (bar.scrollWidth-bar.clientWidth<=1);
     }""")
+    chrome=page.evaluate("""()=>{
+      const bar=document.querySelector('.topbar'),track=document.querySelector('#topbar-scroll-track');
+      const header=bar.getBoundingClientRect(),thumb=track.getBoundingClientRect();
+      const workspace=document.querySelector('.workspace').getBoundingClientRect();
+      return {headerBottom:header.bottom,headerHeight:header.height,
+        workspaceTop:workspace.top,trackTop:thumb.top,trackBottom:thumb.bottom,
+        trackHeight:thumb.height,hidden:track.hidden,overflow:bar.scrollWidth-bar.clientWidth};
+    }""")
+    assert 0<chrome['headerHeight']<=45,chrome
+    if not chrome['hidden']:
+        assert chrome['overflow']>1 and abs(chrome['trackHeight']-10)<1,chrome
+        assert abs(chrome['trackTop']-chrome['headerBottom'])<2,chrome
+    expected=chrome['headerBottom'] if chrome['hidden'] else chrome['trackBottom']
+    assert abs(chrome['workspaceTop']-expected)<2,chrome
     assert page.locator('[data-side="search"]').inner_text()=='Search'
     page.evaluate("""() => {
       function file(name,body){return {kind:'file',name,body,lastModified:100,
@@ -86,7 +97,7 @@ with sync_playwright() as pw:
         const b=document.querySelector('#new-folder').getBoundingClientRect();
         return n.top>=h.top && n.bottom<=h.bottom+1 && n.bottom<=b.top;
     }""")
-    page.locator('#new-folder').is_enabled()
+    assert page.locator('#new-folder').is_enabled()
     page.locator('#rename-file').click()
     page.evaluate("window.LocalWikiDebug.editor.cm.setValue('# Autosaved on timer')")
     assert page.locator('#dirty').inner_text().strip(), 'Editing must mark the note dirty'

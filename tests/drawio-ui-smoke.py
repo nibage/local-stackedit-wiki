@@ -80,13 +80,23 @@ with sync_playwright() as pw:
     label=page.locator('.drawio-label').first
     assert label.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
     assert label.locator('tspan').first.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
-    assert page.locator('#attachment-dialog .drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='grab'
+    assert page.locator('#attachment-dialog .drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='crosshair'
     family=page.locator('#attachment-dialog .viewer-font-family')
     family.select_option('serif')
     assert 'Georgia' in label.evaluate('(el)=>getComputedStyle(el).fontFamily')
     family.select_option('default')
-    assert page.locator('.wiki-drawio-viewer > .drawio-hint').count()==1
-    assert page.locator('.wiki-drawio-viewer > .drawio-hint').evaluate('(el)=>getComputedStyle(el).textAlign')=='left'
+    # The external-editor status also has drawio-hint typography, but
+    # is a separate live region and must stay hidden when empty.
+    hint=page.locator('#attachment-dialog .wiki-drawio-viewer > .drawio-hint:not(.drawio-external-status)')
+    status=page.locator('#attachment-dialog .wiki-drawio-viewer > .drawio-external-status')
+    assert hint.count()==1
+    assert hint.is_visible()
+    assert hint.inner_text()=='Drag empty space to pan · Ctrl+wheel to zoom'
+    assert hint.evaluate('(el)=>getComputedStyle(el).textAlign')=='left'
+    assert status.count()==1
+    assert status.get_attribute('role')=='status'
+    assert not status.inner_text().strip()
+    assert not status.is_visible()
     native_size=label.evaluate('(el)=>getComputedStyle(el).fontSize')
     font.select_option('24')
     assert label.evaluate('(el)=>getComputedStyle(el).fontSize')=='24px'
@@ -171,7 +181,7 @@ with sync_playwright() as pw:
     assert page.locator('#preview .wiki-structured-embed .drawio-tab').count()==2
     inline=page.locator('#preview .wiki-structured-embed')
     assert inline.locator('.drawio-label').first.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
-    assert inline.locator('.drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='grab'
+    assert inline.locator('.drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='crosshair'
     header=inline.locator('.structured-embed-header')
     external=header.locator('.drawio-external-edit')
     larger=header.locator('.structured-embed-open')

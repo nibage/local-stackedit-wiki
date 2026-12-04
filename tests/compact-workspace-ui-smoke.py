@@ -275,7 +275,18 @@ with sync_playwright() as pw:
     cm=page.locator('.edit-pane .CodeMirror').evaluate('(e)=>e.getBoundingClientRect().toJSON()')
     # The CodeMirror line container now fills its scroller, fixing floating
     # line numbers. The Markdown text alone is inset to the centered article.
-    source=page.locator('.edit-pane .CodeMirror-line').first.evaluate("""el=>({
+    # CodeMirror also keeps hidden measurement nodes. Wait for a real
+    # rendered pre inside the visible line list and the async layout update.
+    live_line=page.locator('.edit-pane .CodeMirror-code pre.CodeMirror-line:visible').first
+    live_line.wait_for(state='visible')
+    page.wait_for_function("""()=>{
+      const cm=window.LocalWikiDebug.editor.cm;
+      const line=cm.getWrapperElement().querySelector('.CodeMirror-code pre.CodeMirror-line');
+      return line && line.getBoundingClientRect().width>0 &&
+        Number.isFinite(parseFloat(getComputedStyle(line).paddingLeft)) &&
+        parseFloat(getComputedStyle(line).paddingLeft)>200;
+    }""")
+    source=live_line.evaluate("""el=>({
       padding:parseFloat(getComputedStyle(el).paddingLeft),
       x:el.getBoundingClientRect().x
     })""")
@@ -344,20 +355,41 @@ with sync_playwright() as pw:
     # Deliberately distort the two scroll ranges: the source is unchanged
     # but a large rendered attachment/paragraph above the target grows.
     page.evaluate("document.querySelector('#preview p').style.minHeight='1800px'")
+    # Toggling synchronization deliberately preserves both scroll positions
+    # across two animation frames. Do not inject a synthetic scroll during
+    # that transition or while the browser is applying the tall paragraph.
+    def settle_scroll_layout():
+        page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))")
+    settle_scroll_layout()
     def heading_alignment(section,origin):
         page.evaluate("""({section,origin})=>{
           const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
           const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
           const line=Number(h.dataset.sourceLine);
           if(origin==='editor')cm.scrollTo(null,cm.heightAtLine(line,'local')-16);
-          else p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-16;
+          else p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientTop-16;
         }""",{'section':section,'origin':origin})
-        page.wait_for_function("""section=>{
-          const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
-          const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
-          return Math.abs(cm.heightAtLine(Number(h.dataset.sourceLine),'local')-cm.getScrollInfo().top-16)<5 &&
-            Math.abs(h.getBoundingClientRect().top-p.getBoundingClientRect().top-16)<5;
-        }""",arg=section)
+        # Assert the same source/preview anchor alignment as before.
+        # Include actual coordinates on failure to distinguish a mapping
+        # regression from a stale scroll or a virtualized line measurement.
+        try:
+            page.wait_for_function("""section=>{
+              const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+              const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
+              return Math.abs(cm.heightAtLine(Number(h.dataset.sourceLine),'local')-cm.getScrollInfo().top-16)<5 &&
+                Math.abs(h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientTop-16)<5;
+            }""",arg=section)
+        except Exception as error:
+            geometry=page.evaluate("""section=>{
+              const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+              const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
+              return {line:Number(h.dataset.sourceLine),sourceTop:cm.heightAtLine(Number(h.dataset.sourceLine),'local'),
+                editor:cm.getScrollInfo(),previewTop:p.scrollTop,
+                headingInset:h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientTop,
+                previewHeight:p.scrollHeight,pressed:document.querySelector('#scroll-sync-toggle').getAttribute('aria-pressed')};
+            }""",section)
+            raise AssertionError((section,origin,geometry)) from error
+        settle_scroll_layout()
     heading_alignment(75,'editor')
     heading_alignment(29,'preview')
     # A tall first paragraph used to make the hard top=0 override snap
