@@ -355,20 +355,41 @@ with sync_playwright() as pw:
     # Deliberately distort the two scroll ranges: the source is unchanged
     # but a large rendered attachment/paragraph above the target grows.
     page.evaluate("document.querySelector('#preview p').style.minHeight='1800px'")
+    # Toggling synchronization deliberately preserves both scroll positions
+    # across two animation frames. Do not inject a synthetic scroll during
+    # that transition or while the browser is applying the tall paragraph.
+    def settle_scroll_layout():
+        page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))")
+    settle_scroll_layout()
     def heading_alignment(section,origin):
         page.evaluate("""({section,origin})=>{
           const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
           const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
           const line=Number(h.dataset.sourceLine);
           if(origin==='editor')cm.scrollTo(null,cm.heightAtLine(line,'local')-16);
-          else p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-16;
+          else p.scrollTop+=h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientTop-16;
         }""",{'section':section,'origin':origin})
-        page.wait_for_function("""section=>{
-          const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
-          const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
-          return Math.abs(cm.heightAtLine(Number(h.dataset.sourceLine),'local')-cm.getScrollInfo().top-16)<5 &&
-            Math.abs(h.getBoundingClientRect().top-p.getBoundingClientRect().top-16)<5;
-        }""",arg=section)
+        # Assert the same source/preview anchor alignment as before.
+        # Include actual coordinates on failure to distinguish a mapping
+        # regression from a stale scroll or a virtualized line measurement.
+        try:
+            page.wait_for_function("""section=>{
+              const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+              const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
+              return Math.abs(cm.heightAtLine(Number(h.dataset.sourceLine),'local')-cm.getScrollInfo().top-16)<5 &&
+                Math.abs(h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientTop-16)<5;
+            }""",arg=section)
+        except Exception as error:
+            geometry=page.evaluate("""section=>{
+              const cm=window.LocalWikiDebug.editor.cm,p=document.querySelector('#preview');
+              const h=[...p.querySelectorAll('h2')].find(el=>el.textContent==='Paragraph '+section);
+              return {line:Number(h.dataset.sourceLine),sourceTop:cm.heightAtLine(Number(h.dataset.sourceLine),'local'),
+                editor:cm.getScrollInfo(),previewTop:p.scrollTop,
+                headingInset:h.getBoundingClientRect().top-p.getBoundingClientRect().top-p.clientTop,
+                previewHeight:p.scrollHeight,pressed:document.querySelector('#scroll-sync-toggle').getAttribute('aria-pressed')};
+            }""",section)
+            raise AssertionError((section,origin,geometry)) from error
+        settle_scroll_layout()
     heading_alignment(75,'editor')
     heading_alignment(29,'preview')
     # A tall first paragraph used to make the hard top=0 override snap
