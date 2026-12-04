@@ -26,7 +26,6 @@ jobs:
           # Exact reviewed SHA only. These branches were merged by squash,
           # or their closed PRs explicitly document a superseding implementation.
           cat > /tmp/reviewed-heads <<'EOF'
-          fix/canvas-confirm-export-math-index-scroll-polish cb2218d79bbc1b25df72d135f65ecc3ad93269ac
           EOF
           while read -r ref sha; do
             branch="${ref#refs/remotes/origin/}"
