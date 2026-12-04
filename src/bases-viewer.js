@@ -225,19 +225,21 @@
     const model=parseYaml(source);
     if (!model || typeof model!=='object' || Array.isArray(model)) throw new Error('Base must be a YAML mapping.');
     const root=text('div','wiki-bases-viewer');
+    const expanded=options.expanded===true;
+    if(expanded)root.classList.add('bases-expanded-viewer');
     const views=Array.isArray(model.views)?model.views.filter(v=>v && typeof v==='object' && v.type==='table'):[];
-    root.append(text('p','bases-intro','Obsidian Bases · read-only Markdown data · temporary table controls'));
     if (!views.length) {root.append(text('p','bases-warning','No supported table views found. Other Bases layouts are not implemented.'));return root;}
     const tabs=text('div','bases-tabs');
     const toolbar=text('div','bases-toolbar');
     const filterPanel=text('div','bases-filter-panel');
-    filterPanel.hidden=true;
+    filterPanel.hidden=false;
     const status=text('p','bases-status');
     const warnings=text('div','bases-warnings');
     const area=text('div','bases-table-scroll');
     const header=text('div','bases-controls-row');
     header.append(tabs,toolbar);
-    root.append(header,filterPanel,status,warnings,area);
+    root.append(header,filterPanel,warnings,area,status);
+    status.setAttribute('role','status');
     const sourceRows=files.slice(0,MAX_FILES);
     const totalFiles=Math.max(options.totalFiles||files.length,files.length);
     const viewButtons=[],viewStates=views.map(()=>({
@@ -248,16 +250,10 @@
       ...new Set(sourceRows.flatMap(row=>Object.keys(row.props||{}).filter(key=>/^[a-zA-Z_][\w.-]{0,60}$/.test(key))))
     ].slice(0,100);
     let disposed=false,active=0;
-    const filterButton=text('button','bases-filter-toggle','Filter (temporary)');
-    filterButton.type='button';
     const resetButton=text('button','bases-reset','Reset filters and sort');
     resetButton.type='button';
-    toolbar.append(filterButton,resetButton);
-    filterButton.addEventListener('click',()=>{
-      filterPanel.hidden=!filterPanel.hidden;
-      filterButton.setAttribute('aria-expanded',String(!filterPanel.hidden));
-      if (!filterPanel.hidden) renderRules();
-    });
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'bases','global',options.fontIdentity);
+    if(fontControl)toolbar.append(fontControl.element);
     resetButton.addEventListener('click',()=>{
       const state=viewStates[active];
       state.rules=[];state.mode='and';state.negate=false;state.sort=null;
@@ -267,13 +263,15 @@
     function option(select,value,label) {
       const choice=text('option','',label);choice.value=value;select.append(choice);return choice;
     }
-    function renderRules() {
+    function renderRules(scrollToNew=false) {
       if (disposed) return;
+      const previousTop=filterPanel.querySelector('.bases-filter-list')?.scrollTop||0;
       filterPanel.replaceChildren();
       const state=viewStates[active];
-      const help=text('p','bases-filter-note','Filters here affect only this table session. They are not saved into the .base file or Markdown notes.');
-      filterPanel.append(help);
+      const helpText='Filters here affect only this table session. They are not saved into the .base file or Markdown notes.';
       const ruleList=text('div','bases-filter-list');
+      ruleList.setAttribute('aria-label','Filter conditions');
+      ruleList.tabIndex=0;
       filterPanel.append(ruleList);
       const operatorList=[
         ['contains','contains'],['equals','equals'],['notEquals','does not equal'],
@@ -311,9 +309,10 @@
       const footer=text('div','bases-filter-footer');
       const add=text('button','bases-add-filter','+ Condition');
       add.type='button';add.disabled=state.rules.length>=8;
+       add.title=helpText;
       add.addEventListener('click',()=>{
         state.rules.push({key:availableKeys[0]||'file.name',op:'contains',value:''});
-        renderRules();renderView(active);
+        renderRules(true);renderView(active);
       });
       const combination=text('select','bases-filter-combination');
       combination.setAttribute('aria-label','Combine conditions');
@@ -325,8 +324,11 @@
       const checkbox=text('input');checkbox.type='checkbox';checkbox.checked=state.negate;
       checkbox.addEventListener('change',()=>{state.negate=checkbox.checked;renderView(active);});
       negate.append(checkbox,text('span','','NOT'));
-      footer.append(add,combination,negate);filterPanel.append(footer);
-      filterButton.textContent='Filter'+(state.rules.length ? ' ('+state.rules.length+')':'')+' (temporary)';
+      footer.append(add,combination,negate);
+      footer.append(resetButton);filterPanel.prepend(footer);
+      ruleList.hidden=!state.rules.length;
+      ruleList.scrollTop=scrollToNew?ruleList.scrollHeight:previousTop;
+      if(scrollToNew)ruleList.lastElementChild?.querySelector('select')?.focus({preventScroll:true});
     }
 
     function renderView(index) {
@@ -450,14 +452,14 @@
           body.append(tr);
         });
         table.append(body);area.append(table);
-        status.textContent=shown.length+' of '+visible.length+' matching Markdown notes (scanned '+sourceRows.length+')'+
-          (state.rules.length?' · '+state.rules.length+' temporary filter(s)':'')+'.';
-        if (visible.length>shown.length) issues.push('Showing first '+shown.length+' matches.');
+        // Honor YAML limits and the safety cap, without a duplicate banner.
+        status.textContent='Showing '+shown.length+' of '+visible.length+' matching Markdown notes (scanned '+sourceRows.length+').';
       } catch(error) {
         status.textContent='Results withheld: unsupported filter.';
         issues.push(error.message+' No rows are displayed to avoid misleading results.');
       }
       issues.forEach(message=>warnings.append(text('p','bases-warning',message)));
+      warnings.hidden=!issues.length;
     }
 
     views.forEach((view,i)=>{
@@ -466,7 +468,8 @@
     });
     renderRules();
     renderView(0);
-    root.dispose=()=>{disposed=true;};
+    if(expanded)root.mountStatus=host=>{if(!disposed&&host)host.prepend(status);};
+    root.dispose=()=>{disposed=true;fontControl?.dispose();if(expanded)status.remove();};
     return root;
   }
   global.LocalWikiBases={parseYaml,readFrontmatter,fileData,filterFunction,applyTemporary,property,render};

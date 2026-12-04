@@ -24,75 +24,156 @@ jobs:
           python tests/offline-release-build.test.py
           python tests/windows-path-portability.test.py
           python tests/demo-english-paths.test.py
+          python tools/build-plugin-catalog.py --check
+          python tests/plugin-catalog.test.py
       - name: Download and validate pinned renderers; build complete ZIP
         run: python tools/build-offline-release.py --output local-stackedit-wiki-offline.zip
       - name: Install Chromium for actual renderer smoke tests
+        id: browser_setup
         run: |
           python -m pip install playwright==1.55.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps chromium firefox
       - name: Verify bundled Mermaid and ABCjs render into SVG without network
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/real-renderers-release-smoke.py --zip local-stackedit-wiki-offline.zip
       - name: Verify nonempty Canvas/SVG/draw.io export and unclipped A4 print geometry
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/preview-export-visuals-ui-smoke.py
-      - name: Verify actual Canvas, Bases, draw.io HTML preview and linked PDF
-        run: python tests/structured-export-real-ui-smoke.py
-      - name: Verify root index, scroll button geometry and MathJax alignment
-        run: python tests/index-math-scroll-ui-smoke.py
+      - name: Verify centered rich media in live preview, standalone HTML and print
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/rich-media-centering-ui-smoke.py
+      - name: Verify full Bases table and offline PDF page rendering in HTML export
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/pdf-export-ui-smoke.py
+      - name: Verify native offline PDF generation, original pages and link destinations
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/pdf-writer-ui-smoke.py
+      - name: Verify text selection and link positions in native Firefox PDF viewer
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/pdf-firefox-ui-smoke.py
+      - name: Verify whole-wiki HTML ZIP and offline cross-file navigation
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/wiki-html-export-ui-smoke.py
+      - name: Verify offline plugin activation, guarded edits, cleanup and exports
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/plugin-api-ui-smoke.py
+      - name: Verify centered SVG/music and current diagram camera in PDF
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/media-preview-state-ui-smoke.py
+      - name: Verify static KaTeX math, YAML typography and full document tables
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/export-math-note-ui-smoke.py
       - name: Capture current dark-mode screenshot from real offline app
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/marketing-screenshot.py --zip local-stackedit-wiki-offline.zip --out marketing-current.jpg
       - name: Verify workspace layout, sidebar resizing and theme colors
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/rc3-layout-storage-smoke.py
       - name: Verify RC5 English UI, drag-and-drop safety, inline creation, images and palettes
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/rc5-ui-smoke.py
       - name: Verify binary image moves and updated links
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/rc52-image-ui-smoke.py
       - name: Verify Obsidian attachments, previews, SVG isolation and binary media moves
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/obsidian-attachments-ui-smoke.py
       - name: Verify quick root-note creation, responsive sidebar/footer and StackEdit HTML fidelity
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/quick-note-sidebar-stackedit-ui-smoke.py
       - name: Verify tree controls, status layout and 5-second autosave
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/tree-autosave-ui-smoke.py
       - name: Verify live preview scroll, selected tree reveal and favicon
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/preview-navigation-ui-smoke.py
       - name: Verify safe navigation autosave and themed delete modal
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/navigation-save-delete-ui-smoke.py
       - name: Verify scrollable tree, stable Move button and responsive sidebar
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/tree-layout-scroll-ui-smoke.py
       - name: Verify Back navigation, expanded tree paths and manual/auto 3-second preview refresh
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/auto-rerender-navigation-ui-smoke.py
       - name: Verify Links navigation, Refresh tree state, status popups and diagnostics
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/links-refresh-ui-smoke.py
       - name: Verify folder moves and opt-in trash button
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/folder-move-ui-smoke.py
       - name: Verify offline draw.io XML, compressed pages and safe SVG rendering
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/drawio-ui-smoke.py
       - name: Verify Canvas editor Save, Undo/Redo, discard and external conflict
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/canvas-editor-ui-smoke.py
       - name: Verify condensed Canvas toolbar, inline discard, inspector and selection toggle
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/canvas-editor-compact-ui-smoke.py
+      - name: Verify protected Canvas JSON and draw.io XML source editing
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        run: python tests/structured-source-editor-ui-smoke.py
       - name: Verify Canvas pointer dragging, live arrows and resize handles
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/canvas-drag-ui-smoke.py
       - name: Verify temporary Bases filters, sorting and column resizing
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/bases-interaction-ui-smoke.py
       - name: Verify guarded Base YAML editor and conflict handling
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/bases-editor-ui-smoke.py
       - name: Verify TOC view preservation and Center/Line numbers/Text size display settings
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/toc-display-settings-ui-smoke.py
-      - name: Verify compact header, centered themes, statistics and bidirectional scroll sync
+      - name: Verify compact header, hover states, visible editor geometry and bidirectional scroll sync
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/compact-workspace-ui-smoke.py
       - name: Verify StackEdit reading theme and expanded Markdown/media toolbar
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/stackedit-theme-toolbar-ui-smoke.py
       - name: Verify green layout choice and self-contained HTML/PDF preview export
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
         run: python tests/preview-export-ui-smoke.py
+      - name: Package verified app with English demo wiki
+        run: |
+          python tests/demo-english-paths.test.py
+          python - <<'PY'
+          import hashlib
+          import shutil
+          import subprocess
+          import zipfile
+          from pathlib import Path
+          app=Path('local-stackedit-wiki-offline.zip')
+          demo=Path('local-stackedit-wiki-demo.zip')
+          shutil.copyfile(app,demo)
+          tracked=subprocess.check_output(['git','ls-files','-z','--','demo-wiki/']).decode('utf-8').split('\0')
+          with zipfile.ZipFile(demo,'a',compression=zipfile.ZIP_DEFLATED,compresslevel=8) as z:
+              for name in sorted(filter(None,tracked)):
+                  p=Path(name)
+                  assert p.is_file() and not p.is_symlink(),name
+                  z.write(p,'local-stackedit-wiki/'+p.as_posix())
+          with zipfile.ZipFile(demo) as z, zipfile.ZipFile(app) as source:
+              assert z.testzip() is None
+              assert 'local-stackedit-wiki/demo-wiki/index.md' in z.namelist()
+              assert len(z.namelist())==len(set(z.namelist()))
+              for name in source.namelist():
+                  assert z.read(name)==source.read(name),name
+          Path('SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in (app,demo)))
+          PY
       - name: Upload verified ZIP
         uses: actions/upload-artifact@v4
         with:
           name: local-stackedit-wiki-offline
-          path: local-stackedit-wiki-offline.zip
+          path: |
+            local-stackedit-wiki-offline.zip
+            local-stackedit-wiki-demo.zip
+            SHA256SUMS.txt
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: v1.0.0-rc.2')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -102,8 +183,20 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: local-stackedit-wiki-offline
-      - name: Publish permanent ZIP to GitHub Releases
+      - name: Publish verified application and demo ZIPs to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" local-stackedit-wiki-offline.zip --verify-tag --generate-notes
+        shell: bash
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            gh release create "$GITHUB_REF_NAME" local-stackedit-wiki-offline.zip local-stackedit-wiki-demo.zip SHA256SUMS.txt --verify-tag --generate-notes
+          else
+            gh release create v1.0.0-rc.2 local-stackedit-wiki-offline.zip local-stackedit-wiki-demo.zip SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Local StackEdit Wiki v1.0.0-rc.2" --generate-notes
+            # Retire only the previous release candidate's exact tag, if
+            # it exists. Do this after publishing the verified replacement.
+            if gh api "repos/$GH_REPO/git/ref/tags/v1.0.0-rc.1" >/dev/null 2>&1; then
+              gh api --method DELETE "repos/$GH_REPO/git/refs/tags/v1.0.0-rc.1"
+            fi
+          fi

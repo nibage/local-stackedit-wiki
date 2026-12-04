@@ -37,7 +37,7 @@ class BuildError(RuntimeError):
 # Only runtime assets, essential offline documentation, and the latest
 # authentic application screenshot belong in user downloads. Never ship test code,
 # temporary caches, old development reports or a second sample vault.
-RELEASE_ROOT_FILES = {'index.html'}
+RELEASE_ROOT_FILES = {'index.html','tools/build-plugin-catalog.py'}
 RELEASE_DIRS = {'assets', 'src', 'vendor'}
 RELEASE_SCREENSHOTS = set()
 
@@ -165,6 +165,9 @@ def build_release(root, destination, fetch=get_https, specs=SPECS):
     with tempfile.TemporaryDirectory(prefix='wiki-release-') as dirname:
         stage = Path(dirname) / 'local-stackedit-wiki'
         shutil.copytree(root, stage, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', '.DS_Store'))
+        if (stage/'assets/plugins').is_dir() and (stage/'tools/build-plugin-catalog.py').is_file():
+            indexed=subprocess.run([sys.executable,str(stage/'tools/build-plugin-catalog.py')],capture_output=True,text=True,timeout=20)
+            if indexed.returncode:raise BuildError('Plugin catalog failed: '+indexed.stderr)
         manifest = {'format': 1, 'type': 'verified-upstream-npm', 'renderers': {}}
         for spec in specs:
             script, licenses, npm_integrity = blobs[spec['name']]

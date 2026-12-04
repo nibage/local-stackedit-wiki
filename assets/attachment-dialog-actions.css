@@ -1,0 +1,129 @@
+/* Stable structured attachment frame, identical in preview and edit. */
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open)[open]{
+  box-sizing:border-box;width:min(1130px,calc(100vw - 32px));
+  height:min(920px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);
+  display:flex;flex-direction:column;position:fixed;overflow:hidden;
+}
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) > h2{
+  flex:0 0 auto;padding-right:100px;min-height:32px;margin-bottom:8px;overflow-wrap:anywhere;
+}
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) > .attachment-dialog-info{flex:0 0 auto;}
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) > .attachment-dialog-viewer{
+  flex:1 1 0;min-height:0;max-height:none;overflow:auto;
+}
+#attachment-dialog .dialog-actions{
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  min-height:37px;flex:0 0 auto;flex-wrap:wrap;
+}
+#attachment-dialog .dialog-actions #attachment-edit-canvas-source{order:0;}
+#attachment-dialog .dialog-actions #attachment-edit-canvas,
+#attachment-dialog .dialog-actions #attachment-edit-drawio-source,
+#attachment-dialog .dialog-actions #attachment-edit-base{order:1;}
+#attachment-dialog .dialog-actions #attachment-insert{order:2;}
+#attachment-dialog .dialog-actions .canvas-preview-exit,
+#attachment-dialog .dialog-actions .asset-back-to-preview{order:3;margin-left:auto;white-space:nowrap;}
+#attachment-dialog .dialog-actions .asset-footer-discard{order:4;white-space:nowrap;}
+#attachment-dialog .dialog-actions .asset-footer-save{order:5;white-space:nowrap;margin-left:0;}
+#attachment-dialog .dialog-actions #attachment-close{order:6;white-space:nowrap;margin-left:0;}
+#attachment-dialog:is(.canvas-dialog-open,.bases-dialog-open,.drawio-dialog-open) #attachment-close{
+  position:absolute;top:18px;right:22px;z-index:5;
+}
+#attachment-dialog .dialog-actions #attachment-insert[hidden]{display:none!important;}
+#attachment-dialog .bases-source-editor{height:100%;min-height:0;box-sizing:border-box;}
+#attachment-dialog .bases-source-editor > .bases-edit-toolbar:empty{display:none;}
+#attachment-dialog .bases-source-editor > .bases-edit-text{flex:1 1 0;height:auto;min-height:0;max-height:none;resize:none;}
+#attachment-dialog .bases-source-editor > .bases-edit-footer{flex:0 0 auto;min-height:32px;}
+#attachment-dialog .dialog-actions :is(.asset-back-to-preview,.canvas-preview-exit,#attachment-close):not(.asset-exit-pending){
+  border-color:var(--line)!important;box-shadow:none!important;
+}
+#attachment-dialog .dialog-actions .asset-exit-pending{
+  border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 13%,var(--panel))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)!important;
+}
+#attachment-dialog .dialog-actions .asset-footer-save:not(:disabled),
+#attachment-dialog .canvas-editor-save-stack button:not(:disabled){
+  border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 11%,var(--panel))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)!important;
+}
+#attachment-dialog .dialog-actions :is(.asset-footer-save,.asset-footer-discard):disabled,
+#attachment-dialog .canvas-editor-save-stack button:disabled{
+  border-color:var(--line)!important;box-shadow:none!important;opacity:.45!important;
+}
+#attachment-exit-confirm{width:min(420px,calc(100vw - 32px));}
+#attachment-exit-confirm .dialog-actions{justify-content:flex-end;}
+:root[data-theme] .tree-row .glyph-note {font-size:16px!important;filter:saturate(1.3) contrast(1.1);}
+
+/* Interactive Canvas uses the existing dialog footer for its count and
+   gesture hint, rather than consuming another row inside the scroll area. */
+#attachment-dialog.canvas-dialog-open:has(.canvas-editor) > .attachment-dialog-viewer{
+  display:flex;flex-direction:column;overflow:auto;min-height:0;
+}
+#attachment-dialog.canvas-dialog-open .canvas-editor{
+  flex:1 1 0;min-height:0;min-width:0;gap:6px;box-sizing:border-box;
+}
+#attachment-dialog.canvas-dialog-open .canvas-editor > .canvas-editor-toolbar{flex:0 0 auto;}
+#attachment-dialog.canvas-dialog-open .canvas-editor > .canvas-editor-board{
+  flex:1 1 0;min-height:120px;display:flex;flex-direction:column;min-width:0;
+}
+#attachment-dialog.canvas-dialog-open .canvas-editor-board > .wiki-canvas-viewer{
+  flex:1 1 0;min-height:0;display:flex;flex-direction:column;
+}
+#attachment-dialog.canvas-dialog-open .canvas-editor-board .canvas-viewport{
+  flex:1 1 0;height:auto;min-height:0;max-height:none;box-sizing:border-box;
+}
+#attachment-dialog.canvas-dialog-open .dialog-actions > .canvas-editor-meta{
+  order:-1;flex:1 1 220px;min-width:0;display:flex;flex-direction:column;
+  align-items:flex-start;justify-content:center;gap:2px;
+  margin:0;padding:0;line-height:1.3;font-size:10px;color:var(--muted);
+}
+#attachment-dialog.canvas-dialog-open .dialog-actions > .canvas-editor-meta > span{
+  display:block;flex:0 0 auto;max-width:100%;margin:0;padding:0;
+  border:0;white-space:normal;overflow-wrap:anywhere;line-height:1.3;
+}
+#attachment-dialog.canvas-dialog-open:has(.canvas-editor-meta) .canvas-preview-exit{
+  margin-left:auto;flex:none;
+}
+
+/* The external draw.io action shares the existing top-right close group.
+   Other attachment types keep their original Close positioning/order. */
+#attachment-dialog .attachment-header-actions{display:contents;}
+#attachment-dialog.drawio-dialog-open .attachment-header-actions{
+  display:flex;align-items:center;justify-content:flex-end;gap:8px;
+  position:absolute;top:18px;right:22px;z-index:5;
+}
+#attachment-dialog.drawio-dialog-open .attachment-header-actions #attachment-close{
+  position:static;flex:none;margin:0;
+}
+#attachment-dialog.drawio-dialog-open .attachment-header-actions .drawio-external-edit{
+  flex:none;margin:0;white-space:nowrap;min-width:0;
+}
+#attachment-dialog.drawio-dialog-open:has(.attachment-header-actions .drawio-external-edit) > h2{
+  padding-right:300px;
+}
+@media(max-width:560px){
+  #attachment-dialog.drawio-dialog-open:has(.attachment-header-actions .drawio-external-edit) > h2{
+    padding-right:0;padding-top:42px;
+  }
+}
+
+/* Content-sized direct media dialogs, without changing structured editors. */
+#image-dialog[open],
+#attachment-dialog.compact-media-dialog[open]{
+  box-sizing:border-box;width:max-content;min-width:min(320px,calc(100vw - 32px));
+  max-width:min(850px,calc(100vw - 32px));max-height:calc(100dvh - 32px);
+  overflow:auto;
+}
+#image-dialog[open] > img{
+  width:auto;max-width:min(100%,calc(100vw - 80px));max-height:65vh;
+}
+#attachment-dialog.compact-media-dialog .attachment-dialog-viewer{
+  width:auto;min-width:0;max-width:100%;
+}
+#attachment-dialog.compact-media-dialog .attachment-dialog-viewer audio{
+  width:min(500px,calc(100vw - 80px));max-width:100%;margin-inline:auto;
+}
+#attachment-dialog.compact-media-dialog .attachment-dialog-viewer video{
+  width:auto;max-width:min(100%,calc(100vw - 80px));max-height:56vh;margin-inline:auto;
+}
+#image-dialog[open] .dialog-actions,
+#attachment-dialog.compact-media-dialog .dialog-actions{flex-wrap:wrap;}

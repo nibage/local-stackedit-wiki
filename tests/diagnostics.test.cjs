@@ -17,13 +17,14 @@ test('diagnostic export never includes wiki names, contents, paths or URL', () =
     TextDecoder: class{},
     document: {createElement() { return {webkitdirectory: true}; }},
     LocalWikiDiagrams: {capabilities() {return {mermaid:false,abc:true};}},
-    marked: {parse() {}}, CodeMirror() {}, MathJax: {Hub:{}}
+    marked: {parse() {}}, CodeMirror() {}, katex: {renderToString(){}}, LocalWikiMathStyles:'/* bundled */'
   };
   const diag = create(context);
   const report = diag.collect({mode:'readwrite', count:23, dirty:true, indexed:5,
     busy:false, fileNames:['Sensitive.md'], activePath:'personal.md', content:'secret draft'});
   assert.equal(report.environment.protocol,'file:');
   assert.equal(report.environment.showDirectoryPicker,true);
+  assert.equal(report.libraries.katex,true);
   assert.equal(report.libraries.abcjs,true);
   assert.equal(report.libraries.mermaid,false);
   assert.equal(report.wiki.files,23);

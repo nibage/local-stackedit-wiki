@@ -98,8 +98,20 @@
   }
 
   function renderSafeMarkdown(target, markdown) {
+    // Canvas text cards and linked notes can both contain normal Markdown
+    // frontmatter. Preserve it as a safe, readable disclosure rather than
+    // treating the delimiters as horizontal rules or silently dropping it.
+    const normalized=String(markdown).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+    const parsed=global.LocalWikiRender?.extractFrontmatter?.(normalized);
+    if(parsed&&parsed.frontmatter!==null){
+      const properties=create('details','obsidian-properties canvas-note-properties');
+      properties.open=true;
+      properties.append(create('summary','','Note properties (YAML)'),create('pre','',parsed.frontmatter));
+      target.append(properties);
+      markdown=parsed.body;
+    }else markdown=normalized;
     if (!global.marked || !global.LocalWikiRender?.sanitize) {
-      target.textContent = markdown;
+      target.append(document.createTextNode(markdown));
       return;
     }
     try {
@@ -116,18 +128,23 @@
         image.replaceWith(create('span','canvas-inert-link','[image reference]'));
       });
       target.append(fragment);
-    } catch (_) { target.textContent = markdown; }
+    } catch (_) { target.append(document.createTextNode(markdown)); }
   }
 
   function render(input, options = {}) {
     const model = cleanGraph(input);
     const root = create('div','wiki-canvas-viewer');
-    const info = create('p','canvas-summary',
+    const info = create('span','canvas-summary',
       'JSON Canvas (read-only): '+model.originals.nodes+' nodes, '+model.originals.edges+' edges.');
-    root.append(info);
     if (model.skipped) root.append(create('p','canvas-warning',
       model.skipped+' invalid or dangling elements were skipped without changing the file.'));
     const bar = create('div','canvas-controls');
+    const zoomGroup=options.editable?bar:create('div','viewer-reading-zoom');
+    const fontGroup=options.editable?bar:create('div','viewer-reading-font');
+    if(!options.editable){
+      bar.classList.add('viewer-reading-toolbar');
+      bar.append(zoomGroup,info,fontGroup);
+    }
     const viewport = create('div','canvas-viewport');
     viewport.tabIndex = 0;
     viewport.setAttribute('role','region');
@@ -148,6 +165,8 @@
     const maxY = model.nodes.length ? Math.max(...model.nodes.map(n=>n.y+n.height)) : 370;
     const width = Math.max(300, maxX-smallestX+2*PAD);
     const height = Math.max(220, maxY-smallestY+2*PAD);
+    const displayWidth=width,displayHeight=height;
+    if(!options.editable)root.classList.add('canvas-reading-layout');
     const dx = PAD-smallestX, dy = PAD-smallestY;
     const lookup = new Map();
     model.nodes.forEach(node => lookup.set(node.id,{...node,x:node.x+dx,y:node.y+dy}));
@@ -237,10 +256,13 @@
               excerpt.append(create('span','canvas-note-missing','Note unavailable'));return;
             }
             const content=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
-            const stripped=content.startsWith('---\n')?
-              content.replace(/^---\n[\s\S]{0,10000}?\n(?:---|\.\.\.)\n/,''):content;
-            renderSafeMarkdown(excerpt,stripped.slice(0,3500));
-            if (stripped.length>3500) excerpt.append(create('p','canvas-note-truncated','Excerpt truncated'));
+            const parsed=global.LocalWikiRender?.extractFrontmatter?.(content);
+            const body=parsed?.body??content;
+            // Keep the entire recognized YAML header while bounding the
+            // Markdown excerpt independently, as before.
+            const header=parsed?.frontmatter!=null?'---\n'+parsed.frontmatter+'\n---\n':'';
+            renderSafeMarkdown(excerpt,header+body.slice(0,3500));
+            if (body.length>3500) excerpt.append(create('p','canvas-note-truncated','Excerpt truncated'));
           }).catch(()=>{
             if (!disposed && card.isConnected)
               excerpt.replaceChildren(create('span','canvas-note-missing','Unable to read note'));
@@ -275,42 +297,104 @@
       });
     };
     const state = {scale:1, x:0, y:0};
+    let readingFrame=0,readingObserver=null,viewportObserver=null,globalObserver=null,readingReady=false,autoFit=true,lastViewport='';
     function apply() {
       board.style.transform='translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
-      percent.textContent=Math.round(state.scale*100)+'%';
+      if(!zoomEdited)percent.value=Math.round(state.scale*100)+'%';
     }
     function zoom(factor) {
-      const next = Math.max(.15,Math.min(3,state.scale*factor));
+      autoFit=false;
+      const next = Math.max(.05,Math.min(2,state.scale*factor));
       const cx=viewport.clientWidth/2,cy=viewport.clientHeight/2;
       const worldX=(cx-state.x)/state.scale,worldY=(cy-state.y)/state.scale;
       state.scale=next;state.x=cx-worldX*next;state.y=cy-worldY*next;apply();
     }
     function fit() {
+      autoFit=true;
       const vw=viewport.clientWidth||800,vh=viewport.clientHeight||440;
-      state.scale=Math.max(.15,Math.min(2,Math.min((vw-28)/width,(vh-28)/height)));
-      state.x=(vw-width*state.scale)/2;state.y=(vh-height*state.scale)/2;apply();
+      state.scale=Math.max(.05,Math.min(2,Math.min((vw-28)/displayWidth,(vh-28)/displayHeight)));
+      state.x=(vw-displayWidth*state.scale)/2;state.y=(vh-displayHeight*state.scale)/2;apply();
+    }
+    // Typography is a presentation preference. Keep saved node geometry and
+    // camera scale fixed so larger text is never cancelled by graph refitting.
+    // Long content retains the card's own bounded scrolling surface.
+    function reflowReadingLayout(){
+      readingFrame=0;
+      if(disposed||options.editable||!root.isConnected||!viewport.clientWidth||!viewport.clientHeight)return;
+      root.dataset.canvasLayoutScale='1';
+      const size=viewport.clientWidth+'x'+viewport.clientHeight;
+      if(!readingReady||autoFit&&size!==lastViewport){readingReady=true;fit();}
+      lastViewport=size;
+    }
+    function queueReadingLayout(){
+      if(disposed||options.editable||readingFrame)return;
+      readingFrame=requestAnimationFrame(reflowReadingLayout);
     }
     function button(label,desc,action) {
       const el=create('button','canvas-control',label);el.type='button';el.title=desc;
-      el.addEventListener('click',action);bar.append(el);return el;
+      el.addEventListener('click',action);zoomGroup.append(el);return el;
     }
     button('−','Zoom out',()=>zoom(1/1.25));
     button('+','Zoom in',()=>zoom(1.25));
     button('Fit','Fit graph to the viewport',fit);
     button('100%','View graph at actual size',()=>{
+      autoFit=false;
       state.scale=1;state.x=18;state.y=18;apply();
     });
-    const percent=create('span','canvas-zoom-status','100%');bar.append(percent);
-    bar.append(create('span','canvas-hint','Drag empty space to pan · Ctrl+wheel to zoom · read-only'));
+    const percent=create('input','canvas-zoom-status viewer-zoom-input');zoomGroup.append(percent);
+    percent.type='text';percent.inputMode='decimal';percent.autocomplete='off';percent.spellcheck=false;
+    percent.value='100%';
+    percent.setAttribute('aria-label','Canvas zoom percentage');
+    percent.title='Enter a zoom percentage (5–200%). Enter or click away to apply; Escape to cancel.';
+    let zoomEdited=false;
+    percent.addEventListener('focus',()=>{zoomEdited=false;percent.select();});
+    percent.addEventListener('input',()=>{zoomEdited=true;});
+    percent.addEventListener('blur',()=>{
+      if(zoomEdited){
+        const raw=percent.value.trim();
+        zoomEdited=false;
+        if(/^\d+(?:\.\d+)?\s*%?$/.test(raw)){
+          const value=parseFloat(raw);
+          if(Number.isFinite(value))zoom(Math.max(5,Math.min(200,value))/100/state.scale);
+        }
+      }
+      percent.value=Math.round(state.scale*100)+'%';
+    });
+    percent.addEventListener('keydown',event=>{
+      event.stopPropagation();
+      if(event.key==='Enter'||event.key==='Escape'){
+        event.preventDefault();
+        if(event.key==='Escape')zoomEdited=false;
+        percent.blur();
+      }
+    });
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'canvas','default',options.fontIdentity);
+    if(fontControl)fontGroup.append(fontControl.element);
+    if(!options.editable){
+      // Preferences can be changed by another instance of this attachment.
+      // Asynchronous note excerpts and changes to Global also need reflow.
+      readingObserver=new MutationObserver(queueReadingLayout);
+      readingObserver.observe(root,{attributes:true,attributeFilter:['style']});
+      readingObserver.observe(layers,{childList:true,subtree:true,characterData:true});
+      globalObserver=new MutationObserver(queueReadingLayout);
+      globalObserver.observe(root.ownerDocument.documentElement,{attributes:true,attributeFilter:['style','data-theme','data-wiki-text-size']});
+      if(typeof ResizeObserver==='function'){
+        viewportObserver=new ResizeObserver(queueReadingLayout);viewportObserver.observe(viewport);
+      }
+      layers.addEventListener('load',queueReadingLayout,true);
+    }
+    (options.editable?bar:root).append(create('span','canvas-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
     let drag=null;
     viewport.addEventListener('pointerdown',e=>{
-      if (e.button!==0 || e.target.closest('.canvas-node')) return;
+      if (e.button!==0 || e.target.closest('.canvas-node') ||
+          e.target.matches('.canvas-connections > path')) return;
       e.preventDefault();
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:state.x,startY:state.y};
       viewport.setPointerCapture(e.pointerId);
     });
     viewport.addEventListener('pointermove',e=>{
       if (!drag || drag.id!==e.pointerId) return;
+      autoFit=false;
       state.x=drag.startX+e.clientX-drag.x;
       state.y=drag.startY+e.clientY-drag.y;apply();
     });
@@ -326,7 +410,7 @@
     },{passive:false});
     viewport.addEventListener('keydown',e=>{
       const keys={ArrowLeft:[35,0],ArrowRight:[-35,0],ArrowUp:[0,35],ArrowDown:[0,-35]};
-      if (keys[e.key]) {e.preventDefault();state.x+=keys[e.key][0];state.y+=keys[e.key][1];apply();}
+      if (keys[e.key]) {e.preventDefault();autoFit=false;state.x+=keys[e.key][0];state.y+=keys[e.key][1];apply();}
       else if (e.key==='+' || e.key==='=') {e.preventDefault();zoom(1.25);}
       else if (e.key==='-') {e.preventDefault();zoom(1/1.25);}
       else if (e.key==='0' || e.key.toLowerCase()==='f') {e.preventDefault();fit();}
@@ -335,13 +419,14 @@
     if (options.camera && Number.isFinite(options.camera.scale) && options.camera.scale>0) {
       // Preserve visual pan/zoom and the original graph anchor even when the
       // normalized bounding box changes after moving/resizing a card.
-      state.scale=options.camera.scale;
+      state.scale=Math.max(.05,Math.min(2,options.camera.scale));
       state.x=options.camera.x+state.scale*(options.camera.offsetX-dx);
       state.y=options.camera.y+state.scale*(options.camera.offsetY-dy);
       apply();
     }
-    root.dispose=()=>{disposed=true;urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;};
-    if (!options.camera) requestAnimationFrame(()=>{if (!disposed && root.isConnected) fit();});
+    root.dispose=()=>{disposed=true;cancelAnimationFrame(readingFrame);readingObserver?.disconnect();globalObserver?.disconnect();viewportObserver?.disconnect();fontControl?.dispose();urls.forEach(url=>URL.revokeObjectURL(url));urls.length=0;};
+    if(!options.editable)queueReadingLayout();
+    else if (!options.camera) requestAnimationFrame(()=>{if (!disposed && root.isConnected) fit();});
     return root;
   }
   global.LocalWikiCanvas={render,cleanGraph,canonicalPath,safeColor};

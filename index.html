@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Local StackEdit Wiki</title>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg?v=local-md-2">
+  <script src="assets/stackedit-fonts.js"></script>
   <link rel="stylesheet" href="assets/app.css">
   <link rel="stylesheet" href="assets/feedback-theme.css">
   <link rel="stylesheet" href="assets/rc2.css">
@@ -17,30 +18,29 @@
   <link rel="stylesheet" href="assets/stackedit-mode.css">
   <link rel="stylesheet" href="assets/compact-workspace.css">
   <link rel="stylesheet" href="assets/workspace-display-controls.css">
+  <link rel="stylesheet" href="assets/attachment-dialog-actions.css">
   <link rel="stylesheet" href="assets/sidebar-stackedit-refinements.css">
+  <link rel="stylesheet" href="assets/preview-media-centering.css">
+  <link rel="stylesheet" href="assets/stackedit-fidelity.css">
+  <link rel="stylesheet" href="assets/plugins.css">
   <link rel="stylesheet" href="vendor/codemirror/lib/codemirror.css">
   <link rel="stylesheet" href="vendor/codemirror/addon/dialog/dialog.css">
-  <script>
-    window.MathJax = {
-      jax: ['input/TeX', 'output/NativeMML'],
-      extensions: ['tex2jax.js', 'MathMenu.js'],
-      tex2jax: { inlineMath: [['\\(','\\)'], ['$', '$']], displayMath: [['\\[','\\]'], ['$$','$$']], processEscapes: true, ignoreClass: 'no-mathjax' },
-      TeX: { extensions: ['AMSmath.js', 'AMSsymbols.js'] },
-      NativeMML: { scale: 100 },
-      showMathMenu: true,
-      messageStyle: 'none',
-      skipStartupTypeset: true
-    };
-  </script>
-  <script src="vendor/MathJax/MathJax.js"></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="assets/math-export-styles.js"></script>
 </head>
 <body>
 <div class="app-shell">
   <header class="topbar">
-    <div class="brand"><span class="brand-icon">W</span><div class="brand-title"><strong>Local StackEdit Wiki</strong><small>Offline Markdown wiki</small></div><div class="file-title" title="No note open"><strong id="filename" title="No note open">No note open</strong><span id="dirty" aria-live="polite"></span></div><div id="notice" class="notice" role="status" aria-live="polite" hidden></div></div>
+    <div class="brand"><span class="brand-icon"><img src="assets/favicon.svg" alt="" width="34" height="34"></span><div class="brand-title"><strong>Local StackEdit Wiki</strong><small>Offline Markdown wiki</small></div><div class="file-title" title="No folder"><strong id="root-name" title="No folder">No folder</strong><div class="history-switch" role="group" aria-label="Note navigation history"><button id="toolbar-back" type="button" aria-label="Back" title="Back (no history)" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button><button id="toolbar-forward" type="button" aria-label="Forward" title="Forward (no history)" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button></div><span id="dirty" aria-live="polite"></span></div><div id="notice" class="notice" role="status" aria-live="polite" hidden></div></div>
     <div class="actions">
       <label class="readonly-option" title="Open the selected folder without write permission"><input id="read-only-toggle" type="checkbox"> Open read-only</label>
-      <button id="open-folder" class="primary" type="button">Open folder</button>
+      <div class="wiki-folder-picker">
+        <button id="open-folder" class="primary" type="button">Open folder</button>
+        <div class="wiki-recent-folders">
+          <button id="recent-folder-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="recent-folder-options" aria-label="Recently opened wiki folders" title="Recently opened wiki folders">▾</button>
+          <div id="recent-folder-options" role="menu" aria-label="Recently opened wiki folders" hidden></div>
+        </div>
+      </div>
       <input id="directory-input" type="file" webkitdirectory directory multiple hidden>
       <label class="theme-label" for="theme-select">Theme <select id="theme-select" aria-label="Color theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="stackedit">StackEdit</option></select></label>
     </div>
@@ -54,21 +54,24 @@
                   <div class="preview-export-menu">
                     <button id="preview-export-toggle" type="button" class="preview-export-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="preview-export-options" aria-label="Export preview" title="Export the currently rendered preview" disabled><span aria-hidden="true">▾</span></button>
                     <div id="preview-export-options" class="preview-export-options" role="menu" aria-label="Export preview" hidden>
-                      <button id="preview-export-pdf" type="button" role="menuitem">PDF…</button>
+                      <button id="preview-export-pdf" type="button" role="menuitem">PDF</button>
                       <button id="preview-export-html" type="button" role="menuitem">HTML</button>
+                      <button id="preview-export-wiki" type="button" role="menuitem">All wiki to HTML</button>
                     </div>
                   </div>
                 </div>
               </div>
+              <div class="plugins-action"><button id="plugins-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="plugins-menu">Plugins</button><div id="plugins-menu" class="plugins-menu" role="menu" aria-label="Plugin commands" hidden></div></div>
               <button id="renderer-check" type="button" title="Offline library status and diagnostics">Status</button>
               <button id="refresh" type="button" disabled title="Refresh folder tree and current note from disk; unsaved changes require confirmation">Refresh</button>
               <button id="save" class="primary" type="button" disabled>Save</button>
             </div>
           </div>
   </header>
+  <div class="toolbar-scroll-track" id="topbar-scroll-track" hidden><input type="range" min="0" max="0" step="1" value="0" aria-label="Scroll the entire top bar horizontally"></div>
   <div class="workspace">
     <aside class="sidebar">
-      <div class="sidebar-head"><span id="root-name" title="No folder">No folder</span></div>
+      <div class="sidebar-head"><strong id="filename" title="No note open">No note open</strong><strong id="selected-item" hidden></strong><button id="sidebar-collapse" type="button" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button></div>
       <div class="sidebar-tabs" role="group" aria-label="Sidebar tabs">
         <button type="button" data-side="files" class="active">Files</button>
         <button type="button" data-side="search">Search</button>
@@ -77,8 +80,7 @@
       </div>
       <section id="side-files" class="sidebar-panel">
         <div class="file-actions" role="group" aria-label="File actions"><button id="new-file" type="button" disabled title="Create Markdown note (Ctrl+N)">+ Note</button><button id="new-folder" type="button" disabled title="Create a folder">+ Folder</button><button id="rename-file" type="button" disabled aria-pressed="false" title="Enable drag and drop to move notes, attachments and folders">-&gt; Move</button><button id="delete-toggle" type="button" disabled aria-pressed="false" title="Show trash on hover; permanent deletion still requires confirmation">- Delete</button></div>
-        <label class="search-label" for="search">Filter files by name</label>
-        <input id="search" type="search" placeholder="Name or path…" autocomplete="off">
+        <input id="search" type="search" aria-label="Filter files by name or path" placeholder="Filter files by name or path…" autocomplete="off">
         <div id="tree" role="tree" aria-label="Folder tree"><p class="empty">Open a wiki first.</p></div>
         <button id="tree-delete-overlay" class="tree-delete tree-delete-overlay" type="button" hidden aria-label="Permanently delete selected item" title="Permanently delete (confirmation required)">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
@@ -92,13 +94,13 @@
         <div id="fulltext-results" class="panel-results" role="region" aria-label="Search results"></div>
       </section>
       <section id="side-links" class="sidebar-panel" hidden>
-        <div class="toc-title-row"><h3>Out-links</h3><button id="nav-back" class="toc-back" type="button" title="Back to previous note" aria-label="Back to previous note" hidden>← Back</button></div>
+        <div class="toc-title-row"><h3>Out-links</h3></div>
         <div id="outlinks-results" class="panel-results" role="region" aria-label="Links from this note"></div>
         <h3>In-links</h3>
         <div id="backlinks-results" class="panel-results" role="region" aria-label="Links to this note"></div>
       </section>
       <section id="side-toc" class="sidebar-panel" hidden>
-        <div class="toc-title-row"><h3>Table of contents</h3><button id="toc-back" class="toc-back" type="button" title="Back to previous note" aria-label="Back to previous note" hidden>← Back</button></div>
+        <div class="toc-title-row"><h3>Table of contents</h3></div>
         <div id="toc" class="panel-results"><p class="empty">Open a note.</p></div>
       </section>
     </aside>
@@ -133,14 +135,10 @@
           <button type="button" data-asset-kind="canvas" aria-label="Insert Canvas" title="Embed JSON Canvas">◇</button>
           <button type="button" data-asset-kind="base" aria-label="Insert Base" title="Embed Obsidian Base">▤</button>
           <button type="button" data-asset-kind="drawio" aria-label="Insert draw.io" title="Embed draw.io diagram">⬡</button>
+          <span class="toolbar-divider" aria-hidden="true"></span>
           </div>
           <div class="workspace-display-controls" role="group" aria-label="Editor and preview display settings">
-            <button id="toolbar-back" type="button" class="toolbar-history-back" title="Back to previous note" aria-label="Back to previous note" hidden>← Back</button>
-            <label class="workspace-display-check" title="Center editor and preview text in the available pane"><input id="center-content-toggle" type="checkbox" checked> Center</label>
-            <label class="workspace-display-check" title="Automatically re-render the Markdown preview 3 seconds after editing"><input id="auto-rerender-toggle" type="checkbox" checked> Auto re-render</label>
-            <button id="render-now" class="workspace-render-now" type="button" title="Rebuild preview now from current editor text (does not reread or change files)">Render</button>
-            <label class="workspace-display-check" title="Show or hide editor line numbers"><input id="line-numbers-toggle" type="checkbox" checked> Line numbers</label>
-            <label class="workspace-display-size" title="Font size for editor and preview">Text size
+            <label class="workspace-display-size" title="Font size for editor and preview">Size
               <select id="workspace-text-size" aria-label="Editor and preview text size">
                 <option value="default">Default</option>
                 <option value="12">12 px</option><option value="14">14 px</option>
@@ -149,9 +147,26 @@
                 <option value="24">24 px</option><option value="26">26 px</option>
               </select>
             </label>
+            <label class="workspace-display-size" title="Font for editor, preview and PDF export">Font
+              <select id="workspace-font" aria-label="Editor and preview font">
+                <option value="default">Theme default</option><option value="lato">Lato</option>
+                <option value="system">System</option><option value="serif">Serif</option>
+                <option value="mono">Roboto Mono</option>
+              </select>
+            </label>
+            <label class="workspace-display-check" title="Show or hide editor line numbers"><input id="line-numbers-toggle" type="checkbox" aria-label="Line numbers" checked> Line #</label>
+            <label class="workspace-display-check" title="Center editor and preview text in the available pane"><input id="center-content-toggle" type="checkbox" checked> Center</label>
+            <label class="workspace-display-check" title="Wrap long editor lines without inserting newlines"><input id="line-wrap-toggle" type="checkbox" aria-label="Wrap lines" checked> Wrap</label>
+            <span class="workspace-display-divider" aria-hidden="true">|</span>
+            <label class="workspace-display-check" title="Automatically place clicked text one quarter of the way down the pane. Independent of Scroll sync and explicit navigation."><input id="autojump-toggle" type="checkbox" aria-label="Autojump"> Jump</label>
+            <label class="workspace-display-check" title="Automatically re-render the Markdown preview 3 seconds after editing"><input id="auto-rerender-toggle" type="checkbox" aria-label="Auto re-render" checked> Render</label>
+            <button id="render-now" class="workspace-render-now" type="button" title="Rebuild preview now from current editor text (does not reread or change files)">Render</button>
+            <button id="scroll-sync-toggle" class="scroll-sync-toggle" type="button" aria-pressed="false" title="Synchronize scrolling between editor and preview in Side by side mode">Scroll sync: Off</button>
+            <span class="workspace-display-divider" aria-hidden="true">|</span>
+
           </div>
-          <button id="scroll-sync-toggle" class="scroll-sync-toggle" type="button" aria-pressed="false" title="Synchronize scrolling between editor and preview in Side by side mode">Scroll sync: Off</button>
         </div>
+      <div class="toolbar-scroll-track" id="format-scroll-track" hidden><input type="range" min="0" max="0" step="1" value="0" aria-label="Scroll the entire formatting toolbar horizontally"></div>
       <div class="editor-grid" id="editor-grid" data-layout="split">
         <section class="pane edit-pane" aria-label="Markdown source"><textarea id="editor" spellcheck="false" disabled placeholder="Open a note or start typing to create one in the wiki root."></textarea></section>
         <section class="pane preview-pane" aria-label="Live Markdown preview"><div id="preview" class="markdown-preview"><div class="preview-placeholder"><h2>Welcome to your local wiki</h2><p>Markdown and math will appear here when you open a note.</p><p>Mermaid and ABC notation work offline when the libraries are bundled.</p></div></div></section>
@@ -197,15 +212,15 @@
 </dialog>
 <dialog id="image-dialog" class="wiki-dialog image-dialog" aria-labelledby="image-dialog-title">
   <h2 id="image-dialog-title">Image</h2>
-  <img id="image-dialog-preview" alt="Image preview">
   <p id="image-dialog-path" class="dialog-hint"></p>
-  <div class="dialog-actions"><button id="image-insert" type="button">Insert into note</button><button id="image-close" type="button">Close</button></div>
+  <img id="image-dialog-preview" alt="Image preview">
+  <div class="dialog-actions"><button id="image-insert" type="button">📎 Insert into note</button><button id="image-close" type="button">✕ Close</button></div>
 </dialog>
 <dialog id="attachment-dialog" class="wiki-dialog attachment-dialog" aria-labelledby="attachment-dialog-title">
   <h2 id="attachment-dialog-title">Attachment</h2>
   <div class="attachment-dialog-info"><p id="attachment-dialog-path" class="dialog-hint"></p><div id="attachment-dialog-canvas-info" class="attachment-dialog-canvas-info" hidden></div></div>
   <div id="attachment-dialog-viewer" class="attachment-dialog-viewer" aria-live="polite"></div>
-  <div class="dialog-actions"><button id="attachment-edit-canvas" type="button" hidden>Edit canvas</button><button id="attachment-edit-base" type="button" hidden>Edit Base YAML</button><button id="attachment-insert" type="button">Insert into note</button><button id="attachment-close" type="button">Close</button></div>
+  <div class="dialog-actions"><button id="attachment-edit-canvas-source" type="button" hidden>Edit base Canvas</button><button id="attachment-edit-canvas" type="button" hidden>Interactive edit</button><button id="attachment-edit-drawio-source" type="button" hidden>Edit base XML</button><button id="attachment-edit-base" type="button" hidden>Edit Base YAML</button><button id="attachment-insert" type="button">📎 Insert into note</button><span class="attachment-header-actions"><button id="attachment-close" type="button">✕ Close</button></span></div>
 </dialog>
 <dialog id="toolbar-asset-dialog" class="wiki-dialog toolbar-asset-dialog" aria-labelledby="toolbar-asset-title">
   <h2 id="toolbar-asset-title">Insert local attachment</h2>
@@ -225,7 +240,13 @@
     <div class="renderer-dialog-actions"><button id="renderer-install" type="button">Install offline renderers…</button><label for="renderer-local-files" class="renderer-file-label">Or choose downloaded .js files:</label><input id="renderer-local-files" type="file" accept=".js,application/javascript,text/javascript" multiple><button id="renderer-install-local" type="button" disabled>Install selected JS offline…</button></div>
   </div>
   <p class="panel-note">Diagnostics do not contain wiki content, file names, or paths. They are saved only to your computer.</p>
-  <div class="renderer-dialog-actions"><button id="renderer-smoke" type="button">Test real rendering</button><button id="diagnostics-export" type="button">Save diagnostic JSON</button><button id="renderer-close" type="button">Close</button></div>
+  <div class="renderer-dialog-actions"><button id="renderer-smoke" type="button">Test real rendering</button><button id="diagnostics-export" type="button">Save diagnostic JSON</button><button id="renderer-close" type="button">✕ Close</button></div>
+</dialog>
+<dialog id="plugins-dialog" class="wiki-dialog plugins-dialog" aria-labelledby="plugins-title">
+  <h2 id="plugins-title">Plugins</h2>
+  <p class="plugins-description">Local plugins run inside this app. Enable code you trust. Settings belong to this application installation.</p>
+  <div id="plugins-list"></div>
+  <div class="plugins-dialog-footer"><button type="button" data-plugins-close>Close</button></div>
 </dialog>
 <script src="vendor/marked/marked.js"></script>
 <script src="vendor/codemirror/lib/codemirror.js"></script>
@@ -252,17 +273,27 @@
 <script src="src/navigation.js"></script>
 <script src="src/wiki-index.js"></script>
 <script src="src/editor-adapter.js"></script>
+<script src="src/note-find.js"></script>
 <script src="src/attachment-types.js"></script>
 <script src="src/file-system.js"></script>
 <script src="src/renderer.js"></script>
-<script src="src/preview-export.js"></script>
+<script src="src/pdf-export-pages.js"></script>
+  <script src="src/pdf-export.js"></script>
+  <script src="src/math-export.js"></script>
+  <script src="src/preview-export.js"></script>
+  <script src="src/wiki-html-export.js"></script>
 <script src="src/canvas-viewer.js"></script>
 <script src="src/canvas-editor.js"></script>
 <script src="src/bases-viewer.js"></script>
 <script src="src/bases-editor.js"></script>
+  <script src="src/asset-source-editor.js"></script>
 <script src="src/drawio-viewer.js"></script>
 <script src="src/link-migration.js"></script>
 <script src="src/instance-scope.js"></script>
+<script src="src/plugin-host.js"></script>
+<script src="src/plugin-ui.js"></script>
+<script src="assets/plugins/registry.js"></script>
+<script src="src/viewer-typography.js"></script>
 <script src="src/recent-wiki.js"></script>
 <script src="src/diagnostics.js"></script>
 <script src="src/renderer-installer.js"></script>

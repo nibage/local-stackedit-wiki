@@ -10,7 +10,7 @@
   display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;
 }
 .workspace-display-check input {
-  width:14px;height:14px;margin:0;accent-color:#58a36a;cursor:pointer;
+  width:14px;height:14px;margin:0;accent-color:var(--accent);cursor:pointer;
 }
 .workspace-display-size select {
   box-sizing:border-box;min-width:76px;height:26px;padding:2px 5px;
@@ -37,6 +37,10 @@
 :root[data-wiki-text-size]:not([data-wiki-text-size="default"]) #preview.markdown-preview,
 :root[data-wiki-text-size]:not([data-wiki-text-size="default"]) .edit-pane .CodeMirror {
   font-size:var(--wiki-user-text-size)!important;
+}
+:root[data-wiki-font]:not([data-wiki-font="default"]) #preview.markdown-preview,
+:root[data-wiki-font]:not([data-wiki-font="default"]) .edit-pane .CodeMirror {
+  font-family:var(--wiki-user-font-family)!important;
 }
 @media(max-width:970px) {
   .main-area>.format-toolbar>.workspace-display-controls {gap:5px;padding:0 5px;}
@@ -84,19 +88,328 @@
   }
 }
 
-/* MathJax 2 NativeMML centres display math by default. Match the user's
-   document Center preference without changing inline formula layout. */
-:root[data-centered="false"] .markdown-preview .MathJax_Display,
-:root[data-centered="false"] .markdown-preview .MathJax_MathML[display="block"],
-:root[data-centered="false"] .markdown-preview math[display="block"],
-:root[data-centered="false"] .markdown-preview mjx-container[display="true"] {
-  text-align:left!important;
-  margin-left:0!important;
-  margin-right:auto!important;
+/* Scale the math wrapper, not KaTeX's internal glyphs or script sizes.
+   The same wrapper size is captured in static export and PDF scaling. */
+.markdown-preview .math-expression .katex{font-size:1em;}
+.markdown-preview .math-expression[data-math-display="true"]{display:block;font-size:1.5em;}
+:root[data-centered="false"] .markdown-preview .math-expression[data-math-display="true"] :is(.katex-display,.katex-display > .katex){
+  text-align:left!important;margin-left:0!important;margin-right:auto!important;
+}
+/* Notepad++-style source gutter.
+   Centering .CodeMirror-lines with auto margins shifts CodeMirror's absolute
+   line-number wrappers away from the fixed scroller gutter. The old JavaScript
+   transform chased the wrappers, causing numbers to overlap the separator
+   (and drift over source text when the editor scrolled horizontally).
+   Keep CodeMirror's own gutter + sizer geometry intact in BOTH wrap modes.
+   Only indent the text of each line, never the numbered line wrapper. */
+:root[data-theme][data-line-numbers="true"] .edit-pane .CodeMirror-lines {
+  max-width:none!important;
+  width:auto!important;
+  margin:0!important;
+  padding:13px 0 48px!important;
+}
+:root[data-theme="stackedit"][data-line-numbers="true"] .edit-pane .CodeMirror-lines {
+  padding:10px 0 60px!important;
+}
+:root[data-theme][data-line-numbers="true"] .edit-pane .CodeMirror-line {
+  padding-left:var(--wiki-editor-inset,12px)!important;
+  padding-right:12px!important;
+}
+:root[data-theme] .edit-pane .CodeMirror-gutters {
+  border-right:1px solid var(--line)!important;
+  transform:none!important;
+}
+:root[data-theme] .edit-pane .CodeMirror-linenumber {
+  font:inherit!important;
+  font-weight:400!important;
+  min-width:0!important;
+  padding:0 6px 0 5px!important;
+  margin:0!important;
+  text-align:right!important;
+  white-space:nowrap!important;
+}
+:root[data-theme] .edit-pane .CodeMirror-gutter-elt {
+  box-sizing:border-box;
+}
+:root[data-theme] .edit-pane .CodeMirror-linenumbers {
+  overflow:hidden;
+}
+/* CodeMirror handles white-space itself; never force a wrapping rule onto a
+   non-wrapping editor, which can break its horizontal scroll measurements. */
+
+/* Base YAML (and raw JSON/XML) confirmation occupies the existing status
+   footer rather than inserting a tall warning/question under the textarea.
+   Exactly two actions: discard or safely save, with a green Save border. */
+.attachment-dialog .bases-edit-footer {
+  display:flex;align-items:center;justify-content:space-between;
+  flex:0 0 32px;height:32px;min-height:32px;min-width:0;
+  box-sizing:border-box;gap:8px;
+}
+.attachment-dialog .bases-edit-footer>.bases-edit-message {
+  flex:1 1 auto;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;margin:0;
+}
+.attachment-dialog .bases-edit-footer>.bases-edit-confirm {
+  display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;
+  min-height:0;margin:0;padding:0;
+  border:0;background:transparent;border-radius:0;
+  flex-wrap:nowrap;gap:6px;
+}
+.attachment-dialog .bases-edit-footer>.bases-edit-confirm[hidden] {display:none!important;}
+.attachment-dialog .bases-edit-confirm .canvas-control {
+  box-sizing:border-box;min-height:27px;padding:4px 9px;
+  font-size:11px;white-space:nowrap;
+}
+.attachment-dialog .bases-edit-confirm .asset-confirm-save,
+.attachment-dialog .dialog-actions .asset-exit-pending,
+.attachment-dialog .bases-edit-toolbar .asset-exit-pending {
+  border-color:var(--accent)!important;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 33%,transparent);
 }
 
-/* The On/Off label must never move other toolbar controls. */
-.main-area>.format-toolbar #scroll-sync-toggle {
-  box-sizing:border-box;flex:0 0 112px;width:112px;
-  min-width:112px;max-width:112px;text-align:center;white-space:nowrap;
+/* A checked Open read-only option is an unmistakable, stable-width status. */
+:root[data-theme] .topbar .readonly-option {
+  box-sizing:border-box;border:1px solid transparent;border-radius:6px;
+  padding:5px 7px;margin:0;
 }
+:root[data-theme] .topbar .readonly-option:has(#read-only-toggle:checked) {
+  color:var(--text);border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 17%,var(--panel));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 27%,transparent);
+}
+
+
+/* Single, legible set of reader controls. Center belongs between line numbers
+   and wrapping; rendering controls form a second group after the | divider. */
+.workspace-display-controls .workspace-display-divider{
+  display:inline-flex;align-items:center;justify-content:center;
+  flex:none;color:var(--muted);opacity:.75;font-size:16px;
+  line-height:1;margin:0 2px;user-select:none;
+}
+.main-area>.format-toolbar>.workspace-display-controls{
+  gap:7px;flex:0 1 auto;border-left:0;padding:0 5px;white-space:nowrap;
+}
+.workspace-display-controls #scroll-sync-toggle{flex:none;min-width:max-content;}
+@media(max-width:1170px){
+  .main-area>.format-toolbar>.workspace-display-controls{
+    max-width:calc(100vw - 285px);overflow-x:auto;scrollbar-width:thin;
+  }
+}
+
+/* Let the entire toolbar overflow to the right instead of scrolling either
+   group. Its intrinsic control widths do not depend on sidebar width. */
+.main-area>.format-toolbar {overflow-x:auto;overflow-y:hidden;justify-content:flex-start;scrollbar-width:thin;}
+.main-area>.format-toolbar>.format-tools {
+  flex:1 0 auto;min-width:max-content;max-width:none;overflow:visible;
+}
+.main-area>.format-toolbar>.workspace-display-controls {
+  flex:0 0 auto;min-width:max-content;max-width:none;overflow:visible;
+}
+.main-area>.format-toolbar .workspace-display-controls #scroll-sync-toggle{
+  box-sizing:border-box;flex:0 0 102px;width:102px;min-width:102px;max-width:102px;
+  white-space:nowrap;text-align:center;
+}
+#view-split.reveal-caret:hover{cursor:crosshair;}
+
+:root[data-theme] .topbar .brand-icon{background:transparent;overflow:visible;}
+.topbar .brand-icon img{width:100%;height:100%;object-fit:contain;display:block;}
+
+/* Search controls live outside the document, so their text never exports. */
+:root[data-theme] .note-find-bar{
+  display:flex;flex:0 0 auto;align-items:center;flex-wrap:wrap;gap:4px;
+  padding:5px 7px;background:var(--panel-alt);border-bottom:1px solid var(--line);
+  color:var(--text);font:12px/1.3 system-ui,sans-serif;
+}
+.note-find-bar[hidden]{display:none!important;}
+.note-find-open>.CodeMirror{flex:1 1 0;min-height:0;height:auto!important;}
+:root[data-theme] .note-find-bar input,:root[data-theme] .note-find-bar button{
+  box-sizing:border-box;height:27px;padding:3px 6px;border:1px solid var(--line);
+  border-radius:5px;background:var(--panel);color:var(--text);font:inherit;
+}
+.note-find-bar .note-find-query{flex:1 1 135px;min-width:80px;max-width:330px;}
+.note-find-count{min-width:52px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.note-find-goto-label{display:flex;align-items:center;gap:4px;white-space:nowrap;}
+.note-find-number{width:63px;}
+.note-find-bar .note-find-prev,.note-find-bar .note-find-next,.note-find-bar .note-find-close{min-width:27px;font-size:15px!important;font-weight:600;}
+.note-find-bar button:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+.note-find-bar :is(input,button):focus-visible{outline:2px solid var(--accent);outline-offset:0;}
+:root[data-theme] .CodeMirror .wiki-find-hit{background:#ffdf80;color:#252525;}
+:root[data-theme="dark"] .CodeMirror .wiki-find-hit{background:#886021;color:#fff4d5;}
+::highlight(wiki-find-all){background-color:#ffdf80;color:#252525;}
+::highlight(wiki-find-current){background-color:#ff9f35;color:#171717;}
+:root[data-theme="dark"] ::highlight(wiki-find-all){background-color:#886021;color:#fff4d5;}
+:root[data-theme="dark"] ::highlight(wiki-find-current){background-color:#ffad48;color:#171717;}
+#preview:focus{outline:none;}
+
+/* Keep close pinned to the right, independently of wrapped find controls.
+   The replacement row is optional and never affects the preview DOM. */
+:root[data-theme] .note-find-bar{display:flex;flex-direction:column;align-items:stretch;gap:4px;}
+.note-find-row{display:flex;align-items:flex-start;gap:4px;min-width:0;}
+.note-find-controls{display:flex;align-items:center;flex:1 1 0;flex-wrap:wrap;gap:4px;min-width:0;}
+.note-find-row>.note-find-close{flex:0 0 27px;margin-left:auto;}
+.note-find-regex-label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;}
+:root[data-theme] .note-find-bar .note-find-regex{width:14px;height:14px;margin:0;padding:0;accent-color:var(--accent);}
+.note-find-replace-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.note-find-replacement-label{display:flex;align-items:center;flex:1 1 180px;min-width:0;gap:5px;white-space:nowrap;}
+.note-find-replacement{flex:1 1 auto;min-width:0;}
+.note-find-replace-row[hidden],.note-find-error[hidden]{display:none!important;}
+.note-find-error{font-size:11px;color:var(--text);border-left:2px solid #d66150;padding-left:5px;overflow-wrap:anywhere;}
+:root[data-theme] .note-find-bar .note-find-replace-toggle.active{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel));}
+
+.note-find-option{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;}
+:root[data-theme] .note-find-bar .note-find-option input{width:14px;height:14px;margin:0;padding:0;accent-color:var(--accent);}
+.note-find-option:has(input:disabled){opacity:.5;cursor:default;}
+
+/* Search and replacement share one grid track, rather than independently
+   stretching flex inputs. Keep the compact 135px find-field basis. */
+:root[data-theme] .note-find-bar{container:note-find / inline-size;}
+.note-find-layout{
+  display:grid;grid-template-columns:max-content minmax(80px,135px) minmax(0,1fr) 27px;
+  align-items:center;gap:4px;min-width:0;
+}
+.note-find-layout .note-find-row,.note-find-layout .note-find-controls,
+.note-find-layout .note-find-replace-row:not([hidden]){display:contents;}
+.note-find-options,.note-find-search-actions,.note-find-replace-actions{
+  display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;
+}
+.note-find-options{grid-column:1;grid-row:1;}
+:root[data-theme] .note-find-layout :is(.note-find-query,.note-find-replacement){
+  width:100%;min-width:0;max-width:none;height:27px;box-sizing:border-box;
+}
+.note-find-layout .note-find-query{grid-column:2;grid-row:1;}
+.note-find-search-actions{grid-column:3;grid-row:1;}
+.note-find-layout .note-find-close{grid-column:4;grid-row:1;align-self:start;margin:0;}
+.note-find-layout .note-find-replacement-label{
+  grid-column:1;grid-row:2;justify-self:end;display:block;margin:0;min-width:0;
+}
+.note-find-layout .note-find-replacement{grid-column:2;grid-row:2;}
+.note-find-replace-actions{grid-column:3;grid-row:2;}
+/* On a narrow split pane let the options move above both fields, not
+   between them; the right-aligned close remains visible. */
+@container note-find (max-width: 640px){
+  .note-find-layout{grid-template-columns:minmax(80px,135px) minmax(0,1fr) 27px;}
+  .note-find-options{grid-column:1 / 3;grid-row:1;}
+  .note-find-layout .note-find-close{grid-column:3;grid-row:1;}
+  .note-find-layout .note-find-query{grid-column:1;grid-row:2;}
+  .note-find-search-actions{grid-column:2 / 4;grid-row:2;}
+  .note-find-layout .note-find-replacement-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .note-find-layout .note-find-replacement{grid-column:1;grid-row:3;}
+  .note-find-replace-actions{grid-column:2 / 4;grid-row:3;}
+}
+
+/* Without wrapping the CodeMirror sizer grows to the longest source line.
+   Auto margins would center the reading column in that huge scroll area.
+   Use the viewport-derived inset on individual lines in BOTH gutter modes. */
+:root[data-theme][data-line-wrapping="false"] .edit-pane .CodeMirror-lines{
+  width:auto!important;max-width:none!important;margin:0!important;
+  padding:13px 0 48px!important;
+}
+:root[data-theme="stackedit"][data-line-wrapping="false"] .edit-pane .CodeMirror-lines{
+  padding:10px 0 60px!important;
+}
+:root[data-theme][data-line-wrapping="false"] .edit-pane .CodeMirror-line{
+  padding-left:var(--wiki-editor-inset,12px)!important;padding-right:12px!important;
+}
+
+/* Each complete toolbar is a single scroll surface, like the status bar.
+   Do not shrink, hide or independently scroll the individual control groups.
+   Automatic height leaves room for a native scrollbar on non-overlay systems. */
+:root[data-theme] .main-area>.format-toolbar{
+  flex:0 0 auto;height:auto;min-height:38px;max-height:none;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+}
+:root[data-theme] .main-area>.format-toolbar > :is(.format-tools,.workspace-display-controls){
+  min-width:max-content;max-width:none;overflow:visible;
+}
+:root[data-theme] header.topbar{
+  flex:0 0 auto;min-width:0;max-width:100%;
+  flex-wrap:nowrap;justify-content:space-between;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+}
+:root[data-theme] .topbar .brand{
+  flex:1 0 600px;min-width:600px;flex-wrap:nowrap;overflow:visible;
+}
+:root[data-theme] .topbar .brand .file-title{
+  min-width:145px;
+}
+:root[data-theme] .topbar .brand #notice.notice{
+  flex:1 1 235px;min-width:200px;height:52px;min-height:52px;
+  align-self:center;
+}
+:root[data-theme] .topbar .editor-bar{
+  order:1;flex:0 0 auto;min-width:max-content;flex-wrap:nowrap;
+}
+:root[data-theme] .topbar :is(.editor-actions,.actions){
+  flex:0 0 auto;flex-wrap:nowrap;min-width:max-content;
+}
+/* Fixed-position dropdowns escape the header's overflow clipping. Their
+   viewport position is calculated from the actual, possibly scrolled anchor. */
+:root[data-theme] .topbar :is(#recent-folder-options,#preview-export-options){
+  position:fixed;right:auto;bottom:auto;z-index:100;
+  max-width:calc(100vw - 16px);min-width:0;overflow:auto;
+}
+
+:root[data-theme] .topbar #recent-folder-options{width:max-content;min-width:min(200px,calc(100vw - 16px));}
+:root[data-theme] .topbar #preview-export-options{width:max-content;min-width:min(108px,calc(100vw - 16px));}
+
+/* One reading column for centered Editor, in every gutter/wrap state.
+   Keep the native line wrappers full-width for fixed line numbers and use
+   per-line padding on real AND offscreen measurement lines. */
+:root[data-theme][data-centered="true"] #editor-grid[data-layout="edit"] .edit-pane .CodeMirror-lines{
+  width:auto!important;max-width:none!important;margin:0!important;
+  padding:13px 0 48px!important;
+}
+:root[data-theme="stackedit"][data-centered="true"] #editor-grid[data-layout="edit"] .edit-pane .CodeMirror-lines{
+  padding:10px 0 60px!important;
+}
+:root[data-theme][data-centered="true"] #editor-grid[data-layout="edit"] .edit-pane .CodeMirror :is(pre.CodeMirror-line,pre.CodeMirror-line-like){
+  padding-left:var(--wiki-editor-inset,24px)!important;
+  padding-right:var(--wiki-editor-right-inset,24px)!important;
+}
+/* Explicit whole-row scrollbar thumbs. Retain the native overflow surface
+   for trackpad/keyboard and focus scrolling but avoid duplicate bars.
+   The separate slim track cannot clip the controls or header dropdowns. */
+:root[data-theme] :is(header.topbar,.main-area>.format-toolbar){
+  scrollbar-width:none;
+}
+:root[data-theme] :is(header.topbar,.main-area>.format-toolbar)::-webkit-scrollbar{display:none;}
+.toolbar-scroll-track{
+  box-sizing:border-box;flex:0 0 10px;height:10px;min-width:0;width:100%;
+  padding:0;background:var(--panel-alt,var(--panel));
+  border-bottom:1px solid var(--line);overflow:hidden;
+}
+.toolbar-scroll-track[hidden]{display:none!important;}
+:root[data-theme] .toolbar-scroll-track input{
+  appearance:none;-webkit-appearance:none;display:block;width:100%;height:9px;
+  min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;
+  cursor:ew-resize;box-shadow:none;
+}
+.toolbar-scroll-track input::-webkit-slider-runnable-track{height:9px;background:transparent;}
+.toolbar-scroll-track input::-moz-range-track{height:9px;background:transparent;border:0;}
+.toolbar-scroll-track input::-webkit-slider-thumb{
+  appearance:none;-webkit-appearance:none;width:var(--toolbar-scroll-thumb,40px);height:8px;
+  border:1px solid transparent;border-radius:4px;background:var(--muted);
+}
+.toolbar-scroll-track input::-moz-range-thumb{
+  width:var(--toolbar-scroll-thumb,40px);height:6px;border:1px solid transparent;
+  border-radius:4px;background:var(--muted);
+}
+.toolbar-scroll-track input:hover::-webkit-slider-thumb,.toolbar-scroll-track input:focus-visible::-webkit-slider-thumb{background:var(--accent);}
+.toolbar-scroll-track input:hover::-moz-range-thumb,.toolbar-scroll-track input:focus-visible::-moz-range-thumb{background:var(--accent);}
+.toolbar-scroll-track input:focus-visible{outline:1px solid var(--accent);outline-offset:-1px;}
+
+/* Compact horizontal toolbar: preserve icon size and full hover titles,
+   but trim the unused space between actions and display preferences. */
+:root[data-theme] .main-area>.format-toolbar>.format-tools {
+  gap:1px;padding-inline:4px;
+}
+:root[data-theme] .main-area>.format-toolbar>.format-tools>button {
+  min-width:23px;padding-inline:3px;
+}
+:root[data-theme] .main-area>.format-toolbar>.format-tools>.toolbar-divider {
+  margin-inline:2px;
+}
+:root[data-theme] .main-area>.format-toolbar>.workspace-display-controls {
+  gap:5px;padding-inline:4px;
+}
+.workspace-display-check,.workspace-display-size {gap:3px;}

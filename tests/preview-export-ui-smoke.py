@@ -1,4 +1,4 @@
-"""Chromium smoke: green layout state and self-contained HTML / native print-to-PDF flow."""
+"""Chromium smoke: theme-accent layout state and self-contained HTML / offline PDF download flow."""
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 from playwright.sync_api import sync_playwright
@@ -34,9 +34,10 @@ with sync_playwright() as pw:
         async getFile(){return new File([this.data],name,{type:this.mime,lastModified:this.lastModified})},
         async createWritable(){throw Error('No writes expected')}
       }}
-      const text='# Preview export heading\\n\\nHello **world** with a local image.\\n\\n![[photo.png]]\\n\\n| Name | Value |\\n| --- | --- |\\n| Alpha | 42 |\\n\\n> A quoted sentence.\\n\\n[Read external docs](https://example.org/article)\\n\\n[Jump to details](#Details)\\n\\n## Details\\n\\nThis is the target section.';
+      const text='# Preview export heading\\n\\nHello **world** with a local image.\\n\\n![[photo.png]]\\n\\n| Name | Value |\\n| --- | --- |\\n| Alpha | 42 |\\n\\n> A quoted sentence.\\n\\n[Read external docs](https://example.org/article)\\n\\n[Relative Python note](Programming/Python.md)\\n\\n[Relative heading](Programming/Python.md#Introduction)\\n\\n[Open linked note](Guide.md)\\n\\n[Jump to details](#Details)\\n\\n## Details\\n\\nThis is the target section.';
       const entries=new Map([
         file('Preview.md',text,'text/markdown'),
+        file('Guide.md','# Linked guide\\n\\nThe target of a relative link.','text/markdown'),
         file('photo.png',Uint8Array.from(atob(png),x=>x.charCodeAt(0)),'image/png')
       ].map(item=>[item.name,item]));
       window.mockWiki={kind:'directory',name:'Wiki',entries,
@@ -61,7 +62,7 @@ with sync_playwright() as pw:
           .filter(b=>b.getAttribute('aria-pressed')==='true').length""")
         assert active==1
         border=page.locator(selector).evaluate("(el)=>getComputedStyle(el).borderTopColor")
-        assert border=='rgb(88, 163, 106)',(value,border)
+        assert border==page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}"""),(value,border)
     # Export is a split arrow directly beside Preview, not in the pane title.
     assert page.locator('#view-preview + .preview-export-menu #preview-export-toggle').count()==1
     assert page.locator('.preview-pane .preview-export-toggle').count()==0
@@ -74,10 +75,25 @@ with sync_playwright() as pw:
     page.locator('#preview-export-toggle').click()
     assert page.locator('#preview-export-options').is_visible()
     assert page.locator('#preview-export-toggle').get_attribute('aria-expanded')=='true'
+    for theme in ('light','dark','stackedit'):
+        page.locator('#theme-select').select_option(theme)
+        if not page.locator('#preview-export-options').is_visible():
+            page.locator('#preview-export-toggle').click()
+        # Theme changes must not affect equal menu item geometry.
+        pdf_box=page.locator('#preview-export-pdf').bounding_box()
+        html_box=page.locator('#preview-export-html').bounding_box()
+        assert abs(pdf_box['x']-html_box['x'])<0.5,(theme,pdf_box,html_box)
+        assert abs(pdf_box['width']-html_box['width'])<0.5,(theme,pdf_box,html_box)
+        assert abs(pdf_box['height']-html_box['height'])<0.5,(theme,pdf_box,html_box)
+    page.locator('#theme-select').select_option('dark')
+    if not page.locator('#preview-export-options').is_visible():
+        page.locator('#preview-export-toggle').click()
     page.locator('#preview-export-html').press('Escape')
     assert not page.locator('#preview-export-options').is_visible()
     assert page.locator('.preview-pane').bounding_box()['height']==pane_height_before
 
+    page.locator('#workspace-text-size').select_option('22')
+    live_sizes=page.locator('#preview').evaluate("el=>[el,...el.querySelectorAll('h1,p,strong')].map(n=>getComputedStyle(n).fontSize)")
     page.locator('#preview-export-toggle').click()
     # HTML no longer downloads immediately. A user can inspect the rendered
     # standalone document in a new tab, then explicitly download from there.
@@ -86,13 +102,23 @@ with sync_playwright() as pw:
     html_tab=new_html_tab.value
     html_tab.wait_for_function("document.querySelector('.wiki-html-preview-toolbar a[download]') !== null")
     assert html_tab.locator('main h1').first.inner_text()=='Preview export heading'
+    assert html_tab.locator('main').evaluate("el=>[el,...el.querySelectorAll('h1,p,strong')].map(n=>getComputedStyle(n).fontSize)")==live_sizes
+    source_dpr=page.evaluate('devicePixelRatio')
+    assert abs(html_tab.locator('main').evaluate('el=>parseFloat(getComputedStyle(el).zoom)*devicePixelRatio')-source_dpr)<0.01
     assert html_tab.locator('.wiki-html-preview-toolbar a').inner_text()=='Download HTML'
     with html_tab.expect_download() as capture:
         html_tab.locator('.wiki-html-preview-toolbar a[download]').click()
     download=capture.value
     assert download.suggested_filename=='Preview.html'
     exported=Path(download.path()).read_text(encoding='utf-8')
+    # Live HTML preview links into the wiki; standalone export stays no-JS.
+    html_tab.locator('a',has_text='Open linked note').click()
+    html_tab.wait_for_function("document.querySelector('main h1')?.textContent==='Linked guide'")
+    page.wait_for_function("document.querySelector('#filename').textContent==='Guide.md'")
+    assert html_tab.locator('p',has_text='The target of a relative link.').count()==1
     html_tab.close()
+    page.locator('.tree-row[aria-label="Preview.md"]').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Preview.md'")
     assert 'Preview export heading' in exported
     assert 'Hello' in exported and 'world' in exported
     assert 'data:image/png;base64,' in exported
@@ -103,16 +129,28 @@ with sync_playwright() as pw:
     assert 'http-equiv="refresh"' not in exported
     assert 'href="#wiki-heading-1"' in exported
     assert 'href="https://example.org/article"' in exported
+    assert 'href="Programming/Python.md"' in exported
+    assert 'href="Programming/Python.md#Introduction"' in exported
+    assert 'href="Guide.md"' in exported
+    demo=(ROOT/'demo-wiki/index.md').read_text(encoding='utf-8')
+    assert '[Back to contents](#Contents)' in demo
+    assert '[Mathematics](#Mathematics)' in demo
     # Generated HTML can be opened as a completely standalone document.
     offline=context.new_page()
     standalone_requests=[]
     offline.route('**/*',lambda route:(standalone_requests.append(route.request.url),route.abort()))
     offline.set_content(exported,wait_until='load')
     assert offline.locator('h1').first.inner_text()=='Preview export heading'
+    assert offline.locator('main').evaluate("el=>[el,...el.querySelectorAll('h1,p,strong')].map(n=>getComputedStyle(n).fontSize)")==live_sizes
+    assert offline.locator('main').evaluate('el=>getComputedStyle(el).zoom')=='1'
     assert offline.locator('img').first.evaluate("(el)=>el.complete && el.naturalWidth>0")
     assert offline.locator('table td').count()==2
     assert offline.locator('a',has_text='Jump to details').get_attribute('href')=='#wiki-heading-1'
     assert offline.locator('a',has_text='Read external docs').get_attribute('href')=='https://example.org/article'
+    assert offline.locator('a',has_text='Relative Python note').get_attribute('href')=='Programming/Python.md'
+    assert offline.locator('a',has_text='Relative heading').get_attribute('href')=='Programming/Python.md#Introduction'
+    offline.locator('a',has_text='Jump to details').click()
+    assert offline.evaluate('location.hash')=='#wiki-heading-1'
     assert offline.locator('#wiki-heading-1').inner_text()=='Details'
     html_theme=offline.locator('main').evaluate('(el)=>getComputedStyle(el).backgroundColor')
     assert html_theme!='rgb(255, 255, 255)',html_theme
@@ -124,35 +162,22 @@ with sync_playwright() as pw:
         page.locator('#preview-export-pdf').click()
     printable=new_tab.value
     printable.wait_for_load_state('domcontentloaded')
-    printable.wait_for_function("document.querySelector('h1')?.textContent==='Preview export heading'")
-    printable.wait_for_function("window.__wikiPrintInvoked===true")
-    pdf_background=printable.locator('main').evaluate('(el)=>getComputedStyle(el).backgroundColor')
-    assert pdf_background=='rgb(255, 255, 255)',(pdf_background,printable.locator('main').get_attribute('style'))
-    assert 'background-color' in printable.locator('main').get_attribute('style')
-    assert printable.locator('main').evaluate('(el)=>getComputedStyle(el).visibility')=='visible'
-    assert printable.locator('h1').first.evaluate('(el)=>el.getAttribute("style")?.includes("color")')
-    assert page.locator('html').get_attribute('data-theme')=='dark'
-    assert printable.locator('img').count()==1
-    assert printable.locator('img').first.get_attribute('src').startswith('data:image/png;base64,')
-    printable.emulate_media(media='print')
-    layout=printable.locator('main').evaluate("""el => ({
-      rect:el.getBoundingClientRect().toJSON(),
-      viewport:window.innerWidth,
-      bodyFont:getComputedStyle(el.querySelector('p')).fontSize,
-      headingFont:getComputedStyle(el.querySelector('h1')).fontSize,
-      anchor:el.querySelector('a[href="#wiki-heading-1"]')?.getAttribute('href')
-    })""")
-    assert 615<=layout['rect']['width']<=640,layout
-    assert abs(layout['rect']['x']-(layout['viewport']-layout['rect']['width'])/2)<2,layout
-    assert layout['bodyFont']=='16px',layout
-    assert layout['headingFont']=='30px',layout
-    assert layout['anchor']=='#wiki-heading-1',layout
-    # Chromium's print backend generates a real PDF from the same document.
-    pdf=printable.pdf(print_background=True,format='A4')
+    printable.wait_for_selector('a[download="Preview.pdf"]', timeout=60000)
+    assert printable.evaluate("window.__wikiPrintInvoked") is not True
+    assert page.locator('#filename').inner_text()=='Preview.md'
+    page.locator('#view-edit').click()
+    assert page.locator('#editor-grid').get_attribute('data-layout')=='edit'
+    page.locator('#view-preview').click()
+    assert page.locator('#editor-grid').get_attribute('data-layout')=='preview'
+    with printable.expect_download() as pdf_download:
+        printable.locator('a[download="Preview.pdf"]').click()
+    pdf=Path(pdf_download.value.path()).read_bytes()
     assert pdf.startswith(b'%PDF') and len(pdf)>3500,len(pdf)
+    assert printable.locator('iframe[title="Exported PDF"]').count()==1
+    assert page.locator('html').get_attribute('data-theme')=='dark'
     printable.close()
     assert not errors,errors
     assert not unexpected,unexpected
-    print('PASS: green mode selection, HTML inline assets, offline re-open and printable PDF')
+    print('PASS: theme-accent mode selection, HTML inline assets, offline re-open and direct PDF download')
     context.close()
     browser.close()

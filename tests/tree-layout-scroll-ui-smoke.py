@@ -80,6 +80,19 @@ with sync_playwright() as pw:
     assert page.evaluate("document.querySelector('#tree').scrollLeft")>0
     page.evaluate("document.querySelector('#tree').scrollTop=9999")
     assert page.evaluate("document.querySelector('#tree').scrollTop")>0
+    # Selecting a deeply nested note must not reveal it horizontally.
+    page.evaluate("()=>{const t=document.querySelector('#tree');t.scrollLeft=0;t.scrollTop=0;}")
+    deep=page.locator('.tree-row[aria-label$=".md"]').filter(has_text='Deep-')
+    deep.evaluate("el=>el.click()")
+    page.wait_for_function("document.querySelector('#filename').textContent.includes('Deep-')")
+    page.wait_for_timeout(100)
+    assert page.evaluate("document.querySelector('#tree').scrollLeft")==0
+    page.evaluate("document.querySelector('#tree').scrollLeft=65")
+    left=page.evaluate("document.querySelector('#tree').scrollLeft")
+    page.locator('.tree-row[aria-label="Intro.md"]').evaluate("el=>el.click()")
+    page.wait_for_function("document.querySelector('#filename').textContent==='Intro.md'")
+    page.wait_for_timeout(100)
+    assert abs(page.evaluate("document.querySelector('#tree').scrollLeft")-left)<2
     # One trash control must stay a few pixels from the same scrollbar, even
     # when long/nested rows extend far beyond the horizontal viewport.
     assert page.locator('#tree-delete-overlay svg').count()==1

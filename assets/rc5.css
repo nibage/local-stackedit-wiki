@@ -1,18 +1,18 @@
 /* RC5 - explicit, keyboard-accessible drag-and-drop mode for Markdown notes. */
 [data-theme] .file-actions #rename-file.move-enabled,
 [data-theme] .file-actions #rename-file.move-enabled:hover {
-  border: 1px solid #54b273 !important;
-  box-shadow: inset 0 0 0 1px #54b273, 0 0 0 1px #54b273 !important;
+  border: 1px solid var(--accent) !important;
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent) !important;
   color: var(--text) !important;
-  background: color-mix(in srgb, #54b273 16%, var(--panel)) !important;
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel)) !important;
 }
 [data-theme] .tree-row.tree-draggable { cursor: grab; }
 [data-theme] .tree-row.tree-draggable:active { cursor: grabbing; }
 [data-theme] .tree-row.tree-drag-source { opacity: .52; }
 [data-theme] .tree-row.tree-drop-target {
-  outline: 2px dashed #54b273 !important;
+  outline: 2px dashed var(--accent) !important;
   outline-offset: -2px;
-  background: color-mix(in srgb,#54b273 21%,var(--panel)) !important;
+  background: color-mix(in srgb,var(--accent) 21%,var(--panel)) !important;
   border-radius: 4px;
 }
 [data-theme] .file-actions #rename-file:focus-visible,
@@ -28,7 +28,8 @@
 .attachment-dialog-viewer object,.wiki-attachment-embed object { display:block;width:100%;height:min(62vh,600px);border:1px solid var(--line);border-radius:7px; }
 .attachment-plain-text { max-height:56vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:var(--panel-alt);border:1px solid var(--line);border-radius:8px; }
 .wiki-attachment-embed { display:block;margin:.75rem 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-alt);max-width:100%;overflow:auto; }
-.wiki-attachment-embed .attachment-label { display:block;color:var(--muted);margin-bottom:8px;font-size:.85em; }
+/* Identical attachment filenames, including standalone local images. */
+.wiki-attachment-embed .attachment-label,.wiki-image-frame > .attachment-label { display:block;color:var(--muted);margin-bottom:8px;font-size:.85em;font-weight:400;line-height:inherit;overflow-wrap:anywhere; }
 
 /* Strong folder arrows, note dots, and always-available tree expansion controls. */
 [data-theme] .tree-row .glyph { display:inline-grid;place-items:center;flex:0 0 18px;width:18px;line-height:1.2;color:var(--accent);font-weight:900; }
@@ -92,7 +93,7 @@
    Green active borders are retained, including in the light theme. */
 [data-theme] .sidebar-tabs button.active,
 [data-theme="dark"] .sidebar-tabs button.active {
-  border:1px solid #58a36a !important;
+  border:1px solid var(--accent) !important;
   background:var(--panel-alt) !important;
   color:var(--text) !important;
 }
@@ -158,9 +159,9 @@
 .file-actions #new-file {flex-grow:initial;}
 [data-theme] .file-actions #delete-toggle.move-enabled,
 [data-theme] .file-actions #delete-toggle.move-enabled:hover {
-  border:1px solid #54b273 !important;
-  box-shadow:inset 0 0 0 1px #54b273,0 0 0 1px #54b273 !important;
-  background:color-mix(in srgb,#54b273 13%,var(--panel)) !important;
+  border:1px solid var(--accent) !important;
+  box-shadow:inset 0 0 0 1px var(--accent),0 0 0 1px var(--accent) !important;
+  background:color-mix(in srgb,var(--accent) 13%,var(--panel)) !important;
   color:var(--text) !important;
 }
 
@@ -172,14 +173,14 @@
 }
 .wiki-structured-embed { display:block; margin:16px 0; padding:9px; min-width:0; }
 .structured-embed-header {display:flex;gap:9px;align-items:center;justify-content:space-between;
-  flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--text);}
-.structured-embed-header .attachment-label {overflow-wrap:anywhere;min-width:0;flex:1;}
+  flex-wrap:wrap;margin-bottom:10px;font:inherit;color:var(--text);}
+ .structured-embed-header .attachment-label {overflow-wrap:anywhere;min-width:0;flex:1;margin:0;}
 .structured-embed-open {flex:0 0 auto; padding:5px 10px;font-size:11px;
   border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:6px;}
 .structured-embed-body {width:100%;min-width:0;overflow:hidden;}
 .wiki-structured-embed .canvas-viewport,
 .wiki-structured-embed .drawio-viewport {height:clamp(285px,43vh,475px);min-height:285px;}
-.wiki-structured-embed .bases-table-scroll {max-height:350px;overflow:auto;}
+.wiki-structured-embed .bases-table-scroll {max-height:525px;overflow:auto;}
 .wiki-structured-embed .bases-table {display:table;}
 @media(max-width:620px) {
   .wiki-structured-embed .canvas-viewport,
@@ -233,3 +234,27 @@
   font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",system-ui,sans-serif;
   font-size:15px; font-weight:400; line-height:1.25;
 }
+
+/* External Search/Links results retain the two-click arrow. */
+ .sidebar .result-item{position:relative;padding-right:33px;}
+ .sidebar .result-open-arrow{position:absolute;right:5px;top:50%;transform:translateY(-50%);visibility:hidden;display:grid;place-items:center;box-sizing:border-box;width:24px;height:24px;border:1px solid var(--wiki-back-color,var(--accent));border-radius:5px;background:color-mix(in srgb,var(--wiki-back-color,var(--accent)) 18%,var(--panel));color:var(--wiki-back-color,var(--accent));font-size:17px;font-weight:700;line-height:1;}
+.sidebar .result-item.result-armed{background:color-mix(in srgb,var(--accent) 10%,var(--panel));}
+.sidebar .result-item.result-armed .result-open-arrow{visibility:visible;}
+:root[data-theme="stackedit"] .sidebar .result-open-arrow{color:#fff;background:#0c93e4;border-color:#0c93e4;}
+/* Inert GFM task glyphs survive both the sanitizer and offline export. */
+.markdown-preview .wiki-task-checkbox{
+  display:inline-block;min-width:1em;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;
+  font-size:1em;line-height:1;vertical-align:baseline;
+}
+.markdown-preview li:has(> .wiki-task-checkbox),.markdown-preview li:has(> p > .wiki-task-checkbox){list-style-type:none;}
+
+/* Native controls use the same accent and dimensions as workspace checks. */
+.markdown-preview .wiki-task-checkbox:has(> input){
+  display:inline-flex;align-items:center;vertical-align:baseline;
+  min-width:0;line-height:1;
+}
+.markdown-preview .wiki-task-checkbox>input[type="checkbox"]{
+  width:14px;height:14px;margin:0 3px 0 0;
+  accent-color:var(--accent);cursor:pointer;vertical-align:middle;
+}
+.markdown-preview .wiki-task-checkbox>input:disabled{cursor:default;}

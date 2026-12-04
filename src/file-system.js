@@ -57,6 +57,7 @@
     let rootHandle = null;
     let tree = createTree('Wiki');
     let mode = 'none';
+    let readOnlyInventory=[];
     const fileHandles = new Map();
     const assetHandles = new Map();
     // Full recursive scans can take seconds on large wiki roots. Report progress
@@ -159,12 +160,14 @@
       const first = list[0].webkitRelativePath || list[0].name;
       const rootName = first.split('/')[0] || 'Wiki';
       const nextTree = createTree(rootName), nextFiles = new Map(), nextAssets = new Map();
+      readOnlyInventory=[];
       for (const file of list) {
         const parts = (file.webkitRelativePath || file.name).split('/');
         if (parts[0] === rootName && parts.length > 1) parts.shift();
         if (parts.slice(0, -1).some(x => SKIP_DIRS.has(x))) continue;
         const path = normalizePath(parts.join('/'));
         if (!path) continue;
+        readOnlyInventory.push({path,file});
         if (MD_EXTENSION.test(path)) { nextFiles.set(path, file); insertNode(nextTree, path); }
         else if (isAsset(path)) { nextAssets.set(path, file); insertNode(nextTree, path, kindFor(path)); }
       }
@@ -218,7 +221,7 @@
     }
     // Structured Canvas writes are explicitly opt-in. Unknown attachment types stay read-only.
     async function readAssetSnapshot(path) {
-      if (!/\.(?:canvas|base)$/i.test(path)) throw new Error('Only Canvas and Bases assets can be edited here.');
+      if (!/\.(?:canvas|base|drawio)$/i.test(path)) throw new Error('Only Canvas, Bases and draw.io assets can be edited here.');
       const handle = assetHandles.get(path);
       if (!handle) throw new Error('Canvas not found in the selected wiki.');
       const file = typeof handle.getFile === 'function' ? await handle.getFile() : handle;
@@ -228,7 +231,7 @@
     }
     async function writeAsset(path, text, expectedFingerprint) {
       if (mode !== 'readwrite') throw new Error('The folder is open read-only.');
-      if (!/\.(?:canvas|base)$/i.test(path)) throw new Error('This editor only writes .canvas and .base files.');
+      if (!/\.(?:canvas|base|drawio)$/i.test(path)) throw new Error('This editor only writes .canvas, .base and .drawio files.');
       if (typeof text !== 'string' || new TextEncoder().encode(text).length > 2 * 1024 * 1024)
         throw new Error('Structured file exceeds the 2 MB write limit.');
       const handle = assetHandles.get(path);
@@ -648,8 +651,28 @@
       if (!rootHandle || (mode !== 'readwrite' && mode !== 'readonly')) throw new Error('Refresh requires folder access.');
       return applyScanned(await scan(rootHandle, onProgress));
     }
+    async function exportEntries(){
+      if(mode==='none')throw new Error('Open a wiki folder first.');
+      const entries=[];
+      function add(entry){
+        if(entries.length>=10000)throw new Error('The wiki exceeds the 10,000-entry ZIP export limit.');
+        entries.push(entry);
+      }
+      async function walk(dir,prefix=''){
+        for await(const handle of dir.values()){
+          const path=prefix+handle.name;
+          if(handle.kind==='directory'){
+            if(SKIP_DIRS.has(handle.name.toLowerCase()))continue;
+            add({path:path+'/',directory:true});await walk(handle,path+'/');
+          }else if(handle.kind==='file')add({path,file:await handle.getFile()});
+        }
+      }
+      if(rootHandle)await walk(rootHandle);
+      else for(const entry of readOnlyInventory)add(entry);
+      return entries.sort((a,b)=>a.path.localeCompare(b.path));
+    }
     return {
-      openWritable, openExisting, openReadOnly, read, readRaw, write, readAsset, readAssetSnapshot, writeAsset, refresh, createFile, createDirectory, missingParents, renameFile, moveAsset, moveDirectory, assetFingerprint, deletionSnapshot, deleteEntry,
+      openWritable, openExisting, openReadOnly, read, readRaw, write, readAsset, readAssetSnapshot, writeAsset, refresh, createFile, createDirectory, missingParents, renameFile, moveAsset, moveDirectory, assetFingerprint, deletionSnapshot, deleteEntry, exportEntries,
       normalizeDestination: raw => creationSegments(raw, 'file').join('/'),
       normalizeAssetDestination: raw => creationSegments(raw, 'asset').join('/'),
       normalizeDirectoryDestination: raw => creationSegments(raw, 'directory').join('/'),

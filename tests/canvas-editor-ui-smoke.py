@@ -95,10 +95,10 @@ with sync_playwright() as pw:
     page.locator('.canvas-editor-toolbar button',has_text='Save canvas').click()
     page.wait_for_function("document.querySelector('.canvas-editor-message')?.textContent.includes('External modification detected')")
     assert page.evaluate("JSON.parse(window.mockWiki.entries.get('sample.canvas').body).outsideChange===true")
-    # The Close button must not lose an unsaved draft without explicit Discard.
-    page.locator('#attachment-close').click()
+    # A backdrop click must not lose an unsaved draft without explicit Discard.
+    page.mouse.click(2,2)
     assert page.locator('#attachment-dialog').evaluate("(el)=>el.open")
-    page.locator('.canvas-editor-confirm button',has_text='Discard changes').click()
+    page.locator('#attachment-exit-confirm').get_by_role('button',name='No',exact=True).click()
     page.wait_for_function("!document.querySelector('#attachment-dialog').open")
     assert not errors, errors
     browser.close()

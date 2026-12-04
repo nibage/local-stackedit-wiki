@@ -43,7 +43,7 @@ def main():
         page.evaluate("() => window.LocalWikiDebug.selectFile('index.md')")
         page.wait_for_timeout(3000)
         assert page.locator('#preview strong').count() == 1, 'Markdown nebyl vykreslen'
-        assert page.locator('#preview svg').count() >= 1, 'MathJax SVG nebyl vykreslen'
+        assert page.locator('#preview .katex-html').count() >= 1, 'KaTeX nebyl vykreslen'
         assert page.evaluate('window.XSS_TEST === undefined'), 'Nebezpečné HTML bylo spuštěno'
         page.get_by_role('link', name='Python', exact=True).click()
         page.wait_for_timeout(3000)
@@ -52,7 +52,7 @@ def main():
         assert page.locator('#preview .unsupported').count() == 1, 'Mermaid placeholder se nezobrazuje'
         assert not errors, f'JavaScript chyby: {errors}'
         assert not missing, f'Nenalezené assets: {missing}'
-        print('PASS: Markdown, MathJax SVG, wiki linky, XSS ochrana, Mermaid fallback')
+        print('PASS: Markdown, KaTeX, wiki linky, XSS ochrana, Mermaid fallback')
         browser.close()
 
 

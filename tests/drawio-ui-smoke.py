@@ -76,6 +76,52 @@ with sync_playwright() as pw:
     assert page.locator('.drawio-tabs button').count()==2
     assert page.locator('.drawio-tab').first.get_attribute('aria-pressed')=='true'
     assert 'Start' in page.locator('.drawio-graph').text_content()
+    font=page.locator('#attachment-dialog .viewer-font-size')
+    label=page.locator('.drawio-label').first
+    assert label.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
+    assert label.locator('tspan').first.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
+    assert page.locator('#attachment-dialog .drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='crosshair'
+    family=page.locator('#attachment-dialog .viewer-font-family')
+    family.select_option('serif')
+    assert 'Georgia' in label.evaluate('(el)=>getComputedStyle(el).fontFamily')
+    family.select_option('default')
+    # The external-editor status also has drawio-hint typography, but
+    # is a separate live region and must stay hidden when empty.
+    hint=page.locator('#attachment-dialog .wiki-drawio-viewer > .drawio-hint:not(.drawio-external-status)')
+    status=page.locator('#attachment-dialog .wiki-drawio-viewer > .drawio-external-status')
+    assert hint.count()==1
+    assert hint.is_visible()
+    assert hint.inner_text()=='Drag empty space to pan · Ctrl+wheel to zoom'
+    assert hint.evaluate('(el)=>getComputedStyle(el).textAlign')=='left'
+    assert status.count()==1
+    assert status.get_attribute('role')=='status'
+    assert not status.inner_text().strip()
+    assert not status.is_visible()
+    native_size=label.evaluate('(el)=>getComputedStyle(el).fontSize')
+    font.select_option('24')
+    assert label.evaluate('(el)=>getComputedStyle(el).fontSize')=='24px'
+    font.select_option('default')
+    assert label.evaluate('(el)=>getComputedStyle(el).fontSize')==native_size
+    page.evaluate("window.open=(...args)=>{window.externalEdit=args;return null;}")
+    external=page.locator('#attachment-dialog .attachment-header-actions .drawio-external-edit')
+    close=page.locator('#attachment-close')
+    center_y=lambda loc:loc.bounding_box()['y']+loc.bounding_box()['height']/2
+    assert abs(center_y(external)-center_y(close))<2
+    assert external.bounding_box()['x']+external.bounding_box()['width']<=close.bounding_box()['x']
+    assert page.locator('#attachment-dialog .drawio-controls .drawio-external-edit').count()==0
+    def centered_summary(scope):
+        toolbar=scope.locator('.drawio-controls')
+        summary=toolbar.locator('.drawio-summary')
+        assert summary.inner_text()=='diagrams.net · 2 pages · read-only'
+        assert abs(center_y(summary)-center_y(toolbar.locator('.drawio-control').first))<2
+        a,b=summary.bounding_box(),toolbar.bounding_box()
+        assert abs(a['x']+a['width']/2-b['x']-b['width']/2)<2
+        assert summary.evaluate('(el)=>getComputedStyle(el).textAlign')=='right'
+    centered_summary(page.locator('#attachment-dialog'))
+    external.click()
+    assert page.evaluate("window.externalEdit[0].startsWith('https://app.diagrams.net/#R')")
+    assert page.evaluate("window.externalEdit.slice(1)")==['_blank','noopener,noreferrer']
+    assert page.evaluate("decodeURIComponent(window.externalEdit[0].split('#R')[1]).includes('mxGraphModel')")
     assert page.locator('.drawio-graph .drawio-edges path').count()==2
     assert page.locator('.drawio-graph polygon').count()==1
     assert not page.locator('.drawio-graph script, .drawio-graph foreignObject, .drawio-graph img').count()
@@ -94,10 +140,21 @@ with sync_playwright() as pw:
     assert abs(page.locator('#attachment-dialog .wiki-drawio-viewer').bounding_box()['height']-graph_height)<2
     assert abs(page.locator('#attachment-dialog').bounding_box()['height']-dialog_height)<2
     assert page.locator('.drawio-warning').evaluate('(el)=>getComputedStyle(el).position')=='absolute'
-    scale_before = page.locator('.drawio-zoom').inner_text()
-    page.locator('.drawio-control', has_text='+').click()
-    scale_after = page.locator('.drawio-zoom').inner_text()
-    assert scale_before != scale_after, (scale_before,scale_after)
+    pct=page.locator('input.drawio-zoom')
+    pct.fill('133');pct.press('Enter')
+    assert pct.input_value()=='133%'
+    assert abs(page.locator('.drawio-board').evaluate('el=>new DOMMatrixReadOnly(getComputedStyle(el).transform).a')-1.33)<.001
+    pct.fill('300%');pct.press('Tab')
+    assert pct.input_value()=='200%'
+    page.locator('.drawio-control',has_text='+').click()
+    assert pct.input_value()=='200%'
+    pct.fill('50');pct.press('Escape')
+    assert pct.input_value()=='200%'
+    assert page.locator('#attachment-dialog').evaluate('el=>el.open')
+    pct.fill('75%');pct.press('Enter')
+    scale_before=pct.input_value()
+    page.locator('.drawio-control',has_text='+').click()
+    assert pct.input_value()!=scale_before
     page.locator('.drawio-control', has_text='Fit').click()
     assert page.evaluate("document.querySelector('.drawio-board').style.transform.includes('scale(')")
     assert page.evaluate("window.mockWiki.entries.get('example.drawio').body") == diagram
@@ -120,13 +177,34 @@ with sync_playwright() as pw:
     page.locator('.tree-row[aria-label="Notes.md"]').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Notes.md'")
     page.wait_for_function("document.querySelector('#preview .wiki-structured-embed .drawio-graph')!==null")
+    page.locator('#view-preview').click()
     assert page.locator('#preview .wiki-structured-embed .drawio-tab').count()==2
+    inline=page.locator('#preview .wiki-structured-embed')
+    assert inline.locator('.drawio-label').first.evaluate('(el)=>getComputedStyle(el).cursor')=='text'
+    assert inline.locator('.drawio-viewport').evaluate('(el)=>getComputedStyle(el).cursor')=='crosshair'
+    header=inline.locator('.structured-embed-header')
+    external=header.locator('.drawio-external-edit')
+    larger=header.locator('.structured-embed-open')
+    assert external.count()==1
+    assert abs(center_y(external)-center_y(larger))<2
+    assert external.bounding_box()['x']+external.bounding_box()['width']<=larger.bounding_box()['x']
+    centered_summary(inline)
+    pct=inline.locator('input.drawio-zoom')
+    pct.fill('123');pct.press('Enter')
+    assert pct.input_value()=='123%'
+    inline.locator('.drawio-control',has_text='Fit').click()
+    external.click()
+    assert page.evaluate("decodeURIComponent(window.externalEdit[0].split('#R')[1]).includes('mxGraphModel')")
+    caption_style=header.locator('.attachment-label').evaluate("el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}")
     page.locator('#preview .wiki-structured-embed .drawio-tab').nth(1).click()
     page.wait_for_function("document.querySelector('#preview .drawio-graph')?.textContent.includes('Database')")
     # The ordinary Markdown hyperlink still opens the larger read-only dialog.
     page.locator('#preview a', has_text='Open graph').click()
     page.wait_for_function("document.querySelector('#attachment-dialog .drawio-tab')!==null")
+    assert page.locator('#attachment-dialog-path').evaluate("el=>{const s=getComputedStyle(el);return [s.fontFamily,s.fontSize,s.fontWeight,s.color]}")==caption_style
+    centered_summary(page.locator('#attachment-dialog'))
     page.locator('#attachment-close').click()
+    page.wait_for_function("!document.querySelector('#attachment-dialog .drawio-external-edit')")
     assert not unexpected, unexpected
     assert not errors, errors
     print('PASS: draw.io multi-page XML, raw DEFLATE, core shapes/edges, zoom, inert XML and wiki links')

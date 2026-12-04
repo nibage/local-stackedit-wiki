@@ -42,10 +42,10 @@ with sync_playwright() as pw:
         const entries=new Map(children.map(x=>[x.name,x]));
         return {kind:'directory',name,entries,
           async *values(){yield* entries.values()},
-          async getDirectoryHandle(n){const x=entries.get(n);
-            if(!x||x.kind!=='directory')throw Error('Missing folder '+n);return x},
-          async getFileHandle(n){const x=entries.get(n);
-            if(!x||x.kind!=='file')throw Error('Missing file '+n);return x},
+          async getDirectoryHandle(n,{create=false}={}){if(create&&!entries.has(n))entries.set(n,dir(n));
+            const x=entries.get(n);if(!x||x.kind!=='directory')throw Error('Missing folder '+n);return x},
+          async getFileHandle(n,{create=false}={}){if(create&&!entries.has(n))entries.set(n,file(n,''));
+            const x=entries.get(n);if(!x||x.kind!=='file')throw Error('Missing file '+n);return x},
           async removeEntry(n,{recursive=false}={}){
             const x=entries.get(n);if(!x)throw Error('Missing entry '+n);
             if(x.kind==='directory'&&x.entries.size&&!recursive)throw Error('Not empty');
@@ -89,18 +89,31 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#filename').textContent==='A.md'")
     assert 'Not yet saved' in page.evaluate("window.mockWiki.entries.get('B.md').body")
 
-    # A disabled Delete toggle leaves no green border/shadow or focus line.
+    # A deactivated Delete toggle must return to its neutral appearance
+    # once the pointer leaves. While hovered it deliberately uses the
+    # same theme accent as the other file action buttons.
     page.locator('#delete-toggle').click()
     assert page.locator('#delete-toggle').get_attribute('aria-pressed')=='true'
     page.locator('#delete-toggle').click()
     assert page.locator('#delete-toggle').get_attribute('aria-pressed')=='false'
+    assert page.locator('#delete-toggle').evaluate("e=>e.matches(':hover')")
+    assert page.locator('#delete-toggle').evaluate("""e=>{
+      const probe=document.createElement('span');
+      probe.style.color='var(--accent)';
+      e.append(probe);
+      const accent=getComputedStyle(probe).color;
+      probe.remove();
+      return getComputedStyle(e).borderBottomColor===accent;
+    }""")
+    page.mouse.move(0,0)
+    page.wait_for_function("!document.querySelector('#delete-toggle').matches(':hover')")
     inactive=page.locator('#delete-toggle').evaluate("""e=>({
       shadow:getComputedStyle(e).boxShadow,
       border:getComputedStyle(e).borderBottomColor,
       outline:getComputedStyle(e).outlineStyle
     })""")
     assert inactive['shadow']=='none',inactive
-    assert inactive['border']!='rgb(84, 178, 115)',inactive
+    assert inactive['border']!=page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}"""),inactive
     assert inactive['outline']=='none',inactive
 
     # No browser confirm alert: show a branded, centered modal.
@@ -128,6 +141,8 @@ with sync_playwright() as pw:
     assert not page.locator('#delete-dialog').is_visible()
 
     # A nonempty folder requires a second acknowledgement in the same dialog.
+    # Select it first: its removal used to leave a stale creation destination.
+    page.locator('.tree-row[aria-label="Folder"]').click()
     page.locator('.tree-row[aria-label="Folder"]').hover()
     page.locator('#tree-delete-overlay').click()
     page.wait_for_function("document.querySelector('#delete-dialog').open")
@@ -137,6 +152,16 @@ with sync_playwright() as pw:
     assert page.locator('#delete-dialog-confirm').is_enabled()
     page.locator('#delete-dialog-confirm').click()
     page.wait_for_function("!window.mockWiki.entries.has('Folder')")
+    page.locator('#delete-toggle').click()
+    page.locator('#new-folder').click()
+    field=page.locator('.tree-name-input')
+    field.fill('Replacement')
+    field.press('Enter')
+    page.wait_for_function("window.mockWiki.entries.has('Replacement')")
+    page.locator('#new-file').click()
+    field.fill('Recovered')
+    field.press('Enter')
+    page.wait_for_function("window.LocalWikiDebug.bridge.hasFile('Replacement/Recovered.md')")
     assert not native_dialogs,native_dialogs
     assert not errors,errors
     print('PASS: save-before-switch, failed save blocks navigation, centered delete modal, folder acknowledgement and no green remnant')

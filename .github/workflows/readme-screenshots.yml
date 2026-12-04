@@ -1,0 +1,61 @@
+name: Refresh README screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  capture:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'release: v1.0.0-rc.2' || github.event.head_commit.message == 'docs: refresh screenshots'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python tools/build-offline-release.py --output local-stackedit-wiki-offline.zip
+      - run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Capture actual application in all three themes
+        run: |
+          set -euo pipefail
+          for theme in dark light stackedit; do
+            python tests/marketing-screenshot.py --zip local-stackedit-wiki-offline.zip --theme "$theme" --out "docs/app-$theme-diagrams.jpg"
+          done
+      - name: Update README image references
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('README.md')
+          s=p.read_text()
+          a='![Latest Local StackEdit Wiki in dark mode, showing Markdown, Mermaid diagrams and offline previews](docs/app-dark-diagrams.jpg)'
+          b=a+'\n\n| StackEdit theme | Light theme |\n|---|---|\n| ![Current StackEdit workspace](docs/app-stackedit-diagrams.jpg) | ![Current Light workspace](docs/app-light-diagrams.jpg) |'
+          if 'docs/app-stackedit-diagrams.jpg' not in s:
+              assert a in s
+              p.write_text(s.replace(a,b))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wiki-readme-screenshots
+          path: docs/app-*-diagrams.jpg
+      - name: Publish screenshots on main only if captured revision is still current
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if [[ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]]; then
+            echo "Main changed; refusing to publish stale screenshots. Images remain available as an artifact."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/app-dark-diagrams.jpg docs/app-light-diagrams.jpg docs/app-stackedit-diagrams.jpg
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: refresh current wiki screenshots"
+            git push origin HEAD:main
+          fi

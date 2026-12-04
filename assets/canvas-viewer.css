@@ -13,9 +13,9 @@
   overflow:hidden; border:1px solid var(--line); border-radius:9px; touch-action:none;
   background-color:var(--panel-alt);
   background-image:radial-gradient(circle,color-mix(in srgb,var(--muted) 28%,transparent) .8px,transparent 1px);
-  background-size:18px 18px; cursor:grab;
+  background-size:18px 18px; cursor:crosshair;
 }
-.canvas-viewport:active { cursor:grabbing; }
+.canvas-viewport:active { cursor:crosshair; }
 .canvas-viewport:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .canvas-board { position:absolute; inset:0 auto auto 0; transform-origin:0 0; }
 .canvas-connections,.canvas-cards { position:absolute; inset:0; overflow:visible; }
@@ -553,14 +553,14 @@
   text-overflow:ellipsis;
 }
 .canvas-editor .canvas-editor-connect-active {
-  border-color:#58a36a!important;
-  box-shadow:0 0 0 1px #58a36a66;
+  border-color:var(--accent)!important;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent);
 }
 .canvas-editor[data-connecting="true"] .canvas-node {
   cursor:pointer!important;
 }
 .canvas-editor[data-connecting="true"] .canvas-connect-target:hover {
-  outline:2px solid #58a36a;outline-offset:2px;
+  outline:2px solid var(--accent);outline-offset:2px;
 }
 /* The confirmation lives immediately above the dialog action trio so the
    preview/close choice stays visible without replacing the graph zoom bar. */
@@ -574,12 +574,12 @@
   font-size:12px;min-height:29px;
 }
 .attachment-dialog.canvas-dialog-open > .canvas-editor-confirm .canvas-confirm-save {
-  border-color:#58a36a!important;
-  box-shadow:0 0 0 1px #58a36a44;
+  border-color:var(--accent)!important;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 27%,transparent);
 }
 .attachment-dialog.canvas-dialog-open .dialog-actions .canvas-exit-pending {
-  border-color:#58a36a!important;
-  box-shadow:0 0 0 1px #58a36a66;
+  border-color:var(--accent)!important;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent);
 }
 @media(max-width:900px) {
   .canvas-editor .canvas-editor-inspector {
@@ -597,4 +597,170 @@
     grid-template-columns:95px 89px minmax(0,1fr);
   }
   .attachment-dialog.canvas-dialog-open > .canvas-editor-confirm {flex-wrap:wrap;}
+}
+
+/* Canvas node metadata: ID | type | label | color, with geometry below. */
+.canvas-editor .canvas-editor-property-top.canvas-node-property-top {
+  display:grid;grid-template-columns:minmax(110px,1.25fr) minmax(110px,.8fr)
+    minmax(145px,1.75fr) minmax(104px,.75fr);
+  grid-template-rows:27px;align-items:center;gap:8px;width:100%;min-width:0;
+}
+.canvas-editor .canvas-editor-property-top.canvas-edge-property-top {
+  display:grid;grid-template-columns:minmax(125px,1.1fr) minmax(160px,2fr)
+    minmax(105px,.8fr);grid-template-rows:27px;gap:8px;align-items:center;
+}
+.canvas-editor .canvas-node-property-top .canvas-editor-field,
+.canvas-editor .canvas-edge-property-top .canvas-editor-field {
+  grid-area:auto;min-width:0;max-width:none;width:auto;
+}
+.canvas-editor .canvas-node-property-top .canvas-prop-id {grid-column:1;}
+.canvas-editor .canvas-node-property-top .canvas-prop-type {grid-column:2;}
+.canvas-editor .canvas-node-property-top .canvas-prop-label {grid-column:3;}
+.canvas-editor .canvas-node-property-top .canvas-prop-color {grid-column:4;}
+.canvas-editor .canvas-edge-property-top .canvas-prop-id {grid-column:1;}
+.canvas-editor .canvas-edge-property-top .canvas-prop-label {grid-column:2;}
+.canvas-editor .canvas-edge-property-top .canvas-prop-color {grid-column:3;}
+.canvas-editor .canvas-node-property-top .canvas-prop-color,
+.canvas-editor .canvas-edge-property-top .canvas-prop-color {
+  max-width:none;width:auto;
+}
+.canvas-editor .canvas-node-property-top .canvas-prop-color input,
+.canvas-editor .canvas-edge-property-top .canvas-prop-color input {max-width:none;width:100%;}
+.canvas-editor .canvas-editor-field select {
+  flex:1 1 0;min-width:0;width:100%;height:27px;
+  box-sizing:border-box;padding:3px 4px;border:1px solid var(--line);
+  border-radius:5px;font-family:inherit;font-size:11px;
+  background:var(--panel);color:var(--text);
+}
+.canvas-editor .canvas-editor-properties-grid.canvas-properties-file,
+.canvas-editor .canvas-editor-properties-grid.canvas-properties-link {
+  grid-template-areas:"x width content" "y height content";
+}
+.canvas-editor .canvas-editor-properties-grid.canvas-properties-group {
+  grid-template-areas:"x width ." "y height .";
+}
+.canvas-editor .canvas-editor-properties-grid.canvas-properties-edge {
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-rows:27px;
+  grid-template-areas:"from to fromside toside";
+  align-items:center;gap:7px;
+}
+.canvas-editor .canvas-properties-edge .canvas-prop-from {grid-area:from;}
+.canvas-editor .canvas-properties-edge .canvas-prop-to {grid-area:to;}
+.canvas-editor .canvas-properties-edge .canvas-prop-fromSide {grid-area:fromside;}
+.canvas-editor .canvas-properties-edge .canvas-prop-toSide {grid-area:toside;}
+.canvas-editor .canvas-editor-inspector-connections>.canvas-control.canvas-edge-back {
+  align-self:flex-end;padding:3px 7px;font-size:11px;
+}
+.canvas-editor .canvas-editor-inspector-connections .canvas-editor-delete:disabled {opacity:.45;cursor:not-allowed;}
+.canvas-editor-board .canvas-connections > path {
+  pointer-events:stroke;cursor:pointer;
+}
+.canvas-editor-board .canvas-connections > path:hover,
+.canvas-editor-board .canvas-connections > path.canvas-edge-selected {
+  stroke:var(--accent);stroke-width:5px;filter:drop-shadow(0 0 2px color-mix(in srgb,var(--accent) 47%,transparent));
+}
+@media(max-width:900px) {
+  .canvas-editor .canvas-editor-property-top.canvas-node-property-top {
+    grid-template-columns:minmax(105px,1fr) minmax(96px,.7fr)
+      minmax(135px,1.5fr) minmax(105px,.8fr);
+  }
+}
+@media(max-width:590px) {
+  .canvas-editor .canvas-editor-property-top.canvas-node-property-top {
+    grid-template-columns:minmax(95px,1fr) minmax(95px,1fr);
+    grid-template-rows:27px 27px;
+  }
+  .canvas-editor .canvas-node-property-top .canvas-prop-label {grid-column:1;grid-row:2;}
+  .canvas-editor .canvas-node-property-top .canvas-prop-color {grid-column:2;grid-row:2;justify-self:stretch;}
+  .canvas-editor .canvas-editor-property-top.canvas-edge-property-top {
+    grid-template-columns:minmax(105px,1fr) minmax(130px,2fr);
+    grid-template-rows:27px 27px;
+  }
+  .canvas-editor .canvas-edge-property-top .canvas-prop-color {grid-column:2;grid-row:2;}
+  .canvas-editor .canvas-editor-properties-grid.canvas-properties-edge {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:27px 27px;
+    grid-template-areas:"from to" "fromside toside";
+  }
+}
+
+/* Pending Preview / Close choices share the EXISTING Canvas status line.
+   Reserve its height even before any choice so buttons never add an extra
+   row or introduce a transient vertical scrollbar in the editor dialog. */
+.canvas-editor>.canvas-editor-meta {
+  height:31px!important;min-height:31px!important;max-height:31px!important;
+  flex:0 0 31px!important;overflow:hidden;gap:0;align-items:center;
+}
+.canvas-editor>.canvas-editor-meta>.canvas-editor-confirm {
+  box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;
+  flex:0 0 auto;order:5;gap:6px;
+  height:28px;min-height:0;max-height:28px;
+  margin:0 0 0 auto!important;padding:0!important;
+  border:0!important;background:transparent!important;flex-wrap:nowrap!important;
+}
+.canvas-editor>.canvas-editor-meta>.canvas-editor-confirm[hidden] {display:none!important;}
+.canvas-editor>.canvas-editor-meta>.canvas-editor-confirm .canvas-control {
+  box-sizing:border-box;flex:none;padding:3px 8px;
+  height:26px;min-height:26px;line-height:16px;font-size:11px;
+  white-space:nowrap;
+}
+.canvas-editor>.canvas-editor-meta>.canvas-editor-confirm .canvas-confirm-save {
+  border-color:var(--accent)!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 27%,transparent);
+}
+.canvas-editor:has(.canvas-editor-meta>.canvas-editor-confirm:not([hidden])) .canvas-editor-zoom,
+.canvas-editor:has(.canvas-editor-meta>.canvas-editor-confirm:not([hidden])) .canvas-editor-save-stack {
+  display:flex!important;
+}
+.canvas-editor:has(.canvas-editor-meta>.canvas-editor-confirm:not([hidden])) .canvas-editor-toolbar-separator {
+  display:block!important;
+}
+.canvas-editor:has(.canvas-editor-meta>.canvas-editor-confirm:not([hidden])) .canvas-editor-meta .canvas-editor-info-hint {
+  flex:0 1 auto;min-width:0;
+}
+@media(max-width:780px){
+  .canvas-editor:has(.canvas-editor-meta>.canvas-editor-confirm:not([hidden])) .canvas-editor-meta .canvas-editor-info-hint {
+    display:none;
+  }
+}
+
+/* Card typography is independent of the zoom and editor toolbars. */
+.wiki-canvas-viewer .canvas-node-content,
+.wiki-canvas-viewer .canvas-note-excerpt{font-size:var(--viewer-content-size,12px)!important;}
+.wiki-canvas-viewer .canvas-node-group-title{font-size:var(--viewer-content-size,14px)!important;}
+.wiki-canvas-viewer .canvas-node-kind{font-size:var(--viewer-content-size,10px)!important;}
+.wiki-canvas-viewer .canvas-edge-label{font-size:var(--viewer-content-size,13px);}
+.wiki-canvas-viewer .canvas-node-content :is(h1,h2,h3),
+.wiki-canvas-viewer .canvas-note-excerpt :is(h1,h2,h3){font-size:1.12em!important;}
+.wiki-canvas-viewer .canvas-note-excerpt :is(pre,code),
+.wiki-canvas-viewer .canvas-node-content :is(pre,code){font-size:.92em!important;}
+.canvas-editor .canvas-editor-zoom .viewer-font-size{font-size:11px;padding:3px 4px;max-width:90px;min-width:0;}
+
+/* Save shares the left toolbar's centerline. Keep its status adjacent,
+   rather than stacking a second row and lowering the actual button. */
+.canvas-editor .canvas-editor-save-stack {
+  flex:0 1 184px;min-width:152px;max-width:230px;
+  flex-direction:row;align-items:center;justify-content:flex-end;gap:7px;
+}
+.canvas-editor .canvas-editor-save-stack .canvas-editor-message {
+  flex:1 1 auto;min-width:0;line-height:1.2;
+}
+.canvas-editor .canvas-editor-save-stack button {
+  flex:0 0 auto;align-self:center;
+}
+
+/* Card-local YAML is part of the readable card, never a floating dialog. */
+.wiki-canvas-viewer .canvas-note-properties {
+  display:block;box-sizing:border-box;max-width:100%;margin:0 0 .45em;
+  padding:.25em .4em;border:1px solid var(--line);border-radius:4px;
+  font:inherit;white-space:normal;
+}
+.wiki-canvas-viewer .canvas-note-properties > summary {
+  padding:0!important;margin:0;font:inherit!important;font-weight:600!important;
+  cursor:pointer;white-space:normal;overflow-wrap:anywhere;
+}
+.wiki-canvas-viewer .canvas-note-properties > pre {
+  padding:.2em 0!important;margin:.25em 0 0!important;max-width:100%;
+  white-space:pre-wrap!important;overflow-wrap:anywhere!important;
+  font-size:.92em!important;line-height:1.35!important;
 }

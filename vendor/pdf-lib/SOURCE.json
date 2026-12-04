@@ -1,0 +1,8 @@
+{
+  "package": "pdf-lib",
+  "version": "1.17.1",
+  "source": "https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz",
+  "npm_integrity": "sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==",
+  "path": "vendor/pdf-lib/dist/pdf-lib.min.js",
+  "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f"
+}

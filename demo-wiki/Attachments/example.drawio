@@ -14,6 +14,9 @@
         <mxCell id="decision" value="Done?" style="rhombus;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
           <mxGeometry x="520" y="143" width="165" height="140" as="geometry"/>
         </mxCell>
+        <mxCell id="yaml-note" value="Note properties (YAML)&#10;---&#10;status: in-progress&#10;category: example&#10;priority: 3&#10;reviewed: true&#10;---" style="rounded=0;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;fontFamily=monospace;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="275" y="350" width="270" height="180" as="geometry"/>
+        </mxCell>
         <mxCell id="edge1" style="endArrow=classic;edgeStyle=orthogonalEdgeStyle;strokeColor=#6c8ebf;" edge="1" parent="1" source="start" target="work">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>

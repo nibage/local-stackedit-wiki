@@ -123,6 +123,7 @@
       }
       const target = document.createElement('div');
       target.className = `visualization visualization-${kind}`;
+      if(pre.dataset.sourceLine!==undefined)target.dataset.sourceLine=pre.dataset.sourceLine;
       target.setAttribute('role', 'group');
       target.setAttribute('aria-label', `Rendering ${label}`);
       pre.before(target);
@@ -150,7 +151,8 @@
       };
       try {
         if (kind === 'abc') {
-          global.ABCJS.renderAbc(target, original, { responsive: 'resize', paddingtop: 12, paddingbottom: 12 });
+          global.ABCJS.renderAbc(target, original, { responsive: 'resize', paddingtop: 12, paddingbottom: 12,
+            add_classes:true,format:{stretchlast:1} });
           const svgNodes = Array.from(target.querySelectorAll('svg'));
           if (!svgNodes.length) throw new Error('ABCjs did not render music notation.');
           // ABCjs generates DOM nodes directly. Scrub before displaying/exporting.
@@ -159,7 +161,8 @@
           const mermaid = global.mermaid;
           if (!mermaid.__localWikiConfigured) {
             mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral',
-              flowchart: { htmlLabels: false } });
+              flowchart: { htmlLabels: false },
+              sequence:{actorFontSize:18,actorFontFamily:'"trebuchet ms",verdana,arial,sans-serif',actorFontWeight:700} });
             mermaid.__localWikiConfigured = true;
           }
           const id = `local-wiki-mermaid-${++nextId}`;

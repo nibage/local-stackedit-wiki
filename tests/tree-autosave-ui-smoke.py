@@ -31,7 +31,27 @@ with sync_playwright() as pw:
     # A temporary message belongs inside the brand, not over the file controls.
     assert page.locator('.topbar .brand #notice').count()==1
     assert page.locator('#notice').evaluate("(el)=>getComputedStyle(el).position")=='static'
-    assert page.evaluate("document.querySelector('.workspace').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom < 2")
+    # The explicit horizontal toolbar track occupies 10 px when the
+    # header overflows. Wait for its resize observer to settle, then
+    # measure the complete header rather than the toolbar alone.
+    page.wait_for_function("""()=>{
+      const bar=document.querySelector('.topbar'),track=document.querySelector('#topbar-scroll-track');
+      return track.hidden === (bar.scrollWidth-bar.clientWidth<=1);
+    }""")
+    chrome=page.evaluate("""()=>{
+      const bar=document.querySelector('.topbar'),track=document.querySelector('#topbar-scroll-track');
+      const header=bar.getBoundingClientRect(),thumb=track.getBoundingClientRect();
+      const workspace=document.querySelector('.workspace').getBoundingClientRect();
+      return {headerBottom:header.bottom,headerHeight:header.height,
+        workspaceTop:workspace.top,trackTop:thumb.top,trackBottom:thumb.bottom,
+        trackHeight:thumb.height,hidden:track.hidden,overflow:bar.scrollWidth-bar.clientWidth};
+    }""")
+    assert 0<chrome['headerHeight']<=45,chrome
+    if not chrome['hidden']:
+        assert chrome['overflow']>1 and abs(chrome['trackHeight']-10)<1,chrome
+        assert abs(chrome['trackTop']-chrome['headerBottom'])<2,chrome
+    expected=chrome['headerBottom'] if chrome['hidden'] else chrome['trackBottom']
+    assert abs(chrome['workspaceTop']-expected)<2,chrome
     assert page.locator('[data-side="search"]').inner_text()=='Search'
     page.evaluate("""() => {
       function file(name,body){return {kind:'file',name,body,lastModified:100,
@@ -58,12 +78,12 @@ with sync_playwright() as pw:
     page.locator('#collapse-all').click()
     assert page.locator('.tree-row[aria-label="Deep/Nested/Child.md"]').count()==0
     assert page.locator('.tree-row[aria-label="Deep"]').locator('.glyph-folder').inner_text()=='📁'
-    assert page.locator('.tree-row[aria-label="Intro.md"]').locator('.glyph-note').inner_text()=='📄'
+    assert page.locator('.tree-row[aria-label="Intro.md"]').locator('.glyph-note').inner_text()=='📘'
     page.locator('.tree-row[aria-label="Intro.md"]').click()
     page.wait_for_function("document.querySelector('#filename').textContent==='Intro.md'")
     assert page.locator('.tree-row[aria-label="Intro.md"] .glyph-note').inner_text()=='📝'
     page.locator('#expand-all').click()
-    assert page.locator('.tree-row[aria-label="Deep/Nested/Child.md"] .glyph-note').inner_text()=='📄'
+    assert page.locator('.tree-row[aria-label="Deep/Nested/Child.md"] .glyph-note').inner_text()=='📘'
     page.locator('#collapse-all').click()
     assert 'Opened note:' not in page.locator('#notice').text_content()
     assert page.locator('#notice').evaluate("(el)=>getComputedStyle(el).position")=='static'
@@ -77,7 +97,7 @@ with sync_playwright() as pw:
         const b=document.querySelector('#new-folder').getBoundingClientRect();
         return n.top>=h.top && n.bottom<=h.bottom+1 && n.bottom<=b.top;
     }""")
-    page.locator('#new-folder').is_enabled()
+    assert page.locator('#new-folder').is_enabled()
     page.locator('#rename-file').click()
     page.evaluate("window.LocalWikiDebug.editor.cm.setValue('# Autosaved on timer')")
     assert page.locator('#dirty').inner_text().strip(), 'Editing must mark the note dirty'

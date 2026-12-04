@@ -24,7 +24,7 @@ Lokální Wiki zachovává bloky ve formátu `mermaid` a `abc`. **Samotné distr
 
 ## Diagnostika a chování
 
-Tlačítko **Renderery** u ovládání editoru vypíše stav Markdown, MathJax, Mermaid a ABCjs podle skutečných JavaScriptových objektů. Stav můžeš ověřit bez otevřené wiki. Když je jeden renderer nepřítomný, zobrazí se u příslušného blokového kódu varování a **zdroj zůstane viditelný**.
+Tlačítko **Renderery** u ovládání editoru vypíše stav Markdown, KaTeX, Mermaid a ABCjs podle skutečných JavaScriptových objektů. Stav můžeš ověřit bez otevřené wiki. Když je jeden renderer nepřítomný, zobrazí se u příslušného blokového kódu varování a **zdroj zůstane viditelný**.
 
 Podporované zápisy po doplnění knihoven:
 

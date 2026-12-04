@@ -251,8 +251,10 @@
       }
       edges.append(path);
       if(e.value) {
+        const edgeSize=number(e.style.fontSize,12,8,72);
         const txt=node('text',{x:(a.x+b.x)/2,y:(a.y+b.y)/2-8,
-          'text-anchor':'middle',class:'drawio-edge-label'},e.value);
+          'text-anchor':'middle',class:'drawio-edge-label','font-size':edgeSize},e.value);
+        txt.style.fontSize='var(--viewer-content-size,'+edgeSize+'px)';
         edges.append(txt);
       }
     });
@@ -285,11 +287,12 @@
       const g=node('g',{class:'drawio-shape'});g.append(graphic);
       if(e.value){
         const lines=e.value.split('\n').slice(0,12);
-        const fontSize=number(style.fontSize,13,8,32);
-        const text=node('text',{x:x+w/2,y:y+h/2-((lines.length-1)*fontSize*1.18)/2,
+        const fontSize=number(style.fontSize,13,8,72);
+        const text=node('text',{x:x+w/2,y:y+h/2,
           fill:color(style.fontColor,'#1f2937'), 'font-size':fontSize,
           'text-anchor':'middle','dominant-baseline':'middle',class:'drawio-label'});
-        lines.forEach((line,j)=>text.append(node('tspan',{x:x+w/2,dy:j?fontSize*1.18:0},
+        text.style.fontSize='var(--viewer-content-size,'+fontSize+'px)';
+        lines.forEach((line,j)=>text.append(node('tspan',{x:x+w/2,dy:j?'1.18em':(-((lines.length-1)*1.18)/2)+'em'},
           line.slice(0,120))));
         g.append(text);
       }
@@ -297,49 +300,126 @@
     }
     return {element:root,width,height};
   }
-  function render(source) {
+  function render(source,options={}) {
     const pages=parseFile(source);
     const root=html('div','wiki-drawio-viewer');
     const tabs=html('div','drawio-tabs');
-    const summary=html('p','drawio-summary','diagrams.net · '+pages.length+' page'+(pages.length===1?'':'s')+' · read-only');
+    const summary=html('span','drawio-summary','diagrams.net · '+pages.length+' page'+(pages.length===1?'':'s')+' · read-only');
     const warning=html('p','drawio-warning');
     warning.hidden=true;
-    const controls=html('div','drawio-controls');
+    const controls=html('div','drawio-controls viewer-reading-toolbar');
+    const zoomGroup=html('div','viewer-reading-zoom');
+    const fontGroup=html('div','viewer-reading-font');
+    controls.append(zoomGroup,summary,fontGroup);
     const viewport=html('div','drawio-viewport');
     viewport.setAttribute('role','region');
     viewport.setAttribute('aria-label','Read-only draw.io page; drag empty space to pan');
     viewport.tabIndex=0;
     const board=html('div','drawio-board');
     viewport.append(board,warning);
-    root.append(summary,tabs,controls,viewport);
+    root.append(tabs,controls,viewport);
     const buttons=[],state={scale:1,x:0,y:0,width:600,height:400};
-    let disposed=false,sequence=0,drag=null;
+    let disposed=false,sequence=0,drag=null,autoFit=true;
+    const viewportObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+      if(autoFit&&!disposed&&root.isConnected&&board.querySelector('svg'))fit();
+    }):null;
+    viewportObserver?.observe(viewport);
     function apply() {
       board.style.transform='translate('+state.x+'px,'+state.y+'px) scale('+state.scale+')';
-      zoomLabel.textContent=Math.round(state.scale*100)+'%';
+      if(!zoomEdited)zoomLabel.value=Math.round(state.scale*100)+'%';
     }
     function fit(){
+      autoFit=true;
       const width=viewport.clientWidth||840,height=viewport.clientHeight||470;
       state.scale=Math.max(.12,Math.min(2,Math.min((width-28)/state.width,(height-28)/state.height)));
       state.x=(width-state.width*state.scale)/2;
       state.y=(height-state.height*state.scale)/2;apply();
     }
     function zoom(factor){
-      const next=Math.max(.12,Math.min(4,state.scale*factor));
+      autoFit=false;
+      const next=Math.max(.12,Math.min(2,state.scale*factor));
       const cx=viewport.clientWidth/2,cy=viewport.clientHeight/2;
       const wx=(cx-state.x)/state.scale,wy=(cy-state.y)/state.scale;
       state.scale=next;state.x=cx-wx*next;state.y=cy-wy*next;apply();
     }
     function button(text,label,callback){
       const el=html('button','drawio-control',text);el.type='button';el.title=label;
-      el.addEventListener('click',callback);controls.append(el);return el;
+      el.addEventListener('click',callback);zoomGroup.append(el);return el;
     }
     button('−','Zoom out',()=>zoom(1/1.25));
     button('+','Zoom in',()=>zoom(1.25));
     button('Fit','Fit diagram to viewport',fit);
-    button('100%','Show actual diagram size',()=>{state.scale=1;state.x=20;state.y=20;apply();});
-    const zoomLabel=html('span','drawio-zoom','100%');controls.append(zoomLabel);
-    controls.append(html('span','drawio-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
+    button('100%','Show actual diagram size',()=>{autoFit=false;state.scale=1;state.x=20;state.y=20;apply();});
+    const zoomLabel=html('input','drawio-zoom viewer-zoom-input');zoomGroup.append(zoomLabel);
+    zoomLabel.type='text';zoomLabel.inputMode='decimal';zoomLabel.autocomplete='off';zoomLabel.spellcheck=false;
+    zoomLabel.value='100%';
+    zoomLabel.setAttribute('aria-label','draw.io zoom percentage');
+    zoomLabel.title='Enter a zoom percentage (12–200%). Enter or click away to apply; Escape to cancel.';
+    let zoomEdited=false;
+    zoomLabel.addEventListener('focus',()=>{zoomEdited=false;zoomLabel.select();});
+    zoomLabel.addEventListener('input',()=>{zoomEdited=true;});
+    zoomLabel.addEventListener('blur',()=>{
+      if(zoomEdited){
+        const raw=zoomLabel.value.trim();
+        zoomEdited=false;
+        if(/^\d+(?:\.\d+)?\s*%?$/.test(raw)){
+          const value=parseFloat(raw);
+          if(Number.isFinite(value))zoom(Math.max(12,Math.min(200,value))/100/state.scale);
+        }
+      }
+      zoomLabel.value=Math.round(state.scale*100)+'%';
+    });
+    zoomLabel.addEventListener('keydown',event=>{
+      event.stopPropagation();
+      if(event.key==='Enter'||event.key==='Escape'){
+        event.preventDefault();
+        if(event.key==='Escape')zoomEdited=false;
+        zoomLabel.blur();
+      }
+    });
+    const fontControl=global.LocalWikiViewerTypography?.mount(root,'drawio','default',options.fontIdentity);
+    if(fontControl)fontGroup.append(fontControl.element);
+    // draw.io supports raw URI-encoded XML (or compressed XML) in #R.
+    // The fragment is not part of the HTTP request. The external editor
+    // receives a copy only after an explicit user click; no wiki writeback.
+    const externalBase='https://app.diagrams.net/';
+    const encoded=encodeURIComponent(source.replace(/^\uFEFF/,'').trim());
+    let externalUrl=externalBase+'#R'+encoded;
+    const externalStatus=html('span','drawio-hint drawio-external-status');
+    externalStatus.setAttribute('role','status');
+    const external=button('Edit with external app ↗','Open a copy of the current diagram in the online editor; save the edited file locally',()=>{
+      if(externalUrl.length>1800000){
+        externalStatus.textContent='Diagram too large for a direct link. Open the local file manually in diagrams.net.';
+        global.open(externalBase,'_blank','noopener,noreferrer');return;
+      }
+      global.open(externalUrl,'_blank','noopener,noreferrer');
+    });
+    external.classList.add('drawio-external-edit');
+    root.append(externalStatus);
+    // Move the existing button, preserving its URL and compression state.
+    root.mountExternalBefore=anchor=>{
+      if(!disposed&&anchor?.parentElement){
+        external.classList.remove('drawio-control');
+        anchor.before(external);
+      }
+    };
+    // Prepare a smaller URL for unusually large diagrams, before the click
+    // so the eventual window.open remains inside a user gesture.
+    if(encoded.length>200000&&typeof global.CompressionStream==='function'){
+      external.disabled=true;
+      (async()=>{
+        try{
+          const stream=new Blob([encoded]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+          const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+          let binary='';
+          for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+          const compressed=externalBase+'#R'+encodeURIComponent(btoa(binary));
+          if(compressed.length<externalUrl.length)externalUrl=compressed;
+        }catch(_){/* Raw URL remains available when compression is unsupported. */}
+        finally{external.disabled=false;}
+      })();
+    }
+    root.append(html('span','drawio-hint','Drag empty space to pan · Ctrl+wheel to zoom'));
     async function selectPage(index) {
       const seq=++sequence;
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
@@ -376,6 +456,7 @@
     });
     viewport.addEventListener('pointermove',e=>{
       if(!drag||e.pointerId!==drag.id)return;
+      autoFit=false;
       state.x=drag.startX+e.clientX-drag.x;state.y=drag.startY+e.clientY-drag.y;apply();
     });
     const release=e=>{
@@ -391,12 +472,12 @@
     },{passive:false});
     viewport.addEventListener('keydown',e=>{
       const offsets={ArrowLeft:[35,0],ArrowRight:[-35,0],ArrowUp:[0,35],ArrowDown:[0,-35]};
-      if(offsets[e.key]) {e.preventDefault();state.x+=offsets[e.key][0];state.y+=offsets[e.key][1];apply();}
+      if(offsets[e.key]) {e.preventDefault();autoFit=false;state.x+=offsets[e.key][0];state.y+=offsets[e.key][1];apply();}
       else if(e.key==='+'||e.key==='='){e.preventDefault();zoom(1.25);}
       else if(e.key==='-'){e.preventDefault();zoom(1/1.25);}
       else if(e.key==='f'||e.key==='0'){e.preventDefault();fit();}
     });
-    root.dispose=()=>{disposed=true;sequence++;};
+    root.dispose=()=>{disposed=true;sequence++;external.remove();viewportObserver?.disconnect();fontControl?.dispose();};
     void selectPage(0);
     return root;
   }

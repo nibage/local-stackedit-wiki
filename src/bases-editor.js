@@ -46,73 +46,81 @@
     textarea.setAttribute('aria-label','Edit Base YAML');
     textarea.setAttribute('spellcheck','false');
     textarea.value=source;
+    textarea.maxLength=MAX_LENGTH;
+    const footer=create('div','bases-edit-footer');
     const message=create('p','bases-edit-message');
     message.setAttribute('role','status');
-    const confirm=create('div','bases-edit-confirm');
-    confirm.hidden=true;
-    root.append(note,toolbar,textarea,message,confirm);
+    footer.append(message);root.append(note,toolbar,textarea,footer);
     let fingerprint=options.fingerprint,disposed=false,saving=false;
     function button(label,cb){
       const el=create('button','canvas-control',label);
       el.type='button';el.addEventListener('click',cb);toolbar.append(el);return el;
     }
-    const save=button('Save Base',async()=>{
-      if(saving || !draft.dirty) return;
-      saving=true;save.disabled=true;
+    async function persist(){
+      if(saving)return false;
+      if(!draft.dirty)return true;
+      saving=true;
+      refresh();
+      message.textContent='Checking source file and saving Base YAML…';
       try {
         validate(draft.value);
         const result=await options.onSave(draft.value,fingerprint);
         fingerprint=result.fingerprint;
         draft.markSaved();
         message.textContent='Base YAML saved safely.';
-        confirm.hidden=true;
+        return true;
       }catch(error){
-        message.textContent=(error.code==='EXTERNAL_CHANGE'?'External modification detected. Nothing was overwritten: ':'Save failed: ')+error.message;
+        message.textContent=(error.code==='EXTERNAL_CHANGE'?
+          'External modification detected. Nothing was overwritten: ':'Save failed: ')+error.message;
+        return false;
       }finally{saving=false;refresh();}
+    }
+    const save=button('💾 Save changes',()=>void persist());
+    save.classList.add('asset-footer-save');
+    save.setAttribute('aria-label','Save changes');
+    save.remove();
+    function discardDraft(){
+      draft.discard();textarea.value=draft.value;
+      message.textContent='Unsaved changes discarded.';refresh();
+    }
+    function showConfirm(action,trigger){
+      options.confirmExit({trigger,save:persist,discard:discardDraft,action});
+    }
+    const discard=button('Discard',()=>{
+      if(draft.dirty&&!saving)options.confirmExit({discard:discardDraft,discardOnly:true});
     });
-    button('Discard',()=>{
-      if(!draft.dirty){message.textContent='Nothing to discard.';return;}
-      showConfirm('Discard all unsaved edits?',()=>{
-        draft.discard();textarea.value=draft.value;refresh();
-        message.textContent='Unsaved changes discarded.';
-      });
-    });
-    button('Preview',()=>{
-      if(draft.dirty) showConfirm('Discard unsaved changes and return to preview?',()=>{
-        draft.discard();options.onPreview?.();
-      });
+    discard.classList.add('asset-footer-discard');discard.remove();
+    const preview=button('↪ Back to preview',()=>{
+      if(saving)return;
+      if(draft.dirty)showConfirm(()=>options.onPreview?.(),preview);
       else options.onPreview?.();
     });
-    function showConfirm(question,yes){
-      confirm.replaceChildren(create('span','',question));
-      const accept=create('button','canvas-control','Discard changes');
-      accept.type='button';accept.onclick=()=>{confirm.hidden=true;yes();};
-      const cancel=create('button','canvas-control','Keep editing');
-      cancel.type='button';cancel.onclick=()=>{confirm.hidden=true;textarea.focus();};
-      confirm.append(accept,cancel);confirm.hidden=false;cancel.focus();
-    }
+    preview.classList.add('asset-back-to-preview');
+    preview.remove();
     function refresh(){
-      save.disabled=saving || !draft.dirty;
+      save.disabled=saving||!draft.dirty;
+      discard.disabled=saving||!draft.dirty;textarea.readOnly=saving;
       root.dataset.dirty=draft.dirty?'true':'false';
-      if(!message.textContent || /^Base YAML · /.test(message.textContent))
+      if(!message.textContent||/^Base YAML · /.test(message.textContent))
         message.textContent='Base YAML · '+(draft.dirty?'unsaved changes':'no unsaved changes');
     }
     textarea.addEventListener('input',()=>{
-      try {draft.replace(textarea.value);refresh();}
+      try {draft.replace(textarea.value);message.textContent='';refresh();}
       catch(error){message.textContent=error.message;save.disabled=true;}
     });
     function requestClose(){
-      if(saving) return false;
-      if(draft.dirty){showConfirm('Discard unsaved Base YAML changes before closing?',()=>{
-        draft.discard();options.onClose?.();
-      });return false;}
+      if(saving)return false;
+      if(draft.dirty){
+        showConfirm(()=>options.onClose?.(),options.closeButton);
+        return false;
+      }
       return true;
     }
     refresh();
     return {
-      root,requestClose,
+      root,requestClose,previewButton:preview,discardButton:discard,saveButton:save,
       get isDirty(){return draft.dirty;},
-      dispose(){disposed=true;},
+      dispose(){disposed=true;preview.remove();discard.remove();save.remove();},
       get disposed(){return disposed;}
     };
   }

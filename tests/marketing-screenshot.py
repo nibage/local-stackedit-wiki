@@ -59,14 +59,14 @@ def extract_verified_zip(archive_path, destination):
     return root
 
 
-def capture(root, output, chromium=None):
+def capture(root, output, chromium=None, theme='dark'):
     origin = "https://marketing-wiki.test"
     failures = []
     with sync_playwright() as playwright:
         opts = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage"]}
         if chromium: opts["executable_path"] = chromium
         browser = playwright.chromium.launch(**opts)
-        page = browser.new_page(viewport={"width": 1720, "height": 1024}, device_scale_factor=1)
+        page = browser.new_page(viewport={"width": 1920, "height": 1200}, device_scale_factor=1)
         page.set_default_timeout(22000)
         page.on("pageerror", lambda error: failures.append("JS: "+str(error)))
 
@@ -145,7 +145,7 @@ def capture(root, output, chromium=None):
           ]);
           window.showDirectoryPicker=async()=>window.demoWiki;
         }""", MARKDOWN)
-        page.locator("#theme-select").select_option("dark")
+        page.locator("#theme-select").select_option(theme)
         page.locator("#open-folder").click()
         page.wait_for_function("document.querySelector('#root-name').textContent==='knowledge-base'")
         page.locator(".tree-row[aria-label='Knowledge-dashboard.md']").click()
@@ -159,11 +159,11 @@ def capture(root, output, chromium=None):
           document.querySelectorAll('#preview .visualization-mermaid svg').length===2
         """, timeout=30000)
         page.wait_for_function("document.querySelector('#notice').hidden",timeout=10000)
-        assert page.evaluate("document.documentElement.dataset.theme")=="dark"
+        assert page.evaluate("document.documentElement.dataset.theme")==theme
         assert page.locator("#preview .visualization-mermaid svg").count()==2
         assert page.locator("#preview .visualization-mermaid .diagram-export").count()==2
         assert page.locator(".tree-row[aria-label='Knowledge-dashboard.md'] .glyph-note").inner_text()=="📝"
-        assert page.locator(".tree-row[aria-label='Getting-started.md'] .glyph-note").inner_text()=="📄"
+        assert page.locator(".tree-row[aria-label='Getting-started.md'] .glyph-note").inner_text()=="📘"
         assert page.locator(".tree-row[aria-label='Engineering'] .glyph-folder").inner_text()=="📂"
         page.wait_for_timeout(700)  # allow fonts/math layout to settle
 
@@ -182,7 +182,7 @@ def capture(root, output, chromium=None):
                                animations="disabled")
         assert data.startswith(b"\xff\xd8") and len(data)>35_000
         output.write_bytes(data)
-        print("Captured actual current app: dark theme, two Mermaid diagrams, "
+        print(f"Captured actual current app: {theme} theme, two Mermaid diagrams, "
               "real offline renderer, folder icons, selected note; "
               f"image {len(data)} bytes", flush=True)
         browser.close()
@@ -194,11 +194,12 @@ def main():
     parser.add_argument("--zip",type=Path,required=True)
     parser.add_argument("--out",type=Path,default=Path("marketing-current.jpg"))
     parser.add_argument("--chromium",default=None)
+    parser.add_argument("--theme",choices=["dark","light","stackedit"],default="dark")
     parser.add_argument("--emit-base64",action="store_true")
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="local-wiki-shot-") as directory:
         root=extract_verified_zip(args.zip,Path(directory))
-        data=capture(root,args.out,args.chromium)
+        data=capture(root,args.out,args.chromium,args.theme)
     if args.emit_base64:
         # Temporary internal PR handoff only. CI logs are NOT user content.
         b64=base64.b64encode(data).decode("ascii")

@@ -1,0 +1,9 @@
+{
+  "name": "@pdf-lib/fontkit",
+  "version": "1.1.1",
+  "license": "MIT",
+  "npm_tarball": "https://registry.npmjs.org/@pdf-lib/fontkit/-/fontkit-1.1.1.tgz",
+  "npm_tarball_integrity": "sha512-KjMd7grNapIWS/Dm0gvfHEilSyAmeLvrEGVcqLGi0VYebuqqzTbgF29efCx7tvx+IEbG3zQciRSWl3GkUSvjZg==",
+  "path": "vendor/fontkit/fontkit.umd.min.js",
+  "sha512": "nN5LMjOUxjpCutlx3vCE453XaDaDYhjwM+0uYxHMo7wVW9SLhLi6kspqdcuWGrLYHkENUwtkiNeSlVflBQAQGQ=="
+}

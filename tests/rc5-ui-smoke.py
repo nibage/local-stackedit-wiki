@@ -100,7 +100,7 @@ with sync_playwright() as pw:
     assert all(points[i+1]['x']>points[i]['x'] for i in range(3)),points
     page.locator('#rename-file').click()
     assert page.locator('#rename-file').get_attribute('aria-pressed')=='true'
-    assert page.locator('#rename-file').evaluate('(el)=>getComputedStyle(el).borderTopColor')=='rgb(84, 178, 115)'
+    assert page.locator('#rename-file').evaluate('(el)=>getComputedStyle(el).borderTopColor')==page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}""")
     assert 'Drag and drop' in page.locator('#rename-file').get_attribute('title')
     assert page.locator('.tree-row[aria-label="Recipes/Beer-notes.md"]').get_attribute('draggable')=='true'
     # Dropping in explicit Move mode must apply the move immediately, with NO
@@ -118,17 +118,56 @@ with sync_playwright() as pw:
     page.locator('#rename-file').click()
     assert page.locator('#rename-file').get_attribute('aria-pressed')=='false'
     assert not page.locator('.tree-row[aria-label="Beer-notes.md"]').get_attribute('draggable')=='true'
+    # All four mode combinations must leave creation working. Toggling
+    # either mode during a draft must preserve its typed name.
+    for theme in ['dark','light','stackedit']:
+        page.locator('#theme-select').select_option(theme)
+        for move,delete in [(True,False),(True,True),(False,True),(False,False)]:
+            for selector,state in [('#rename-file',move),('#delete-toggle',delete)]:
+                toggle=page.locator(selector)
+                if (toggle.get_attribute('aria-pressed')=='true')!=state:
+                    toggle.click()
+                assert toggle.get_attribute('aria-pressed')==str(state).lower()
+                if not state:
+                    assert toggle.evaluate("el=>getComputedStyle(el).boxShadow")=='none'
+                    assert toggle.evaluate("el=>getComputedStyle(el).outlineStyle")=='none'
+            for action in ['#new-file','#new-folder']:
+                assert page.locator(action).is_enabled()
+                page.locator(action).click()
+                field=page.locator('.tree-name-input')
+                assert field.count()==1
+                field.fill('Unfinished name')
+                field.press('Escape')
+                assert field.count()==0
+    page.locator('#new-folder').click()
+    field=page.locator('.tree-name-input')
+    field.fill('After toggles')
+    page.locator('#rename-file').click()
+    assert field.input_value()=='After toggles'
+    page.locator('#delete-toggle').click()
+    assert field.input_value()=='After toggles'
+    page.locator('#rename-file').click()
+    page.locator('#delete-toggle').click()
+    field.press('Enter')
+    page.wait_for_function("window.mockWiki.entries.has('After toggles')")
+    page.locator('#new-file').click()
+    field.fill('Created after toggles')
+    field.press('Enter')
+    page.wait_for_function("window.LocalWikiDebug.bridge.hasFile('After toggles/Created after toggles.md')")
+    page.wait_for_function("document.querySelector('#filename').textContent==='After toggles/Created after toggles.md'")
+    page.locator('.tree-row[aria-label="Beer-notes.md"]').click()
+    page.wait_for_function("document.querySelector('#filename').textContent==='Beer-notes.md'")
     # Image preview and Markdown insertion from the tree.
     page.locator('.tree-row[aria-label="logo.png"]').click()
     page.wait_for_function("document.querySelector('#image-dialog').open && document.querySelector('#image-dialog-preview').src.startsWith('blob:')")
     page.locator('#image-insert').click()
     page.wait_for_function("window.LocalWikiDebug.editor.getValue().includes('![logo](logo.png)')")
     assert page.locator('#image-dialog').evaluate('(el)=>el.open') is False
-    # Palettes and green tab border taken from user's screenshots.
+    # Palettes and theme-accent tab border taken from user's screenshots.
     page.locator('#theme-select').select_option('dark')
     assert page.locator('html').get_attribute('data-theme')=='dark'
     assert page.locator('.topbar').evaluate('(e)=>getComputedStyle(e).borderBottomColor')=='rgb(246, 166, 34)'
-    assert page.locator('.sidebar-tabs .active').evaluate('(e)=>getComputedStyle(e).borderTopColor')=='rgb(88, 163, 106)'
+    assert page.locator('.sidebar-tabs .active').evaluate('(e)=>getComputedStyle(e).borderTopColor')==page.evaluate("""() => {const el=document.createElement('span');el.style.color='var(--accent)';document.body.append(el);const color=getComputedStyle(el).color;el.remove();return color;}""")
     page.locator('#theme-select').select_option('light')
     assert page.locator('.topbar').evaluate('(e)=>getComputedStyle(e).backgroundColor')=='rgb(89, 32, 51)'
     assert page.locator('#move-dialog').count()==1

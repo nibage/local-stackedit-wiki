@@ -16,15 +16,15 @@
   border-left:3px solid #c78b2d; }
 .drawio-warning[hidden] { display:none; }
 .drawio-viewport { position:relative; overflow:hidden; height:min(56vh,620px); min-height:300px;
-  width:100%; border:1px solid var(--line); border-radius:9px; touch-action:none; cursor:grab;
+  width:100%; border:1px solid var(--line); border-radius:9px; touch-action:none; cursor:crosshair;
   background:var(--panel-alt); background-image:radial-gradient(circle,color-mix(in srgb,var(--muted) 25%,transparent) 1px,transparent 1px); background-size:20px 20px; }
-.drawio-viewport:active { cursor:grabbing; }
+.drawio-viewport:active { cursor:crosshair; }
 .drawio-viewport:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .drawio-board { position:absolute; inset:0 auto auto 0; transform-origin:0 0; }
 .drawio-graph { display:block; overflow:visible; background:transparent; }
-.drawio-label { font-family:Arial,sans-serif; pointer-events:auto; user-select:text; }
+.drawio-label { font-family:Arial,sans-serif; pointer-events:auto; user-select:text; cursor:text; }
 .drawio-edge-label { font-size:12px; fill:var(--text); stroke:var(--panel-alt); stroke-width:4px;
-  paint-order:stroke; pointer-events:none; }
+  paint-order:stroke; pointer-events:fill; user-select:text; cursor:text; }
 .drawio-loading,.drawio-error { font-size:12px; padding:12px; color:var(--muted); }
 .drawio-error { color:#b14e32; }
 @media(max-width:620px) { .drawio-viewport { min-height:260px; height:45vh; }
@@ -39,3 +39,8 @@
   pointer-events:none;
 }
 .wiki-drawio-viewer .drawio-warning[hidden] {display:none;}
+
+.drawio-controls .drawio-external-edit{white-space:nowrap;}
+
+/* Text spans inherit the I-beam; the surrounding viewport stays pannable. */
+.drawio-graph :is(.drawio-label,.drawio-edge-label) tspan {cursor:text;user-select:text;}

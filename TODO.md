@@ -218,3 +218,9 @@ The future Canvas/Bases editing design and the draw.io non-goal are explained in
 - [x] Store IndexedDB recent-directory bookmarks per browser tab to avoid two same-app wiki tabs overwriting one another; do not store note contents.
 - [x] Remove README/screenshots and all support/dev files from release ZIP; keep runtime and upstream licenses. Publish on successful main builds, and on v* tags as permanent Releases.
 - [x] Retain Status diagnostics for offline renderer troubleshooting rather than remove access.
+
+## Deferred export option (review of PR #31)
+
+- [ ] Consider an **optional** automatically generated clickable Contents section for standalone HTML and native PDF export. The old proposal in [PR #31](https://github.com/nibage/local-stackedit-wiki/pull/31) inserted a list before the cloned preview's source/copy element mapping and targeted Chromium print-to-PDF. It must be redesigned after layout snapshotting for the current native PDF writer, tested with heading destinations, explicit Contents already present, plugins, and page layout. Do not inject an extra list into existing exports by default until this behavior is agreed.
+
+The branch history is retained in the merge. The original indentation correction, fixed-width Scroll sync control, root-index handling, native PDF link destinations, structured media export and real KaTeX/PDF coverage are already implemented or superseded by current main and its required regression suite. The obsolete MathJax and browser-print smoke harnesses are not restored.
