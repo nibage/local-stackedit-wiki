@@ -11,7 +11,7 @@ cleanup and preview content that is included in HTML/PDF and whole-wiki export.
 
 Inspired by the original StackEdit editor and Obsidian's local-file knowledge workflow, Local StackEdit Wiki is a fully offline, portable Markdown knowledge base for Chrome and Edge. Write in a familiar editor, browse your own folder tree, and preview diagrams, math, media and connected notes — **without creating an account or uploading your wiki**.
 
-[**Download latest tested ZIP (Actions)**](https://github.com/nibage/local-stackedit-wiki/actions/workflows/offline-release.yml) · [**Versioned ZIP releases**](https://github.com/nibage/local-stackedit-wiki/releases) · [**Source code**](https://github.com/nibage/local-stackedit-wiki) · [**Roadmap**](TODO.md)
+[**Try it online**](https://filedn.eu/lgFzKBFY5goSUgPypbjHYVL/local-stackedit-wiki-v1.0.0-rc.2/) · [**Download latest tested ZIP (Actions)**](https://github.com/nibage/local-stackedit-wiki/actions/workflows/offline-release.yml) · [**Versioned ZIP releases**](https://github.com/nibage/local-stackedit-wiki/releases) · [**Source code**](https://github.com/nibage/local-stackedit-wiki) · [**Roadmap**](TODO.md)
 
 > **Offline first:** Unzip the completed GitHub Actions artifact, open `index.html` in Chrome/Edge, then use **Open folder** to choose the wiki directory. No server, cloud storage or external runtime dependencies.
 
