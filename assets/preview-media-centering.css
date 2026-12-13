@@ -38,6 +38,22 @@
   overflow-x:auto;
 }
 
+/* Preserve the natural minimum width of table words: inherited
+   overflow-wrap:anywhere can otherwise squeeze even L01 onto two lines.
+   Inline code is atomic inside Markdown tables (e.g. DATA-01); prose still
+   wraps at word boundaries, and genuinely wide tables scroll horizontally.
+   Base tables retain their own sizing and wrapping rules. */
+.markdown-preview table:not(.bases-table) :is(th,td) {
+  overflow-wrap:break-word;
+  word-break:normal;
+}
+.markdown-preview table:not(.bases-table) :is(th,td) :not(pre)>code,
+.markdown-preview table:not(.bases-table) :is(th,td)>code {
+  white-space:nowrap;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+
 /* Media players in Obsidian attachment embeds are centered within their
    container; labels and the actual player controls remain legible. */
 .markdown-preview .wiki-attachment-embed > :is(img,audio,video,object) {

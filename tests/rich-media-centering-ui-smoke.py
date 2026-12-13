@@ -97,6 +97,45 @@ with sync_playwright() as pw:
     assert wide.evaluate('(el)=>el.scrollWidth>el.clientWidth'),"wide Markdown table lost horizontal scroll"
     assert wide.bounding_box()['width']<=page.locator('#preview').bounding_box()['width']
 
+    # A narrow preview must preserve short plain identifiers and inline-code
+    # identifiers, while longer descriptions wrap and wide tables still scroll.
+    page.evaluate("""() => {
+      const fixture=document.createElement('section');
+      fixture.id='identifier-table-fixture';
+      fixture.style.width='340px';
+      fixture.style.maxWidth='100%';
+      fixture.innerHTML='<table><thead><tr><th>ID</th><th>Reference</th><th>Use</th></tr></thead>'+
+        '<tbody><tr><td>L01</td><td>Very long reference description with many words and extra explanation</td>'+
+        '<td>Another long description with enough content to force wrapping</td></tr>'+
+        '<tr><td><code>DATA-01</code></td><td>Another long reference description with extra words</td>'+
+        '<td>Another long use description</td></tr></tbody></table>';
+      document.querySelector('#preview').append(fixture);
+    }""")
+    original_theme=page.locator('html').get_attribute('data-theme')
+    try:
+        for theme in ['light','dark','stackedit']:
+            page.evaluate("(theme)=>document.documentElement.dataset.theme=theme",theme)
+            result=page.locator('#identifier-table-fixture').evaluate("""fixture=>{
+              const lines=el=>{
+                const r=document.createRange();r.selectNodeContents(el);
+                return [...r.getClientRects()].filter(rect=>rect.width>0).length;
+              };
+              const cells=[...fixture.querySelectorAll('tbody td:first-child')];
+              return {ids:cells.map(cell=>lines(cell.querySelector('code')||cell)),
+                description:lines(fixture.querySelector('tbody td:nth-child(2)')),
+                wrap:getComputedStyle(cells[0]).overflowWrap,
+                code:getComputedStyle(cells[1].querySelector('code')).whiteSpace};
+            }""")
+            assert result['ids']==[1,1],(theme,result)
+            assert result['description']>1,(theme,result)
+            assert result['wrap']=='break-word' and result['code']=='nowrap',(theme,result)
+    finally:
+        page.evaluate("""theme=>{
+          if(theme===null)document.documentElement.removeAttribute('data-theme');
+          else document.documentElement.dataset.theme=theme;
+          document.querySelector('#identifier-table-fixture').remove();
+        }""",original_theme)
+
     standalone=page.evaluate("""async()=>await window.LocalWikiPreviewExport.build(
       document.querySelector('#preview'),{title:'Centered.md',theme:'current'})""")
     printable=page.evaluate("""async()=>await window.LocalWikiPreviewExport.build(
